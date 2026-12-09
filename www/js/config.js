@@ -3,6 +3,6 @@ export const CONFIG = {
   url: 'https://ebdhqhsmquuoawtbkjuj.supabase.co',
   key: 'sb_publishable_JMePAwfv-yid5c8xFI1mBg_RG5WdO9e',
 };
-export const BUILD = 24;   // same number as versionCode in android/app/build.gradle
-export const SITE = '';    // public pages (privacy policy, account deletion), e.g. https://<user>.github.io/madhouse-darts/
+export const BUILD = 25;   // same number as versionCode in android/app/build.gradle
+export const SITE = 'https://sgeisser1.github.io/madhouse-darts/';    // public pages (privacy policy, account deletion), e.g. https://<user>.github.io/madhouse-darts/
 export const STORE = 'https://play.google.com/store/apps/details?id=app.madhouse.darts';
