@@ -1,0 +1,156 @@
+// Aggregation over result rows ({won, stats}) and small single-series charts.
+const fx = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d) : '–';
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+const best = (rows, f, pick = Math.max) => { const v = rows.map(r => f(r.stats)).filter(x => x > 0); return v.length ? pick(...v) : NaN; };
+
+export const METRIC = {
+  x01: ['3-dart average', s => s.pts / s.darts * 3],
+  cricket: ['Marks per round', s => s.marks / s.darts * 3],
+  shanghai: ['Score', s => s.score],
+  atc: ['Hit rate %', s => s.hits / s.darts * 100],
+  elimination: ['3-dart average', s => s.pts / s.darts * 3],
+  doubles: ['Hit rate %', s => s.hits / s.darts * 100],
+  bull50: ['Checkout rate %', s => s.co / s.tries * 100],
+  checkout: ['Checkout rate %', s => s.co / s.tries * 100],
+  c121: ['Highest finish', s => s.hi],
+  score: ['3-dart average', s => s.pts / s.darts * 3],
+  bobs27: ['Final score', s => s.score],
+  target: ['Marks per visit', s => s.marks / s.darts * 3],
+  quiz: ['Correct %', s => s.right / s.asked * 100],
+  numbers: ['Correct %', s => s.right / s.asked * 100],
+};
+
+const DETAIL = {
+  x01(rows, S) {
+    const t = rows.flatMap(r => r.stats.turns), c = f => t.filter(f).length, legs = best(rows, s => s.bestLeg, Math.min);
+    return [['3-dart avg', fx(S('pts') / S('darts') * 3)], ['First 9 avg', fx(S('f9p') / S('f9d') * 3)], ['Best game avg', fx(best(rows, METRIC.x01[1]))],
+      ['Highest score', t.length ? Math.max(...t) : '–'], ['180s', c(x => x === 180)], ['140+', c(x => x >= 140 && x < 180)], ['100+', c(x => x >= 100 && x < 140)],
+      ['Breakfasts (26)', c(x => x === 26)], ['Checkout rate', pct(S('co'), S('dblAtt'))], ['Highest checkout', S('co') ? best(rows, s => s.hiCo) : '–'],
+      ['Best leg', Number.isFinite(legs) ? legs + ' darts' : '–']];
+  },
+  cricket: (rows, S) => [['Marks per round', fx(S('marks') / S('darts') * 3, 2)], ['Best game MPR', fx(best(rows, METRIC.cricket[1]), 2)], ['Darts thrown', S('darts')]],
+  shanghai: (rows, S) => [['Avg score', fx(S('score') / rows.length)], ['Best game score', fx(best(rows, s => s.score), 0)], ['Shanghais', S('shanghais')]],
+  atc(rows, S) {
+    const quick = best(rows.filter(r => r.won), s => s.darts, Math.min);
+    return [['Hit rate', pct(S('hits'), S('darts'))], ['Best game', Number.isFinite(quick) ? quick + ' darts' : '–'], ['Darts thrown', S('darts')]];
+  },
+  elimination: (rows, S) => [['3-dart avg', fx(S('pts') / S('darts') * 3)], ['Eliminations', S('kills')], ['Got eliminated', S('deaths')]],
+  doubles: (rows, S) => [['Hit rate', pct(S('hits'), S('darts'))], ['Darts per double', fx(S('darts') / S('hits'))], ['Doubles hit', S('hits')]],
+  bull50: (rows, S) => [['Checkout rate', pct(S('co'), S('tries'))], ['Darts per checkout', fx(S('coDarts') / S('co'))], ['Bull with dart one', S('bulls')]],
+  checkout: (rows, S) => [['Checkout rate', pct(S('co'), S('tries'))], ['Darts per checkout', fx(S('coDarts') / S('co'))], ['Highest finish', Math.max(0, ...rows.map(r => r.stats.hi || 0))]],
+  c121: (rows, S) => [['Highest finish', Math.max(0, ...rows.map(r => r.stats.hi || 0)) || '–'], ['Checkout rate', pct(S('co'), S('tries'))], ['Darts per checkout', fx(S('coDarts') / S('co'))]],
+  score: (rows, S) => [['3-dart avg', fx(S('pts') / S('darts') * 3)], ['Best session avg', fx(Math.max(...rows.map(r => r.stats.pts / r.stats.darts * 3)))], ['100+', rows.reduce((a, r) => a + r.stats.turns.filter(t => t >= 100).length, 0)]],
+  bobs27: (rows, S) => [['Average score', fx(S('score') / rows.length)], ['Best score', Math.max(...rows.map(r => r.stats.score))], ['Hit rate', pct(S('hits'), S('darts'))]],
+  target: (rows, S) => [['Marks per visit', fx(S('marks') / S('darts') * 3)], ['Hit rate', pct(S('hits'), S('darts'))], ['Trebles / bulls', S('tre')]],
+  quiz: (rows, S) => [['Correct', pct(S('right'), S('asked'))], ['Seconds per answer', fx(S('ms') / S('asked') / 1000)], ['Questions', S('asked')]],
+  numbers: (rows, S) => [['Correct', pct(S('right'), S('asked'))], ['Seconds per answer', fx(S('ms') / S('asked') / 1000)], ['Questions', S('asked')]],
+};
+
+export function agg(mode, rows) {
+  const S = k => rows.reduce((a, r) => a + (r.stats[k] || 0), 0), w = rows.filter(r => r.won).length;
+  return [['Games', rows.length], ['Wins', w], ['Win rate', pct(w, rows.length)], ...(rows.length && DETAIL[mode] ? DETAIL[mode](rows, S) : [])];
+}
+
+export const tiles = list => `<div class="tiles">${list.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
+
+export function trend(mode, rows) {
+  const [name, f] = METRIC[mode], v = rows.slice(-30).map(r => f(r.stats)).filter(Number.isFinite);
+  if (v.length < 2) return '';
+  const lo = Math.min(...v), hi = Math.max(...v), W = 300, H = 90;
+  const x = i => 4 + i * (W - 8) / (v.length - 1), y = n => H - 8 - (hi === lo ? .5 : (n - lo) / (hi - lo)) * (H - 16);
+  const dp = v.at(-1) - v[0];
+  return `<figure class="chart"><figcaption>${name} · last ${v.length} games <b>${fx(v.at(-1))}</b></figcaption>
+    <div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${name} trend">
+      <polyline points="${v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(' ')}"/></svg>
+      <span class="hi">${fx(hi)}</span><span class="lo">${fx(lo)}</span></div>
+    <small>${dp >= 0 ? 'Up' : 'Down'} ${fx(Math.abs(dp))} since the first of these games</small></figure>`;
+}
+
+const BUCKETS = [[0, '0'], [20, '20'], [40, '40'], [60, '60'], [80, '80'], [100, '100'], [140, '140'], [180, '180']];
+export function histogram(rows) {
+  const t = rows.flatMap(r => r.stats.turns || []);
+  if (t.length < 3) return '';
+  const n = BUCKETS.map(([lo], i) => t.filter(x => x >= lo && x < (BUCKETS[i + 1]?.[0] ?? 999)).length), max = Math.max(...n);
+  return `<figure class="chart"><figcaption>Score per visit · ${t.length} visits</figcaption>
+    <div class="bars">${n.map((c, i) => `<div title="${c} visits"><span>${c || ''}</span><i style="height:calc((100% - 38px) * ${(c / max).toFixed(3)})"></i><small>${BUCKETS[i][1]}${i < 7 ? '+' : ''}</small></div>`).join('')}</div></figure>`;
+}
+
+export const form = rows => rows.length ? `<div class="form">${rows.slice(-20).map(r => `<i class="${r.won ? 'w' : ''}">${r.won ? 'W' : 'L'}</i>`).join('')}</div>` : '';
+
+// ---------- dartboard heatmap (X01 scoring darts only; see engine.js for what counts)
+const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+const merge = (rows, key) => rows.reduce((m, r) => { for (const [k, v] of Object.entries(r.stats[key] || {})) m[k] = (m[k] || 0) + v; return m; }, {});
+const pt = (r, a) => `${(r * Math.cos(a * Math.PI / 180)).toFixed(2)} ${(r * Math.sin(a * Math.PI / 180)).toFixed(2)}`;
+const bed = (r0, r1, a0, a1) => `M${pt(r1, a0)}A${r1} ${r1} 0 0 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 0 0 ${pt(r0, a0)}Z`;
+
+export function heatmap(rows) {
+  const hits = merge(rows, 'board'), total = Object.values(hits).reduce((a, b) => a + b, 0);
+  if (total < 9) return `<figure class="chart"><figcaption>Scoring heatmap</figcaption><small>Shows up after a few X01 games.</small></figure>`;
+  const max = Math.max(...Object.entries(hits).filter(([k]) => k !== 'Miss').map(([, v]) => v), 1);
+  const share = k => `${Math.round((hits[k] || 0) / total * 100)}%`;
+  const cell = (k, shape) => {
+    const c = hits[k] || 0;
+    return shape.replace('/>', ` style="--t:${Math.round(Math.sqrt(c / max) * 100)}%" data-act="heat" data-t="${k === '25' ? 'Outer bull' : k} · ${c} darts · ${share(k)}"/>`);
+  };
+  const beds = ORDER.map((n, i) => {
+    const a = -99 + i * 18, single = r => cell('' + n, `<path d="${bed(...r, a, a + 18)}"/>`);
+    return single([16, 56]) + cell('T' + n, `<path d="${bed(56, 70, a, a + 18)}"/>`) + single([70, 94]) + cell('D' + n, `<path d="${bed(94, 108, a, a + 18)}"/>`)
+      + `<text x="${pt(119, a + 9).split(' ')[0]}" y="${pt(119, a + 9).split(' ')[1]}">${n}</text>`;
+  }).join('');
+  const top = Object.entries(hits).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return `<figure class="chart heat"><figcaption>Scoring heatmap <b>${total}<small> darts</small></b></figcaption>
+    <svg viewBox="-128 -128 256 256" role="img" aria-label="Dartboard heatmap of scoring darts">${beds}${cell('25', '<circle r="16"/>')}${cell('Bull', '<circle r="7"/>')}</svg>
+    <output id="heat">Tap a field for details</output>
+    <div class="legend"><span>rarely</span><i></i><span>often</span></div>
+    <div class="rank">${top.map(([k, v]) => `<div><b>${k}</b><i style="width:${v / top[0][1] * 100}%"></i><span>${share(k)}</span></div>`).join('')}</div>
+    <small>X01 only, darts thrown with more than 170 left. Below that you are setting up or aiming at a double, so those darts are left out.</small></figure>`;
+}
+
+export function finishes(rows) {
+  const fin = Object.entries(merge(rows, 'fin')).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return fin.length ? `<figure class="chart"><figcaption>Favourite finishes</figcaption>
+    <div class="rank">${fin.map(([k, v]) => `<div><b>${k}</b><i style="width:${v / fin[0][1] * 100}%"></i><span>${v}×</span></div>`).join('')}</div></figure>` : '';
+}
+
+// ---------- comparing players: radar (X01 profile) and side-by-side table
+const AXES = [   // [label, value from rows, full scale]
+  ['Average', r => sum(r, 'pts') / sum(r, 'darts') * 3, 100],
+  ['First 9', r => sum(r, 'f9p') / sum(r, 'f9d') * 3, 110],
+  ['Checkout %', r => sum(r, 'co') / sum(r, 'dblAtt') * 100, 50],
+  ['Win rate %', r => r.filter(x => x.won).length / r.length * 100, 100],
+  ['100+ per game', r => r.flatMap(x => x.stats.turns).filter(t => t >= 100).length / r.length, 4],
+];
+const sum = (rows, k) => rows.reduce((a, r) => a + (r.stats[k] || 0), 0);
+export const swatch = i => `<i class="sw s${i % 6}"></i>`;
+
+// series: [{name, colour index, rows}]
+export function radar(series) {
+  series = series.filter(s => s.rows.length);
+  if (!series.length) return '';
+  const N = AXES.length, R = 78, ang = i => -90 + i * 360 / N;
+  const ring = k => AXES.map((_, i) => pt(R * k, ang(i))).join(' ');
+  const shape = s => AXES.map(([, f, full], i) => pt(R * Math.max(.04, Math.min(1, (f(s.rows) || 0) / full)), ang(i))).join(' ');
+  return `<figure class="chart radar"><figcaption>X01 profile</figcaption>
+    <svg viewBox="-150 -104 300 204" role="img" aria-label="Radar chart comparing X01 profiles">
+      ${[.25, .5, .75, 1].map(k => `<polygon class="grid" points="${ring(k)}"/>`).join('')}
+      ${AXES.map(([l, , full], i) => { const [x, y] = pt(R + 12, ang(i)).split(' '); return `<line class="grid" x2="${pt(R, ang(i)).split(' ')[0]}" y2="${pt(R, ang(i)).split(' ')[1]}"/><text x="${x}" y="${y}" text-anchor="${Math.abs(x) < 5 ? 'middle' : x > 0 ? 'start' : 'end'}">${l}</text>`; }).join('')}
+      ${series.map(s => `<polygon class="s${s.i % 6}" points="${shape(s)}"/>`).join('')}
+    </svg>
+    ${series.length > 1 ? `<div class="keys">${series.map(s => `<span>${swatch(s.i)}${s.name}</span>`).join('')}</div>` : ''}
+    <small>Outer edge = ${AXES.map(([l, , full]) => `${full} ${l.toLowerCase().replace(' %', '%')}`).join(' · ')}</small></figure>`;
+}
+
+export function compare(mode, series) {
+  const cols = series.map(s => agg(mode, s.rows)), labels = cols.reduce((a, c) => c.length > a.length ? c : a, []).map(([k]) => k);
+  return `<table class="res"><tr><th></th>${series.map(s => `<th>${swatch(s.i)}${s.name}</th>`).join('')}</tr>
+    ${labels.map(k => `<tr><td>${k}</td>${cols.map(c => `<td>${c.find(([l]) => l === k)?.[1] ?? '–'}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+
+// Doubles training: hit rate per double, worst first, so it is obvious what to practise.
+export function doubleRates(rows) {
+  const all = {};
+  for (const r of rows) for (const [k, [h, d]] of Object.entries(r.stats.dbl || {})) { all[k] ||= [0, 0]; all[k][0] += h; all[k][1] += d; }
+  const list = Object.entries(all).map(([k, [h, d]]) => [k, h / d, d]).sort((a, b) => a[1] - b[1]);
+  return list.length ? `<figure class="chart"><figcaption>Hit rate per double · weakest first</figcaption>
+    <div class="rank">${list.map(([k, v, d]) => `<div><b>${k}</b><i style="width:${Math.max(2, v * 100)}%"></i><span>${Math.round(v * 100)}%</span></div>`).join('')}</div></figure>` : '';
+}

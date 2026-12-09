@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Madhouse Darts – Delete your profile</title><link rel="stylesheet" href="style.css">
+<h1>Delete your Madhouse profile</h1>
+<p>This deletes your cloud profile, its password and every game result and statistic stored for it. It cannot be undone. Nothing is kept afterwards.</p>
+<p class="mute">You can do the same in the app: Players → tap your name → Delete cloud profile.</p>
+<form id="f"><input name="name" placeholder="Player name" required><input name="pass" type="password" placeholder="Password" required><button>Delete my profile for good</button></form>
+<p id="msg"></p>
+<script type="module">
+// Same project and publishable key the app uses.
+const URL = 'https://ebdhqhsmquuoawtbkjuj.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_JMePAwfv-yid5c8xFI1mBg_RG5WdO9e';
+const rpc = async (fn, body) => {
+  const r = await fetch(URL + fn, {method: 'POST', headers: {apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw Error(j?.message || 'Something went wrong');
+  return j;
+};
+f.onsubmit = async e => {
+  e.preventDefault();
+  if (!confirm(`Delete the profile "${f.name.value.trim()}" and all its results?`)) return;
+  try {
+    const p = await rpc('login_player', {p_name: f.name.value, p_pass: f.pass.value});
+    await rpc('delete_player', {p_id: p.id, p_token: p.token});
+    f.remove(); msg.textContent = `The profile "${p.name}" and all its results are deleted.`;
+  } catch (x) { msg.textContent = x.message; }
+};
+</script>

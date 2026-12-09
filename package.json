@@ -1,0 +1,17 @@
+{
+  "name": "madhouse",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/engine.test.mjs && node test/smoke.mjs",
+    "apk": "cap sync android && cd android && ./gradlew assembleRelease",
+    "aab": "cap sync android && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.1.1"
+  }
+}

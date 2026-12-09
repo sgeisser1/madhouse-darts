@@ -1,0 +1,139 @@
+# Summary — Madhouse (Darts-App)
+
+## Ziel
+Eigene Darts-App für die täglichen Sessions im Geschäft, als Ersatz für Pro Darts. Android-Geräte, Spielerprofile
+und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, dark, mit Pub-Caller-Stimme und Easter Eggs.
+
+## Stand (2026-12-08)
+- v1 gebaut: X01, Cricket, Shanghai, Around the Clock, Elimination; Profile, Cloud-Sync, Statistiken, Stimme, PWA.
+- Getestet: Spiellogik (`test/engine.test.mjs`), App-Ablauf mit DOM-Stub (`test/smoke.mjs`), SQL-Schema auf lokalem Postgres.
+- Als native Android-App verpackt (Capacitor 9), signierte `Madhouse.apk` gebaut. Web-Dateien liegen jetzt in `www/`.
+- Screens in Headless-Chromium gerendert und Layout geprüft (Skript liest `www/` direkt, kein Server). Neues Icon (`tools/icon.py install`): Nahaufnahme Doppel-1 mit Dart.
+- **Noch offen: nie auf einem echten Gerät gelaufen** — Stimme und Installation auf Android prüfen.
+- Supabase-Projekt verbunden (URL + publishable Key fest in `www/js/config.js`), Schema läuft; Verbindung per Lesezugriff geprüft, Schreibweg (Profil anlegen, Sync) noch nicht gegen die echte DB getestet.
+
+### v1.4 (2026-12-08)
+- Spieler werden nur noch unter *Players* angelegt; Setup hat „Add player“ (Liste der nicht gewählten), Reihenfolge per Pfeile, Random = Auslosung beim Start.
+- Setup zeigt nur die wichtigsten Optionen, Rest unter *Advanced* (`OPTS`, 4. Feld = advanced).
+- Ansage: nur Zahlen, Stimmung nach Punktzahl (<10, <40, <80, <140, darüber), Bust = Ton „dööö-dum“. Echte Caller-Stimme: mp3-Clips in `www/voice/` + Schlüssel in `voice/index.json` (noch leer → TTS).
+- Checkout: bis zu zwei Wege (`checkout()` liefert Array).
+- Elimination: Sticker mit der nötigen Zahl auf den Karten der Gegner; Option `when` = `visit` (nach 3 Darts) / `dart` (jeder Dart).
+- Cricket: Zahlen horizontal, Spieler vertikal, kein Scrollen.
+- Stats: mehrere Spieler wählbar → Vergleichstabelle + Radar (X01).
+- Nach dem Spiel: Rematch / Game stats / Back to menu.
+- Supabase-Felder in Settings unter *Advanced* eingeklappt.
+- Zwei APKs: `Madhouse.apk` (leer) und `Madhouse-Team.apk` (`CONFIG.seed` mit 11 Cloud-Profilen, Passwort = Name + „!“, werden beim ersten Start mit Internet geladen). Team-Build: seed in `www/js/config.js` füllen, bauen, wieder leeren.
+
+### v1.5 (2026-12-08)
+- Kein Scrollen mehr: `#app` ist fix so hoch wie der Bildschirm, nur `main` (lange Listen/Stats) und im Notfall `.board` scrollen; Tasten etwas kleiner.
+- Settings → *Players in game*: `tiles` oder `list` (`settings.layout`, `cards()` in app.js).
+- Cricket aufsteigend (15 … 20, Bull) in Tabelle und Tastenfeld; neue Option *Hits to close* (1–3).
+- Elimination: *Puppy protection* (Scores bis N können nicht eliminiert werden).
+- Checkout-Wege jetzt auch bei Straight out, grösser und mit Label „Checkout“.
+
+### v1.6 (2026-12-08)
+- Listenansicht ist Standard; feste Spalten (Name | letzte Darts | Sticker | Score) mit dezenten Trennlinien.
+- Cricket: kleinere Marks, Kopfzeile mit den Zahlen bleibt stehen (sticky), nur die Spielerzeilen scrollen; dezente Spaltenstreifen.
+- Shanghai / Around the Clock: alle Tasten gleich hoch.
+- Stimme: offen. Geräte-TTS reicht nicht; Plan = vorab generierte Clips in `www/voice/` (ElevenLabs Free oder echte Aufnahme).
+
+### v1.7 (2026-12-09)
+- Sync: in der Cloud gelöschte Resultate verschwinden auch lokal (Stats-Reset per SQL in Supabase wirkt auf allen Geräten).
+
+### v1.8 (2026-12-09)
+- Caller-Stimme: 176 Clips in `www/voice/` (ElevenLabs, Stimme „Darts Announcer“, Modell `eleven_v3` mit Stimmungs-Tags). Stufen: 0 / 1–19 / 20–39 / 40–59 / 60–79 / 80–99 / 100–139 / 140–179 / 180. `26` und `26b` werden zufällig gewählt.
+- Überworfen: `voice/bust.mp3` (synthetisch, Oktavsprung abwärts mit Bass-Schlag) statt WebAudio.
+- Unmögliche Scores (163, 166, 169, 172, 173, 175, 176, 178, 179) haben keinen Clip. Cricket-Marks, Around the Clock und „X eliminated“ laufen weiter über Geräte-TTS.
+
+### v1.9 (2026-12-09)
+- Cricket: *Hits to close* in den einfachen Settings; unter Advanced sechs Zahlen frei wählbar (`cfg.fields`, Bull ist immer dabei), „Random six“ füllt zufällig vor.
+- Elimination zählt standardmässig von der Zielzahl auf 0 herunter (`cfg.count`: `down`/`up`, nur Anzeige – intern wird weiter hochgezählt).
+- Vergleichsfarben neu (Cyan, Magenta, Grün, Orange, Violett, Weiss) plus Strichmuster im Radar.
+- Fix: Stats-Seite wurde bei vielen Spielern zusammengequetscht (`main > * { flex-shrink: 0 }`).
+
+### v1.10 (2026-12-09)
+- Stimme komplett: Clips auch für Cricket (`marks1`–`marks9`), Around the Clock (`hits1`–`hits3`) und `eliminated` (ohne Namen, nach der Zahl abgespielt).
+- Players-Seite: zwei Buttons *Create player* / *Load player* mit Pop-up; beim Erstellen Wahl zwischen *Cloud profile* (Passwort) und *This device only*. Fehler erscheinen im Pop-up.
+- Cloud-Verbindung ist fest eingebaut (`CONFIG` überschreibt gespeicherte Werte), die Einstellung dafür ist entfernt.
+
+### v1.11 (2026-12-09)
+- Caller-Abschnitt aus den Settings entfernt; Stimme an/aus nur noch über das Lautsprecher-Symbol im Spiel.
+
+### v1.12 (2026-12-09)
+- Elimination: neue Ansage „Player eliminated!“ in zwei Aufnahmen (`eliminated`, `eliminatedb`, zufällig). Regel: gibt es zu einem Clip `<key>b`, wird zufällig gewählt.
+
+### v1.13 (2026-12-09)
+- Settings → *Cloud sync* On/Off (`settings.sync`). Off pausiert nur: Cloud-Spieler bleiben, Resultate stauen sich lokal (`synced` fehlt) und gehen beim Einschalten hoch. Solange aus: kein Laden/Erstellen von Cloud-Profilen.
+- Players-Liste: Stempel „N not synced“ bei Cloud-Spielern mit noch nicht hochgeladenen Resultaten.
+
+### v1.14 (2026-12-09)
+- **Training** (Home → Training, `js/training.js`, in `MODES` gemischt, Flag `training`). `prepare(cfg, nPlayers)` legt alles Zufällige beim Start fest, damit `replay()` stabil bleibt.
+  - *Doubles*: Set Key five (D1, D8, D10, D16, D20), All 21 oder My set (eigene Auswahl, bleibt gespeichert); Reihenfolge fix/zufällig; bis Treffer (Rennen) oder 3/6/9 Darts pro Doppel.
+  - *50 Checkout*: Rest 50, erster Dart aufs Bull, danach Double out. 5/10/20 Versuche, max. 3/6/9 Darts; Rest standardmässig versteckt (Kopfrechnen).
+  - *Checkout Quiz*: ohne Darts. Startscore + simulierter Wurf → „What is left?“, danach „Best finish?“ mit je drei Antworten; Zeit pro Antwort wird gemessen. Jeder Spieler hat eigene Fragen.
+- Stats: Zeitraum 7 / 30 / 90 Tage / All time (gilt für die ganze Seite). Trainings haben eigene Kennzahlen (Doubles: Quote pro Doppel, schwächstes zuerst) und zählen nicht in „All games“.
+- Easter Egg „Doppel-Training“ startet jetzt das Doubles-Training.
+
+### v1.15 (2026-12-09)
+- Fünf weitere Trainings. `finish(o)` in `training.js` ist die gemeinsame Engine für alle Finish-Drills (50 Checkout, Checkout, 121).
+  - *Checkout*: zufällige Finishes aus 2–40 / 41–80 / 81–120 / 121–170, Double out, 3/6/9 Darts pro Versuch.
+  - *121*: 121 in 9 Darts (6/12 wählbar); geschafft → +1, verfehlt → −1 (nie unter 121). Kennzahl: höchstes Finish.
+  - *Score*: 5/10/20 Aufnahmen nur scoren; Average und 100+.
+  - *Bob's 27*: Start 27, je 3 Darts auf D1–D20 + Bull; Treffer + Doppelwert, keine Treffer − Doppelwert; bei ≤ 0 raus (abschaltbar).
+  - *Target*: eine Zahl (20/19/18/17/Bull), zählt Marks oder nur Trebles.
+- `MODES[x].player(cfg, i)` bekommt neu den Spieler-Index.
+
+### v1.16 (2026-12-09)
+- Training *Numbers* (ohne Darts, gleiche Engine wie das Checkout Quiz, Flag `quiz`): „What is T17 worth?“ und umgekehrt „Which double scores 36?“, je drei Antworten. Einstellbar: Doubles / Trebles / beide, Fragerichtung, 10/20/30 Fragen.
+
+### v1.17 (2026-12-09)
+- **Warm-up** (Home, neben Training): Einwerfen (Score, 3/5/10 Aufnahmen) → 50 Checkout (5/10 Versuche). `MODES.warmup.steps(cfg)` liefert die Schritte; `db.game.chain` hält die restlichen, `finish()` startet den nächsten. Resultate tragen `stats.warm`; Schlussbild zeigt heutige Werte neben „usual“ (Schnitt früherer Warm-ups).
+
+### v1.18 (2026-12-09)
+- Players: Tippen auf einen Spieler öffnet ein Fenster mit *Add password* (nur lokale), *Reset statistics* und *Remove from this device*. Reset löscht bei Cloud-Profilen über die neue SQL-Funktion `reset_results(p_id, p_token)` (in `supabase/schema.sql`, muss einmal im Supabase SQL Editor ausgeführt werden); andere Geräte räumen beim nächsten Sync auf.
+
+### v1.19 (2026-12-09)
+- Elimination (Listen-Layout): echte Tabelle mit Spaltenköpfen Player / Last visit / To kill / Left, gestreifte Spalten; aktive Zeile nur noch mit Akzentbalken links + farbigem Namen, kein Glow mehr über den Spalten. `reset_results` ist in Supabase ausgeführt.
+
+### v1.20 (2026-12-09)
+- Cricket: Spalten stärker gestreift + Trennlinien; aktive Zeile ist nur noch ein Rahmen mit hervorgehobenem Namen statt einer Füllung, damit die Spalten durchgehend lesbar bleiben. (v1.19 war ein Missverständnis – gemeint war Cricket; die Elimination-Tabelle bleibt vorerst.)
+
+### v1.21 (2026-12-09)
+- Elimination: Standard ist neu *Eliminate: Every dart* (vorher nach 3 Darts).
+
+### v1.22 (2026-12-09) – Vorbereitung Play Store
+- Players → *Load player* → unscheinbarer Link *Load a group* (wechselt das Pop-up, v1.23): Zeilen `Name,Passwort` (auch `;` oder Tab). Lädt nur bestehende Cloud-Profile, legt nie neue an; nicht gefundene werden in der Fehlermeldung aufgelistet, der Rest wird geladen.
+- Team-APK und `seed` entfernt (ersetzt durch den Import; keine Passwörter mehr im Code).
+- Spieler-Fenster: *Delete cloud profile* (SQL-Funktion `delete_player`). Öffentliche Seiten in `docs/` für GitHub Pages: `privacy.html`, `delete.html` (Konto löschen ohne App). In `privacy.html` noch `CONTACT_NAME` / `CONTACT_EMAIL` ersetzen; danach `SITE` in `www/js/config.js` setzen.
+- Update-Hinweis: Tabelle `app_config` (`min_build`, `latest_build`, `message`). App-Build (`BUILD` in config.js = `versionCode`) < `min_build` → blockierendes Fenster mit Play-Store-Link; < `latest_build` → Hinweis-Toast.
+- Signatur: Passwörter in `android/keystore.properties`, Keystore + Properties in `.gitignore` (nie committen, separat sichern). Play-Store-Datei: `npm run aab` → `android/app/build/outputs/bundle/release/app-release.aab`.
+
+## Entscheidungen
+- **Zwei Designs**: „Retro neon“ (Standard, Wunsch Stephan nach Neon-Referenzbildern; Schriften Tilt Neon + Monoton) und „Classic“ (Design v2, bleibt als Reserve). Umschalten unter Settings → Design; technisch `data-theme` am `<html>`, Neon-Regeln am Ende von `style.css`. Icon ebenfalls in beiden Stilen: `python3 tools/icon.py install [neon|board|classic]` (neon = Schriftzug MAD/HOUSE als Leuchtreklame, von Stephan gewählt; board und classic = Dartboard-Nahaufnahme, Reserve).
+- **Heatmap** (Stats → X01): zählt nur reine Scoring-Darts aus X01, d.h. geworfen bei Rest > 170. Darunter wird gestellt oder aufs Doppel gezielt, das würde das Bild verfälschen (Vorgabe Stephan). Pro Spiel gespeichert als `stats.board`; Checkout-Felder separat als `stats.fin` („Favourite finishes“). Spiele vor Version 1.3 haben diese Daten nicht.
+- **Design v2** (Wunsch Stephan: farbiger, übersichtlicher, „episch“): Schrift Barlow Condensed (gebündelt in `www/fonts`), Farbrollen fix: Amber = Marke/am Zug/Start, Blau = Double, Violett = Triple, Rot = Undo/Quit, Grün = gewonnen/geschlossen. Eingabefeld zeigt nur, was der Modus braucht (Cricket: 15–20 + Bull; Shanghai/Around the Clock: nur Single/Double/Triple der Zielzahl).
+- **Name: Madhouse** (Spitzname für Doppel-1; von Stephan gewählt, vorher Arbeitstitel „Oche“). App-Kennung `app.madhouse.darts`.
+- **APK statt PWA** (Wunsch Stephan, alles gratis): Vanilla-JS-Web-App in `www/`, per Capacitor als APK verpackt, Sideload ohne Play Store. Kein Hosting nötig.
+- **Signatur**: fester Schlüssel `android/madhouse.keystore` (Passwort in `android/keystore.properties`, beides nicht im Git), damit Updates über die installierte App gehen. Nur für Sideload gedacht.
+- **Native Plugins** über `Capacitor.nativePromise` (kein Bundler): TextToSpeech (WebView hat keine Sprachausgabe), KeepAwake.
+- **Event Sourcing**: Ein Spiel ist nur die Liste der Darts; der Zustand wird per `replay()` berechnet. Undo = letzten Dart entfernen.
+- **Local-first**: Alles in localStorage, Sync zu Supabase wenn konfiguriert. Spiel läuft auch offline.
+- **Supabase ohne SDK**: direkte REST-Aufrufe. Schreiben nur über SQL-Funktionen (`register_player`, `login_player`, `save_results`), Passwort bcrypt-gehasht, Token pro Spieler. Tabelle `results` ist öffentlich lesbar.
+- **Eingabe pro Dart** (nicht pro Aufnahme): nötig für Checkout-Quote, Doppel-Versuche, Cricket.
+- **Zufällige Reihenfolge**: Fisher-Yates mit `crypto.getRandomValues` und Rejection Sampling (kein Modulo-Bias).
+- **Elimination**: hochzählen bis Zielzahl; wer am Ende der Aufnahme exakt den Stand eines Gegners trifft, setzt ihn auf 0. Die nötigen Zahlen stehen immer über dem Eingabefeld.
+- **Stimme**: Web Speech API mit en-GB-Stimme, Tonhöhe/Tempo je nach Score. Qualität hängt von der TTS-Engine des Geräts ab.
+
+## Struktur
+- alles unter `www/` · `js/engine.js` Spielregeln, Checkout-Vorschläge, Shuffle · `js/app.js` Screens und Aktionen · `js/store.js` Speicher + Sync
+- `js/training.js` Trainings · `js/voice.js` Caller · `js/stats.js` Auswertungen + Charts · `js/config.js` Supabase-Zugang · `supabase/schema.sql` Datenbank
+
+## Easter Eggs
+- 9+ Darts aufs Doppel ohne Checkout → Vorschlag: weiterleiden, Doppel-Training oder abbrechen.
+- 26 → „Bed and breakfast“; dreimal 26 in Folge → „Full English“. 69 → „Nice.“ 180 / Shanghai → Vollbild-Flash.
+- Rest 2 bei Double out → „Welcome to the madhouse“.
+- Spielstart nach 23 Uhr; Spielernamen Phil/Luke/Barney/MvG; fünf Niederlagen in Folge in den Stats.
+
+## Key Takeaways
+- Neue Spielmodi: Eintrag in `MODES` (engine.js) + `OPTS`, `BOARD`, `HINT`, `KEYS` (app.js) + `DETAIL`/`METRIC` (stats.js).
+- Nach Änderungen in `www/`: `npm run apk`. Build-Umgebung hier: Android SDK von `dl.google.com` (Host musste in der Cloud-Umgebung freigegeben werden).

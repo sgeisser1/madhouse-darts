@@ -1,0 +1,9 @@
+node_modules/
+*.apk
+*.aab
+*.zip
+/*.png
+voice-samples/
+# signing key: back it up somewhere safe, never commit it
+android/madhouse.keystore
+android/keystore.properties

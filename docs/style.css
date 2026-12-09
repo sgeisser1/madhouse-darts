@@ -1,0 +1,4 @@
+body { max-width: 640px; margin: 0 auto; padding: 32px 20px; font: 16px/1.6 system-ui, sans-serif; color: #f4f3ee; background: #0d0524; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.1rem; margin-top: 2em; } a { color: #ffd23f; } small, .mute { color: #a9a3c7; }
+input, button { display: block; width: 100%; box-sizing: border-box; margin: 10px 0; padding: 12px; font: inherit; border-radius: 10px; border: 1px solid #3b2a78; background: #150a33; color: inherit; }
+button { background: #ff4d6d; border: 0; font-weight: 700; cursor: pointer; } #msg { font-weight: 600; }
