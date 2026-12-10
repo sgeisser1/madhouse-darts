@@ -101,7 +101,7 @@ function cards(s, f, cls = '') {
 const avg = p => p.st.darts ? (p.st.pts / p.st.darts * 3).toFixed(1) : '–';
 const MARK = ['', '<i class="m1"></i>', '<i class="m2"></i>', '<i class="m3"></i>'];
 const BOARD = {
-  x01: s => cards(s, p => [p.left, `${avg(p)} avg${s.cfg.legs > 1 ? ` · ${p.legs} leg${p.legs === 1 ? '' : 's'}` : ''}${p.open ? '' : ' · not in'}`, 1 - p.left / s.cfg.start]),
+  x01: s => cards(s, p => [p.left, `${avg(p)} avg · ${p.st.legDarts} dart${p.st.legDarts === 1 ? '' : 's'}${s.cfg.legs > 1 ? ` · ${p.legs} leg${p.legs === 1 ? '' : 's'}` : ''}${p.open ? '' : ' · not in'}`, 1 - p.left / s.cfg.start]),
   shanghai: s => cards(s, p => [p.score, p.st.shanghais ? 'Shanghai!' : 'points']),
   atc: s => cards(s, p => [p.target > (s.cfg.bull ? 21 : 20) ? 'Done' : p.target > 20 ? 'Bull' : p.target, `${p.st.hits} of ${p.st.darts} hit`, (p.target - 1) / (s.cfg.bull ? 21 : 20)]),
   doubles: s => cards(s, p => [p.i < s.cfg.targets.length ? label({n: s.cfg.targets[p.i], m: 2}) : 'Done', `${p.st.hits} hit · ${p.i} of ${s.cfg.targets.length}`, p.i / s.cfg.targets.length]),

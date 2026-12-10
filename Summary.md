@@ -111,6 +111,9 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ### v1.24 (2026-12-09)
 - `SITE` = `https://sgeisser1.github.io/madhouse-darts/` (GitHub Pages aus `docs/`); Settings zeigt unten den Link *Privacy policy*. Signatur-Backup liegt bei Stephan (nicht im Repo).
 
+### v1.25 (2026-12-10)
+- X01: unter dem Namen steht pro Spieler die Anzahl geworfener Darts im laufenden Leg (`st.legDarts`).
+
 ## Entscheidungen
 - **Zwei Designs**: „Retro neon“ (Standard, Wunsch Stephan nach Neon-Referenzbildern; Schriften Tilt Neon + Monoton) und „Classic“ (Design v2, bleibt als Reserve). Umschalten unter Settings → Design; technisch `data-theme` am `<html>`, Neon-Regeln am Ende von `style.css`. Icon ebenfalls in beiden Stilen: `python3 tools/icon.py install [neon|board|classic]` (neon = Schriftzug MAD/HOUSE als Leuchtreklame, von Stephan gewählt; board und classic = Dartboard-Nahaufnahme, Reserve).
 - **Heatmap** (Stats → X01): zählt nur reine Scoring-Darts aus X01, d.h. geworfen bei Rest > 170. Darunter wird gestellt oder aufs Doppel gezielt, das würde das Bild verfälschen (Vorgabe Stephan). Pro Spiel gespeichert als `stats.board`; Checkout-Felder separat als `stats.fin` („Favourite finishes“). Spiele vor Version 1.3 haben diese Daten nicht.
