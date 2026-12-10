@@ -29,22 +29,36 @@ jobs:
       - run: npm test
       - name: Signing key
         if: env.KEYSTORE_BASE64 != ''
+        shell: bash
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > android/madhouse.keystore
+          exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1; echo "== Signing key"
+          printf '%s' "$KEYSTORE_BASE64" | grep -v -- '-----' | tr -d ' \r\n\t' | base64 -d > android/madhouse.keystore
           printf 'storePassword=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" > android/keystore.properties
+          keytool -list -keystore android/madhouse.keystore -storepass "$KEYSTORE_PASSWORD" | grep -v -i fingerprint
       - name: Build
         if: env.KEYSTORE_BASE64 != ''
+        shell: bash
         run: |
+          exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1; echo "== Build"
           npx cap sync android
           cd android && bash ./gradlew assembleRelease bundleRelease -q
           cp app/build/outputs/apk/release/app-release.apk ../Madhouse.apk
           cp app/build/outputs/bundle/release/app-release.aab ../Madhouse.aab
       - name: GitHub release
         if: env.KEYSTORE_BASE64 != ''
+        shell: bash
         run: |
+          exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1; echo "== GitHub release"
           build=$(grep -oP 'BUILD = \K\d+' www/js/config.js)
           gh release create "build-$build" Madhouse.apk Madhouse.aab --title "Madhouse build $build" --notes "$(git log -1 --pretty=%s)" --latest \
             || gh release upload "build-$build" Madhouse.apk Madhouse.aab --clobber
       - name: Play Store, internal test
         if: env.KEYSTORE_BASE64 != '' && env.PLAY_SERVICE_ACCOUNT_JSON != ''
         run: node tools/play-upload.mjs Madhouse.aab internal
+      - name: Report failure
+        if: failure()
+        shell: bash
+        run: |
+          sleep 1; msg=$(tail -c 3500 "$RUNNER_TEMP/ci.log" 2>/dev/null || echo "failed before the signing step (npm ci or npm test)")
+          msg="${msg//'%'/'%25'}"; msg="${msg//$'\r'/}"; msg="${msg//$'\n'/'%0A'}"
+          echo "::error title=CI log::$msg"
