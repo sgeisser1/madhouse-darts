@@ -1,0 +1,50 @@
+# Builds the signed app on every push to main, publishes it as a GitHub release
+# and, once the Play secrets exist, uploads it to the internal test track.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: ['www/**', 'android/**', 'package*.json', 'capacitor.config.json', 'tools/play-upload.mjs', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      PLAY_STATUS: ${{ vars.PLAY_STATUS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - run: npm ci
+      - run: npm test
+      - name: Signing key
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/madhouse.keystore
+          printf 'storePassword=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" > android/keystore.properties
+      - name: Build
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          npx cap sync android
+          cd android && ./gradlew assembleRelease bundleRelease -q
+          cp app/build/outputs/apk/release/app-release.apk ../Madhouse.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../Madhouse.aab
+      - name: GitHub release
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          build=$(grep -oP 'BUILD = \K\d+' www/js/config.js)
+          gh release create "build-$build" Madhouse.apk Madhouse.aab --title "Madhouse build $build" --notes "$(git log -1 --pretty=%s)" --latest \
+            || gh release upload "build-$build" Madhouse.apk Madhouse.aab --clobber
+      - name: Play Store, internal test
+        if: env.KEYSTORE_BASE64 != '' && env.PLAY_SERVICE_ACCOUNT_JSON != ''
+        run: node tools/play-upload.mjs Madhouse.aab internal

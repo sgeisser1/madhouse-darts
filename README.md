@@ -17,4 +17,10 @@ npm run aab    # android/app/build/outputs/bundle/release/app-release.aab (Play 
 
 Signing needs two files that are **not** in this repository: `android/madhouse.keystore` and `android/keystore.properties` (`storePassword=…`, `keyPassword=…`). Keep a backup: without them no update can be published.
 
-For every release raise `versionCode` / `versionName` in `android/app/build.gradle` and `BUILD` in `www/js/config.js`.
+For every release raise `BUILD` in `www/js/config.js`; the Android version follows from it.
+
+## Automation
+
+Every push to `main` runs `.github/workflows/release.yml`: tests, signed build, a GitHub release with `Madhouse.apk` and `Madhouse.aab`, and an upload to the Play internal test track. `.github/workflows/database.yml` applies `supabase/schema.sql` when it changes. Steps without their secret are skipped.
+
+Repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `SUPABASE_DB_URL`.

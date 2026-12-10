@@ -114,6 +114,12 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ### v1.25 (2026-12-10)
 - X01: unter dem Namen steht pro Spieler die Anzahl geworfener Darts im laufenden Leg (`st.legDarts`).
 
+### Automatisierung (2026-12-10)
+- Eine Versionsnummer: `BUILD` in `www/js/config.js`; `build.gradle` liest sie als `versionCode`, `versionName` = `1.<BUILD-1>`.
+- `.github/workflows/release.yml`: bei Push auf `main` → Tests, signierter Build, GitHub-Release `build-N` mit `Madhouse.apk`/`.aab`; mit Play-Secret zusätzlich Upload in den internen Test (`tools/play-upload.mjs`, ohne Fremd-Action).
+- `.github/workflows/database.yml`: führt `supabase/schema.sql` aus, wenn sich `supabase/` ändert (Datei muss beliebig oft ausführbar bleiben).
+- Secrets (GitHub → Settings → Secrets and variables → Actions): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`, `SUPABASE_DB_URL` (Session-Pooler-Adresse). Ohne Secret wird der jeweilige Schritt übersprungen.
+
 ## Entscheidungen
 - **Zwei Designs**: „Retro neon“ (Standard, Wunsch Stephan nach Neon-Referenzbildern; Schriften Tilt Neon + Monoton) und „Classic“ (Design v2, bleibt als Reserve). Umschalten unter Settings → Design; technisch `data-theme` am `<html>`, Neon-Regeln am Ende von `style.css`. Icon ebenfalls in beiden Stilen: `python3 tools/icon.py install [neon|board|classic]` (neon = Schriftzug MAD/HOUSE als Leuchtreklame, von Stephan gewählt; board und classic = Dartboard-Nahaufnahme, Reserve).
 - **Heatmap** (Stats → X01): zählt nur reine Scoring-Darts aus X01, d.h. geworfen bei Rest > 170. Darunter wird gestellt oder aufs Doppel gezielt, das würde das Bild verfälschen (Vorgabe Stephan). Pro Spiel gespeichert als `stats.board`; Checkout-Felder separat als `stats.fin` („Favourite finishes“). Spiele vor Version 1.3 haben diese Daten nicht.
