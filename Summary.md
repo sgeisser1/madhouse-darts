@@ -155,3 +155,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.26 (2026-12-10)
 - Drittes Design "Neon light" (`[data-theme=lite]`, Settings → Design): Neonfarben auf festen Flächen, Glow nur bei Titel und aktivem Spieler. Dart-Chips gefüllt (Double cyan, Triple pink), Checkout in eigener grün umrandeter Box, Cricket: geschlossene Felder grün hinterlegt, aktive Zeile mit gelbem Namensfeld, von allen geschlossene Zahlen durchgestrichen. Standard bleibt "Retro neon".
+
+## v1.27 (2026-12-10)
+- "Neon light" ist Standard, Cricket-Standard ist Cut-throat; bestehende Installationen werden einmalig umgestellt (`settings.v = 2` in `store.js`).
+- Pad: unterste Zeile `0 | Double | Triple | Undo (klein, nur Icon)`, auch bei Cricket (25 dort über die ganze Breite). Statt Miss gibt es neben 26 (20·5·1) neu 29 (19·7·3), beide über `ACT.combo`.
+- Elimination: Checkout-Wege im Hinweisfeld wie bei X01; bei "Every dart" wird "eliminated" sofort beim Wurf angesagt (`throwDarts` vergleicht die Deaths vor/nach jedem Dart), am Ende der Aufnahme nicht nochmals.

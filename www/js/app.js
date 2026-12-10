@@ -2,7 +2,7 @@ import {MODES, replay, checkout, shuffle, label, val, fields} from './engine.js'
 import {SETS} from './training.js';
 import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, appInfo} from './store.js';
 import {BUILD, SITE, STORE} from './config.js';
-import {announce, native} from './voice.js';
+import {announce, eliminated, native} from './voice.js';
 import {agg, tiles, trend, histogram, heatmap, finishes, form, radar, compare, swatch, doubleRates} from './stats.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -125,11 +125,12 @@ const BOARD = {
       ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''}"><td>${esc(p.name)}</td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
   },
 };
+const routes = co => `<span class="co"><small>Checkout</small>${co.map(c => `<span class="route">${chips(c)}</span>`).join('<small>or</small>')}</span>`;
 const HINT = {
   x01(s, p) {
     if (!p.open) return 'Hit a double to get in';
     const co = checkout(p.left, 3 - s.turn.length, s.cfg.out);
-    return co.length ? `<span class="co"><small>Checkout</small>${co.map(c => `<span class="route">${chips(c)}</span>`).join('<small>or</small>')}</span>` : s.cfg.out !== 'straight' && p.left <= 170 ? 'No finish this visit' : '';
+    return co.length ? routes(co) : s.cfg.out !== 'straight' && p.left <= 170 ? 'No finish this visit' : '';
   },
   doubles: (s, p) => s.cfg.tries ? `<b>${s.cfg.tries - p.used}</b> dart${s.cfg.tries - p.used === 1 ? '' : 's'} left on this double` : 'Stay on it until it goes in',
   bull50(s, p) {
@@ -146,15 +147,19 @@ const HINT = {
   cricket: s => vlabel(s.cfg.variant),
   shanghai: s => `Round <b>${s.round}</b> of ${s.cfg.rounds}`,
   atc: (s, p) => s.cfg.seg === 'any' ? '' : `${cap(s.cfg.seg)}s only`,
-  elimination: (s, p) => s.cfg.count === 'up' ? `<span class="kill win">Win <b>${s.cfg.target - p.score}</b></span>` : '',
+  elimination(s, p) {
+    const left = s.cfg.target - p.score, seen = new Set(), co = checkout(left, 3 - s.turn.length, s.cfg.out).filter(c => (k => !seen.has(k) && seen.add(k))([...c].sort().join()));   // straight out: T19 D12 and D12 T19 are one route
+    return (s.cfg.count === 'up' ? `<span class="kill win">Win <b>${left}</b></span>` : '') + (co.length ? routes(co) : '');
+  },
 };
 
 // Keypads show only what the mode needs: all numbers (X01, Elimination), 15–20 + bull (Cricket), or just the target (Shanghai, Around the Clock).
 function pad(s, p) {
   const g = db.game, pre = ['', 'D', 'T'][mult - 1], sum = ['x01', 'elimination', 'score'].includes(s.mode);
   const num = (n, cls = '', ok = true) => `<button class="num ${cls}" data-act="dart" data-n="${n}" ${ok && !(n === 25 && mult === 3) ? '' : 'disabled'}>${n === 25 ? (mult === 2 ? 'Bull' : 25) : pre + n}</button>`;
-  const miss = w => `<button class="miss ${w}" data-act="dart" data-n="0">Miss</button>`;
-  const undo = `<button class="undo" data-act="undo" ${g.darts.length ? '' : 'disabled'}>${ICON.undo}Undo</button>`;
+  const miss = (w = '', l = '0') => `<button class="miss ${w}" data-act="dart" data-n="0">${l}</button>`;
+  const undo = (w = '', l = '') => `<button class="undo ${w}" data-act="undo" ${g.darts.length ? '' : 'disabled'}>${ICON.undo}${l}</button>`;
+  const combo = (k, ns) => `<button class="b26 w4" data-act="combo" data-k="${ns}" ${sum && !s.turn.length ? '' : 'disabled'}>${k}<small>${ns.join(' · ')}</small></button>`;
   const mods = w => [[2, 'dbl', 'Double'], [3, 'tpl', 'Triple']].map(([m, c, l]) => `<button class="${c} ${w} ${mult === m ? 'on' : ''}" data-act="mult" data-m="${m}">${l}</button>`).join('');
   const turn = `<div class="turn">${[0, 1, 2].map(i => s.turn[i] ? chip(s.turn[i]) : '<span></span>').join('')}<b>${sum ? s.turn.reduce((a, d) => a + val(d), 0) : ''}</b></div>`;
   if (MODES[s.mode].quiz) {
@@ -167,14 +172,13 @@ function pad(s, p) {
     const dbl = s.mode === 'doubles' || s.mode === 'bobs27';
     const n = {shanghai: s.round, doubles: s.cfg.targets?.[p.i], bobs27: SETS.all[p.i], target: s.cfg.field}[s.mode] ?? (p.target > 20 ? 25 : p.target), need = dbl ? 2 : s.mode === 'atc' ? {any: 0, double: 2, triple: 3}[s.cfg.seg] : 0;
     const hit = (m, name) => `<button class="hit m${m} ${n === 25 ? 'w3' : ''}" data-act="dart" data-n="${n}" data-m="${m}" ${!need || m === need || (n === 25 && need === 3) ? '' : 'disabled'}><small>${name}</small>${label({n, m})}</button>`;
-    return `${turn}<div class="pad target">${hit(1, 'Single')}${hit(2, 'Double')}${n === 25 ? '' : hit(3, 'Triple')}${miss('w4')}${undo}</div>`;
+    return `${turn}<div class="pad target">${hit(1, 'Single')}${hit(2, 'Double')}${n === 25 ? '' : hit(3, 'Triple')}${miss('w4', 'Miss')}${undo('', 'Undo')}</div>`;
   }
   if (s.mode === 'cricket') {
     const open = n => s.ps.some(q => q.marks[n] < (s.cfg.hits || 3));
-    return `${turn}<div class="pad wide m${mult}">${fields(s.cfg).slice(0, 6).map(n => num(n, '', open(n))).join('')}${num(25, 'w3', open(25))}${miss('w3')}${mods('')}${undo}</div>`;
+    return `${turn}<div class="pad wide m${mult}">${fields(s.cfg).slice(0, 6).map(n => num(n, '', open(n))).join('')}${num(25, 'w6', open(25))}${miss('w1')}${mods('')}${undo('w1')}</div>`;
   }
-  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${num(25)}${miss('w4')}
-    <button class="b26 w4" data-act="b26" ${sum && !s.turn.length ? '' : 'disabled'}>26<small>20 · 5 · 1</small></button>${mods('w3')}${undo.replace('class="undo"', 'class="undo w4"')}</div>`;
+  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${num(25)}${combo(29, [19, 7, 3])}${combo(26, [20, 5, 1])}${miss()}${mods('w3')}${undo()}</div>`;
 }
 
 // ---------- views
@@ -289,7 +293,7 @@ const VIEWS = {
     <h3>Players in game</h3><div class="seg">${[['tiles', 'Tiles'], ['list', 'List']].map(([k, l]) => `<button class="${db.settings.layout === k ? 'on' : ''}" data-act="layout" data-k="${k}">${l}</button>`).join('')}</div>
     <h3>Cloud sync</h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.sync === k ? 'on' : ''}" data-act="syncset" data-k="${k}">${l}</button>`).join('')}</div>
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
-    <h3>Design</h3><div class="seg">${[['neon', 'Retro neon'], ['lite', 'Neon light'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
+    <h3>Design</h3><div class="seg">${[['lite', 'Neon light'], ['neon', 'Retro neon'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
     </main>${nav('settings')}`,
 };
@@ -306,10 +310,11 @@ function render() {
 // ---------- game flow
 function throwDarts(ds) {
   const g = db.game;
-  let s;
-  for (const d of ds) { g.darts.push(d); s = replay(g); if (s.ev) break; }
+  const deaths = s => s.ps.reduce((a, p) => a + (p.st.deaths || 0), 0);
+  let s = replay(g), kill = false;   // kill: someone was eliminated by one of these darts, so it is called at once
+  for (const d of ds) { const n = deaths(s); g.darts.push(d); s = replay(g); kill ||= deaths(s) > n; if (s.ev) break; }
   mult = 1; save('game');
-  if (s.ev) { announce(s); eggs(s); }
+  if (s.ev) { announce(s, kill); eggs(s); } else if (kill) eliminated();
   render();
 }
 
@@ -385,7 +390,7 @@ const ACT = {
     begin(m, c, st.random ? shuffle(ps) : ps, chain.length ? {chain, warm: []} : {});
   },
   dart(d) { const n = +d.n; throwDarts([{n, m: n ? +d.m || mult : 1}]); },
-  b26: () => throwDarts([{n: 20, m: 1}, {n: 5, m: 1}, {n: 1, m: 1}]),
+  combo: d => throwDarts(d.k.split(',').map(n => ({n: +n, m: 1}))),   // the usual visits around 20 and 19: 26 and 29
   mult(d) { mult = mult === +d.m ? 1 : +d.m; render(); },
   undo() { db.game.darts.pop(); mult = 1; save('game'); render(); },
   abort: () => modal('<h2>Quit this game?</h2><p>It will not be saved.</p>', [['Keep playing'], ['Quit game', () => { db.game = null; save('game'); go('home'); }, 'danger']]),

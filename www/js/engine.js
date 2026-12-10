@@ -59,7 +59,7 @@ export const MODES = {
 
   cricket: {
     name: 'Cricket', desc: '15–20 and bull · standard, cut-throat or no score',
-    defaults: {variant: 'standard', hits: 3, fields: [15, 16, 17, 18, 19, 20]},
+    defaults: {variant: 'cutthroat', hits: 3, fields: [15, 16, 17, 18, 19, 20]},
     player: c => ({marks: Object.fromEntries(fields(c).map(n => [n, 0])), score: 0}),
     stats: () => ({marks: 0}),
     dart(s, p, d) {

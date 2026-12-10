@@ -32,7 +32,7 @@ test('x01: double in, legs rotate the starter', () => {
 });
 
 test('cricket: marks, points, win', () => {
-  let s = game('cricket', {}, 2, 'T20 T20 20');
+  let s = game('cricket', {variant: 'standard'}, 2, 'T20 T20 20');
   assert.equal(s.ps[0].score, 80); assert.equal(s.ev.total, 7);
   s = game('cricket', {variant: 'cutthroat'}, 2, 'T20 20 M');
   assert.equal(s.ps[1].score, 20);

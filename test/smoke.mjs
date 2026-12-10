@@ -33,7 +33,7 @@ has('Mia', 'setup order'); act('move', {i: '0', d: '1'}); act('move', {i: '0', d
 act('opt', {k: 'start', v: '301'}); act('random');
 act('start'); has('301', 'x01 board');
 for (let i = 0; i < 3; i++) { act('mult', {m: '3'}); act('dart', {n: '20'}); }
-act('b26'); has('121', 'after 180'); has('275', 'after 26');
+act('combo', {k: '20,5,1'}); has('121', 'after 180'); has('275', 'after 26');
 act('mult', {m: '3'}); act('dart', {n: '20'}); act('mult', {m: '3'}); act('dart', {n: '7'});
 has('<small>Checkout</small><span class="route"><span class="dc m2">D20</span></span>', 'checkout hint');
 for (let i = 0; i < 4; i++) act('dart', {n: '0'});   // 1 + 3 (Mia) ... Stephan again

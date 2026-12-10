@@ -45,7 +45,9 @@ export const bustSound = () => play('bust');
 const mood = n => n < 10 ? -1 : n < 40 ? -.45 : n < 80 ? .15 : n < 140 ? .7 : 1;
 const words = n => n === 0 ? 'No score' : n === 180 ? 'One hundred and eighty!!!' : n + (n >= 140 ? '!!!' : n >= 80 ? '!' : '.');
 
-export function announce(s) {
+export const eliminated = () => call('eliminated', 'Eliminated!', 1);
+
+export function announce(s, kill = true) {   // kill: false when the elimination was already called earlier in the visit
   const e = s.ev, n = e.total;
   if (e.quiet) return;
   if (e.win) return call('gameshot', `Game shot, and the match, ${s.ps[s.winner].name}!`, 1);
@@ -54,7 +56,7 @@ export function announce(s) {
   if (e.bust) return bustSound();
   if (e.mute) return;
   if (e.shanghai) return call('shanghai', 'Shanghai!', 1);
-  if (e.killed?.length) return call([n, 'eliminated'], `${n}. ${e.killed.join(' and ')} eliminated!`, 1);
+  if (e.killed?.length && kill) return call([n, 'eliminated'], `${n}. ${e.killed.join(' and ')} eliminated!`, 1);
   if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1);
   if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n]);
   if (s.mode === 'shanghai') return call(n, words(n), e.hits ? [-.45, .15, .8][e.hits - 1] : -1);

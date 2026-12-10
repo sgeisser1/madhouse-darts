@@ -397,3 +397,6 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 [data-theme=lite] .cricket .dead { opacity: .35; } [data-theme=lite] .cricket th.dead { text-decoration: line-through 3px var(--bad); }
 [data-theme=lite] .cricket tr.on td:first-child { background: var(--acc); color: var(--ink); }
 [data-theme=lite] .kill { border-width: 1.5px; color: var(--text); } [data-theme=lite] .res td:first-child, [data-theme=lite] dialog p { color: var(--mute); }
+/* bottom pad row: 0 · Double · Triple · small undo */
+.pad .w1 { grid-column: span 1; } .pad .miss { font-size: 1.6rem; } .pad.target .miss { font-size: 1.3rem; }
+.pad .undo svg { width: 20px; height: 20px; } .pad:not(.target) .undo { opacity: .8; border-style: dashed; }
