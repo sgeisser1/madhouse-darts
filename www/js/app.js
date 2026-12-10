@@ -178,7 +178,7 @@ function pad(s, p) {
     const open = n => s.ps.some(q => q.marks[n] < (s.cfg.hits || 3));
     return `${turn}<div class="pad wide m${mult}">${fields(s.cfg).slice(0, 6).map(n => num(n, '', open(n))).join('')}${num(25, 'w6', open(25))}${miss('w1')}${mods('')}${undo('w1')}</div>`;
   }
-  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${num(25)}${combo(29, [19, 7, 3])}${combo(26, [20, 5, 1])}${miss()}${mods('w3')}${undo()}</div>`;
+  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${num(25)}${combo(26, [20, 5, 1])}${combo(29, [19, 7, 3])}${miss()}${mods('w3')}${undo()}</div>`;
 }
 
 // ---------- views

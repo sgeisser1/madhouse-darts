@@ -160,3 +160,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - "Neon light" ist Standard, Cricket-Standard ist Cut-throat; bestehende Installationen werden einmalig umgestellt (`settings.v = 2` in `store.js`).
 - Pad: unterste Zeile `0 | Double | Triple | Undo (klein, nur Icon)`, auch bei Cricket (25 dort über die ganze Breite). Statt Miss gibt es neben 26 (20·5·1) neu 29 (19·7·3), beide über `ACT.combo`.
 - Elimination: Checkout-Wege im Hinweisfeld wie bei X01; bei "Every dart" wird "eliminated" sofort beim Wurf angesagt (`throwDarts` vergleicht die Deaths vor/nach jedem Dart), am Ende der Aufnahme nicht nochmals.
+
+## v1.28 (2026-12-10)
+- Pad: 26 links, 29 rechts; die 0 (Miss) ist in "Neon light" grau wie ein Miss-Chip.

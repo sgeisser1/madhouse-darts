@@ -387,7 +387,7 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 [data-theme=lite] .pad :is(.dbl, .tpl, .undo, .b26, .hit.m2, .hit.m3) { background: color-mix(in srgb, var(--c) 16%, var(--panel)); border-color: var(--c); }
 [data-theme=lite] .pad.m2 .num:not(:disabled) { border-color: var(--dbl); background: color-mix(in srgb, var(--dbl) 16%, var(--panel)); }
 [data-theme=lite] .pad.m3 .num:not(:disabled) { border-color: var(--tpl); background: color-mix(in srgb, var(--tpl) 16%, var(--panel)); }
-[data-theme=lite] .pad :is(.dbl, .tpl).on { background: var(--c); color: var(--ink); } [data-theme=lite] .pad .miss { color: var(--text); }
+[data-theme=lite] .pad :is(.dbl, .tpl).on { background: var(--c); color: var(--ink); } [data-theme=lite] .pad .miss { color: var(--mute); background: var(--panel); }
 /* cricket: closed = solid green cell, open marks white and thick, numbers closed by everyone are struck out */
 [data-theme=lite] .cricket th { font-size: 1.7rem; } [data-theme=lite] .cricket th:last-child:not(:nth-child(8)) { color: var(--acc); }
 [data-theme=lite] .cricket td:first-child { color: var(--text); font-size: 1.2rem; } [data-theme=lite] .cricket td:nth-child(9) { color: var(--acc); font-size: 1.7rem; }
