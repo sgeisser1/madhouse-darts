@@ -149,3 +149,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## Key Takeaways
 - Neue Spielmodi: Eintrag in `MODES` (engine.js) + `OPTS`, `BOARD`, `HINT`, `KEYS` (app.js) + `DETAIL`/`METRIC` (stats.js).
 - Nach Änderungen in `www/`: `npm run apk`. Build-Umgebung hier: Android SDK von `dl.google.com` (Host musste in der Cloud-Umgebung freigegeben werden).
+
+- CI-Diagnose: Schlägt "Release" fehl, schreibt der Schritt "Report failure" das Log-Ende als Annotation; lesbar per `gh api repos/sgeisser1/madhouse-darts/check-runs/<id>/annotations` (id aus `commits/<sha>/check-runs`).
+- Icons/Splash-PNGs (`android/app/src/main/res`, `www/icons`) fehlten im Repo und sind nachgetragen; Release-Lauf ist grün, Release `build-26` existiert.
