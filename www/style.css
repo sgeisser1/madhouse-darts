@@ -353,3 +353,47 @@ main.tight { gap: 6px; } main.tight .mode { min-height: 0; padding-block: 7px; }
 textarea { width: 100%; user-select: text; resize: none; padding: 12px; font: 500 1rem/1.5 ui-monospace, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 button.wide { width: 100%; min-height: 40px; font-size: .9rem; border: 1px dashed var(--line); } .about { margin-top: auto; text-align: center; font-size: .8rem; } .about a { color: var(--acc); }
 a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ===== Neon light theme: neon colours on solid panels, glow only on the headline and whose turn it is. Built for reading the board from the oche. ===== */
+[data-theme=lite] {
+  --bg: #0a0718; --panel: #17122e; --raise: #251d4a; --line: #453a80; --text: #fff; --mute: #c0b8e6; --ink: #14061f;
+  --acc: #ffd23f; --acc2: #ffa23d; --dbl: #35e0ff; --tpl: #ff62d3; --good: #3dff9a; --bad: #ff6074; --heat: #ff62d3;
+}
+[data-theme=lite] body { background: radial-gradient(120% 50% at 50% -10%, #33197a 0%, #150c36 45%, var(--bg) 80%) fixed; }
+[data-theme=lite] h1 { font: 400 2rem/1.1 Monoton, var(--display); color: var(--tpl); text-shadow: 0 0 14px #ff62d399; } [data-theme=lite] h1 em { font-style: normal; color: var(--dbl); text-shadow: 0 0 14px #35e0ff99; }
+[data-theme=lite] h3 { color: var(--dbl); }
+[data-theme=lite] :is(button, input, .kind label) { border-width: 1.5px; }
+[data-theme=lite] nav button, [data-theme=lite] button.ghost { border: 0; } [data-theme=lite] nav button.on { color: var(--dbl); }
+[data-theme=lite] small { font-size: .85rem; }
+[data-theme=lite] .mode { border-color: color-mix(in srgb, var(--c) 70%, transparent); background: var(--panel); } [data-theme=lite] .mode b { color: var(--c); }
+/* dart chips are solid: cyan double, pink treble, white single */
+[data-theme=lite] .dc { background: var(--raise); box-shadow: inset 0 0 0 1.5px #ffffff59; }
+[data-theme=lite] .dc.m0 { box-shadow: none; }
+[data-theme=lite] :is(.dc.m2, .turn .dc.m2) { background: var(--dbl); color: var(--ink); box-shadow: none; } [data-theme=lite] :is(.dc.m3, .turn .dc.m3) { background: var(--tpl); color: var(--ink); box-shadow: none; }
+/* score cards and rows */
+[data-theme=lite] :is(.card, .rowp) { border-width: 1.5px; }
+[data-theme=lite] .card > span, [data-theme=lite] .rowp > span { color: var(--text); }
+[data-theme=lite] .card.on { background: var(--raise); box-shadow: 0 0 0 1.5px var(--acc), 0 0 22px -4px var(--acc); }
+[data-theme=lite] :is(.card, .rowp).on > span { color: var(--acc); } [data-theme=lite] :is(.card, .rowp).on > b { color: var(--acc); text-shadow: 0 0 18px #ffd23f66; }
+[data-theme=lite] .card u, [data-theme=lite] .rowp u { height: 5px; background: var(--dbl); }
+[data-theme=lite] .card .last .dc, [data-theme=lite] .rowp .last .dc { font-size: 1rem; padding: 0 6px; }
+/* checkout line: its own box, big chips */
+[data-theme=lite] .hint { margin: 4px 10px 6px; padding: 6px 12px; min-height: 48px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; color: var(--text); font-size: 1rem; }
+[data-theme=lite] .hint:has(.co) { border-color: var(--good); } [data-theme=lite] .co > small:first-child { color: var(--good); font: 700 .8rem var(--display); letter-spacing: .1em; text-transform: uppercase; }
+[data-theme=lite] .co .dc { font-size: 1.5rem; padding: 1px 10px; } [data-theme=lite] .hint b { font-size: 1.5rem; }
+[data-theme=lite] .turn span { height: 48px; border: 1.5px dashed var(--line); font-size: 1.6rem; } [data-theme=lite] .turn .dc { border: 0; }
+/* pad */
+[data-theme=lite] .pad button { background: var(--raise); border-color: var(--line); font-weight: 800; }
+[data-theme=lite] .pad :is(.dbl, .tpl, .undo, .b26, .hit.m2, .hit.m3) { background: color-mix(in srgb, var(--c) 16%, var(--panel)); border-color: var(--c); }
+[data-theme=lite] .pad.m2 .num:not(:disabled) { border-color: var(--dbl); background: color-mix(in srgb, var(--dbl) 16%, var(--panel)); }
+[data-theme=lite] .pad.m3 .num:not(:disabled) { border-color: var(--tpl); background: color-mix(in srgb, var(--tpl) 16%, var(--panel)); }
+[data-theme=lite] .pad :is(.dbl, .tpl).on { background: var(--c); color: var(--ink); } [data-theme=lite] .pad .miss { color: var(--text); }
+/* cricket: closed = solid green cell, open marks white and thick, numbers closed by everyone are struck out */
+[data-theme=lite] .cricket th { font-size: 1.7rem; } [data-theme=lite] .cricket th:last-child:not(:nth-child(8)) { color: var(--acc); }
+[data-theme=lite] .cricket td:first-child { color: var(--text); font-size: 1.2rem; } [data-theme=lite] .cricket td:nth-child(9) { color: var(--acc); font-size: 1.7rem; }
+[data-theme=lite] .cricket i { width: 30px; height: 30px; } [data-theme=lite] .cricket i::before, [data-theme=lite] .cricket i::after { width: 22px; height: 4px; }
+[data-theme=lite] .cricket .m3::before, [data-theme=lite] .cricket .m3::after { width: 16px; background: #04241a; }
+[data-theme=lite] .cricket td:has(.m3) { background-color: color-mix(in srgb, var(--good) 30%, var(--panel)); }
+[data-theme=lite] .cricket .dead { opacity: .35; } [data-theme=lite] .cricket th.dead { text-decoration: line-through 3px var(--bad); }
+[data-theme=lite] .cricket tr.on td:first-child { background: var(--acc); color: var(--ink); }
+[data-theme=lite] .kill { border-width: 1.5px; color: var(--text); } [data-theme=lite] .res td:first-child, [data-theme=lite] dialog p { color: var(--mute); }

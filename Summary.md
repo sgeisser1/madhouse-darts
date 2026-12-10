@@ -152,3 +152,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 - CI-Diagnose: Schlägt "Release" fehl, schreibt der Schritt "Report failure" das Log-Ende als Annotation; lesbar per `gh api repos/sgeisser1/madhouse-darts/check-runs/<id>/annotations` (id aus `commits/<sha>/check-runs`).
 - Icons/Splash-PNGs (`android/app/src/main/res`, `www/icons`) fehlten im Repo und sind nachgetragen; Release-Lauf ist grün, Release `build-26` existiert.
+
+## v1.26 (2026-12-10)
+- Drittes Design "Neon light" (`[data-theme=lite]`, Settings → Design): Neonfarben auf festen Flächen, Glow nur bei Titel und aktivem Spieler. Dart-Chips gefüllt (Double cyan, Triple pink), Checkout in eigener grün umrandeter Box, Cricket: geschlossene Felder grün hinterlegt, aktive Zeile mit gelbem Namensfeld, von allen geschlossene Zahlen durchgestrichen. Standard bleibt "Retro neon".
