@@ -160,18 +160,26 @@ export function compare(mode, series) {
     ${labels.map(k => `<tr><td>${k}</td>${cols.map(c => `<td>${c.find(([l]) => l === k)?.[1] ?? '–'}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 
+const dec = x => x.toFixed(2), NEW = 'Counted from games played with build 30 or newer.';
 // Per-field bars from {field: [hits, darts]} maps (stats.num, stats.dbl). v turns one field into its value, fmt prints it.
 const fieldName = k => k === '25' ? 'Bull' : k;
+const pairs = (rows, key) => rows.reduce((all, r) => { for (const [k, [h, d]] of Object.entries(r.stats[key] || {})) { all[k] ||= [0, 0]; all[k][0] += h; all[k][1] += d; } return all; }, {});
 export function fieldRates(rows, key, title, {v = (h, d) => h / d, fmt = x => Math.round(x * 100) + '%', best = false, sort = true, note = ''} = {}) {
-  const all = {};
-  for (const r of rows) for (const [k, [h, d]] of Object.entries(r.stats[key] || {})) { all[k] ||= [0, 0]; all[k][0] += h; all[k][1] += d; }
+  const all = pairs(rows, key);
   const H = Object.values(all).reduce((a, x) => a + x[0], 0), list = Object.entries(all).map(([k, [h, d]]) => [k, v(h, d, H)]).filter(x => Number.isFinite(x[1])).sort((a, b) => !sort ? a[0] - b[0] : best ? b[1] - a[1] : a[1] - b[1]);
   const max = Math.max(...list.map(x => x[1]), 1e-9);
   return list.length ? `<figure class="chart"><figcaption>${title}</figcaption>
-    <div class="rank">${list.map(([k, x]) => `<div><b>${fieldName(k)}</b><i style="width:${Math.max(2, x / max * 100)}%"></i><span>${fmt(x)}</span></div>`).join('')}</div>${note ? `<small>${note}</small>` : ''}</figure>` : '';
+    <div class="rank">${list.map(([k, x]) => `<div><b>${fieldName(k)}</b><i style="width:${Math.max(2, x / max * 100)}%"></i><span>${fmt(x)}</span></div>`).join('')}</div>${note ? `<small>${note}</small>` : ''}</figure>` : `<figure class="chart"><figcaption>${title}</figcaption><small>Nothing recorded yet. This is ${NEW.toLowerCase()}</small></figure>`;
+}
+// Comparing players: one row per number, one column per player.
+const PER = {shanghai: ['Darts in per round, by number', (h, d) => dec(h / d * 3)], cricket: ['Share of marks per number', (h, d, H) => Math.round(h / H * 100) + '%'], atc: ['Darts needed per number', (h, d) => h ? dec(d / h) : '–']};
+export function numCompare(mode, series) {
+  if (!PER[mode]) return '';
+  const [title, f] = PER[mode], cols = series.map(s => pairs(s.rows, 'num')), H = cols.map(c => Object.values(c).reduce((a, x) => a + x[0], 0)), keys = [...new Set(cols.flatMap(Object.keys))].sort((a, b) => a - b);
+  return `<h3>${title}</h3>${keys.length ? `<table class="res num"><tr><th></th>${series.map(s => `<th>${swatch(s.i)}${s.name}</th>`).join('')}</tr>
+    ${keys.map(k => `<tr><td>${fieldName(k)}</td>${cols.map((c, i) => `<td>${c[k] ? f(...c[k], H[i]) : '–'}</td>`).join('')}</tr>`).join('')}</table>` : `<small>Nothing recorded yet. This is ${NEW.toLowerCase()}</small>`}`;
 }
 export const doubleRates = rows => fieldRates(rows, 'dbl', 'Hit rate per double · weakest first');
-const dec = x => x.toFixed(2), NEW = 'Counted from games played with this version on.';
 export const CHARTS = {   // extra charts on the Stats tab, per mode
   x01: rows => heatmap(rows) + histogram(rows) + finishes(rows),
   cricket: rows => fieldRates(rows, 'num', 'Share of your marks per number', {v: (h, d, H) => h / H, best: true, note: NEW}) + fieldRates(rows, 'num', 'Marks per dart that hit the number', {v: (h, d) => h / d, fmt: dec, best: true, note: 'Above 1 means doubles and triples.'}),

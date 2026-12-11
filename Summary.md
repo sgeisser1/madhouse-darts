@@ -173,3 +173,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - "Minimal" ist Standard (einmalige Umstellung bestehender Installationen, `settings.v = 3`).
 - Führender: statt Krone sind Name und Punktzahl grün (Klasse `lead`; dunkelgrün auf gefülltem Werfer-Feld).
 - Shanghai-Diagramm "Darts in per round" nach Zahl sortiert (1–7), `fieldRates` Option `sort: false`.
+
+## v1.31 (2026-12-11)
+- Stats-Tab: beim Spielervergleich zusätzlich Tabelle pro Zahl (`numCompare`: Shanghai, Cricket, Around the Clock). Diagramme ohne Daten zeigen einen Hinweis statt nichts ("counted from games played with build 30 or newer").
