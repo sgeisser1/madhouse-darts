@@ -101,11 +101,10 @@ function cards(s, f, cls = '') {
   return `<div class="${list ? 'rows ' + cls : `cards n${n < 5 ? n : 3}`}" style="--n:${n}">${list && cls === 'cols3' ? `<div class="rowh"><span>Player</span><i>Last visit</i><i>To kill</i><i>${s.cfg.count === 'up' ? 'Score' : 'Left'}</i></div>` : ''}${s.ps.map((p, i) => {
     const [big, small, done, sticker = ''] = f(p), on = i === s.cur ? 'on' : '', bar = done == null ? '' : `<u style="width:${Math.round(done * 100)}%"></u>`;
     const darts = `<div class="last">${p.last && !MODES[s.mode].quiz ? p.last.darts.map(chip).join('') + (p.last.bust ? '<small>bust</small>' : '') : ''}</div>`;
-    return list ? `<div class="rowp ${on}"><span>${esc(p.name)}${i === L ? CROWN : ''}<small>${small}</small></span>${darts}${sticker}<b>${big}</b>${bar}</div>`
-      : `<div class="card ${on}">${sticker}<span>${esc(p.name)}${i === L ? CROWN : ''}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
+    return list ? `<div class="rowp ${on} ${i === L ? 'lead' : ''}"><span>${esc(p.name)}<small>${small}</small></span>${darts}${sticker}<b>${big}</b>${bar}</div>`
+      : `<div class="card ${on} ${i === L ? 'lead' : ''}">${sticker}<span>${esc(p.name)}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
   }).join('')}</div>`;
 }
-const CROWN = `<em class="lead" title="In the lead">${svg('<path d="M3 18h18M4 15 3 7l5 4 4-6 4 6 5-4-1 8z"/>')}</em>`;
 const avg = p => p.st.darts ? (p.st.pts / p.st.darts * 3).toFixed(1) : '–';
 const MARK = ['', '<i class="m1"></i>', '<i class="m2"></i>', '<i class="m3"></i>'];
 const BOARD = {
@@ -130,7 +129,7 @@ const BOARD = {
   cricket(s) {   // players down, numbers across: fits any number of players without scrolling
     const nums = fields(s.cfg), H = s.cfg.hits || 3, dead = n => s.ps.every(p => p.marks[n] === H) ? 'dead' : '', pts = s.cfg.variant !== 'noscore';
     return `<table class="cricket" style="--n:${s.ps.length}"><tr><th></th>${nums.map(n => `<th class="${dead(n)}">${n === 25 ? 'B' : n}</th>`).join('')}${pts ? '<th>Pts</th>' : ''}</tr>
-      ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''}"><td>${i === leader(s) ? CROWN : ''}${esc(p.name)}</td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
+      ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''} ${i === leader(s) ? 'lead' : ''}"><td>${esc(p.name)}</td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
   },
 };
 const routes = co => `<span class="co"><small>Checkout</small>${co.map(c => `<span class="route">${chips(c)}</span>`).join('<small>or</small>')}</span>`;
@@ -301,7 +300,7 @@ const VIEWS = {
     <h3>Players in game</h3><div class="seg">${[['tiles', 'Tiles'], ['list', 'List']].map(([k, l]) => `<button class="${db.settings.layout === k ? 'on' : ''}" data-act="layout" data-k="${k}">${l}</button>`).join('')}</div>
     <h3>Cloud sync</h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.sync === k ? 'on' : ''}" data-act="syncset" data-k="${k}">${l}</button>`).join('')}</div>
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
-    <h3>Design</h3><div class="seg">${[['lite', 'Neon light'], ['mono', 'Minimal'], ['neon', 'Retro neon'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
+    <h3>Design</h3><div class="seg">${[['mono', 'Minimal'], ['lite', 'Neon light'], ['neon', 'Retro neon'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
     </main>${nav('settings')}`,
 };

@@ -8,11 +8,12 @@ export const db = {
   results: ls('results') || [],   // one row per player per finished game
   game: ls('game'),               // game in progress
   setup: {sel: [], random: true, cfg: {}, ...ls('setup')},
-  settings: {voice: true, theme: 'lite', layout: 'list', sync: true, ...ls('settings'), ...CONFIG},   // the cloud connection is built in, not user-editable
+  settings: {voice: true, theme: 'mono', layout: 'list', sync: true, ...ls('settings'), ...CONFIG},   // the cloud connection is built in, not user-editable
 };
 export const save = k => ls(k, db[k]);
-if (!(db.settings.v >= 2)) {   // build 28: Neon light and cut-throat become the defaults on existing installs too, once
-  Object.assign(db.settings, {theme: 'lite', v: 2}); (db.setup.cfg.cricket ||= {}).variant = 'cutthroat'; save('settings'); save('setup');
+if (!(db.settings.v >= 3)) {   // new defaults reach existing installs too, once: cut-throat (v2, build 28), Minimal design (v3, build 31)
+  if (!(db.settings.v >= 2)) { (db.setup.cfg.cricket ||= {}).variant = 'cutthroat'; save('setup'); }
+  Object.assign(db.settings, {theme: 'mono', v: 3}); save('settings');
 }
 export const cloud = () => !!(db.settings.sync && db.settings.url && db.settings.key);   // off = paused: nothing is deleted, results queue up
 

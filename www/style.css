@@ -400,8 +400,6 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 /* bottom pad row: 0 · Double · Triple · small undo */
 .pad .w1 { grid-column: span 1; } .pad .miss { font-size: 1.6rem; } .pad.target .miss { font-size: 1.3rem; }
 .pad .undo svg { width: 20px; height: 20px; } .pad:not(.target) .undo { opacity: .8; border-style: dashed; }
-/* who is ahead: a small green crown next to the name */
-.lead { display: inline-flex; margin-left: 6px; vertical-align: -2px; color: var(--good); } .lead svg { width: 17px; height: 17px; fill: currentColor; stroke-width: 1.5; }
 .res.num td { padding-block: 5px; } .res.num td:first-child { font: 700 1.1rem var(--display); color: var(--text); }
 
 /* ===== Minimal theme: black, white, a plain wide typeface. The thrower is the inverted row; double, treble and closed get one soft tone each. ===== */
@@ -418,7 +416,7 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 /* players: thrower inverted, everyone else plain white on black */
 [data-theme=mono] :is(.card, .rowp) { background: var(--bg); } [data-theme=mono] :is(.card, .rowp) > span { color: var(--text); font-size: 1rem; letter-spacing: .02em; }
 [data-theme=mono] :is(.card, .rowp, .cols3 .rowp).on { background: #fff; border-color: #fff; box-shadow: none; }
-[data-theme=mono] :is(.card, .rowp).on :is(span, b, small) { color: #000; } [data-theme=mono] :is(.card, .rowp).on .lead { color: #0a7a3c; }
+[data-theme=mono] :is(.card, .rowp).on :is(span, b, small) { color: #000; }
 [data-theme=mono] :is(.card, .rowp) u { background: var(--mute); height: 3px; } [data-theme=mono] .on u { background: #000; }
 [data-theme=mono] .card b { font-size: clamp(2.4rem, 12vw, 4.8rem); } [data-theme=mono] :is(.cards.n3, .cards.n4) b { font-size: clamp(2rem, 10vw, 4.2rem); }
 [data-theme=mono] .cards.n2 b { font-size: clamp(3.2rem, 18vw, 7rem); } [data-theme=mono] .cards.n1 b { font-size: clamp(4.4rem, 27vw, 10rem); }
@@ -442,12 +440,14 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 [data-theme=mono] .cricket .m3 { background: var(--good); } [data-theme=mono] .cricket .m3::before, [data-theme=mono] .cricket .m3::after { width: 15px; background: #000; }
 [data-theme=mono] .cricket td:has(.m3) { background-color: #1f3a29; } [data-theme=mono] .cricket th.dead { text-decoration: line-through 3px var(--bad); }
 [data-theme=mono] .cricket tr.on td { background-color: var(--bg); } [data-theme=mono] .cricket tr.on td:has(.m3) { background-color: #1f3a29; }
-[data-theme=mono] .cricket tr.on td:first-child { background: #fff; color: #000; } [data-theme=mono] .cricket tr.on .lead { color: #0a7a3c; }
+[data-theme=mono] .cricket tr.on td:first-child { background: #fff; color: #000; }
 /* the rest */
 [data-theme=mono] :is(.won b, .winner b) { background: none; color: #fff; font-size: 2.6rem; } [data-theme=mono] .won { background: none; }
 [data-theme=mono] .tiles b { font-size: 1.45rem; } [data-theme=mono] :is(.res td, .chart figcaption b, .rank b) { font-size: 1.05rem; } [data-theme=mono] .res td:first-child { font-size: .9rem; }
 [data-theme=mono] :is(.bars i, .rank i) { background: #fff; } [data-theme=mono] .form .w { color: #000; }
 [data-theme=mono] .flash { background: #fff; color: #000; font-size: 26vw; } [data-theme=mono] .flash.long { font-size: 13vw; }
 [data-theme=mono] .quiz button { font-size: 1.5rem; } [data-theme=mono] .fields button { font-size: .95rem; } [data-theme=mono] .order li > b { font-size: 1.1rem; }
-.cricket .lead { margin: 0 4px 0 0; } .cricket .lead svg { width: 14px; height: 14px; }
 [data-theme=mono] .cricket tr.on { background: none; color: inherit; } [data-theme=mono] .co .dc { font-size: 1.05rem; padding: 1px 7px; } [data-theme=mono] .hint { gap: 4px; }
+/* who is ahead: name and score in green (dark green where the thrower's field is filled) */
+[data-theme] :is(.card, .rowp).lead > :is(span, b), [data-theme] .cricket tr.lead td:is(:first-child, :nth-child(9)) { color: var(--good); text-shadow: none; }
+[data-theme=mono] :is(.card, .rowp).on.lead > :is(span, b), :is([data-theme=mono], [data-theme=lite]) .cricket tr.on.lead td:first-child { color: #0a7a3c; }

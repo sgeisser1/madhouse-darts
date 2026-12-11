@@ -162,10 +162,10 @@ export function compare(mode, series) {
 
 // Per-field bars from {field: [hits, darts]} maps (stats.num, stats.dbl). v turns one field into its value, fmt prints it.
 const fieldName = k => k === '25' ? 'Bull' : k;
-export function fieldRates(rows, key, title, {v = (h, d) => h / d, fmt = x => Math.round(x * 100) + '%', best = false, note = ''} = {}) {
+export function fieldRates(rows, key, title, {v = (h, d) => h / d, fmt = x => Math.round(x * 100) + '%', best = false, sort = true, note = ''} = {}) {
   const all = {};
   for (const r of rows) for (const [k, [h, d]] of Object.entries(r.stats[key] || {})) { all[k] ||= [0, 0]; all[k][0] += h; all[k][1] += d; }
-  const H = Object.values(all).reduce((a, x) => a + x[0], 0), list = Object.entries(all).map(([k, [h, d]]) => [k, v(h, d, H)]).filter(x => Number.isFinite(x[1])).sort((a, b) => best ? b[1] - a[1] : a[1] - b[1]);
+  const H = Object.values(all).reduce((a, x) => a + x[0], 0), list = Object.entries(all).map(([k, [h, d]]) => [k, v(h, d, H)]).filter(x => Number.isFinite(x[1])).sort((a, b) => !sort ? a[0] - b[0] : best ? b[1] - a[1] : a[1] - b[1]);
   const max = Math.max(...list.map(x => x[1]), 1e-9);
   return list.length ? `<figure class="chart"><figcaption>${title}</figcaption>
     <div class="rank">${list.map(([k, x]) => `<div><b>${fieldName(k)}</b><i style="width:${Math.max(2, x / max * 100)}%"></i><span>${fmt(x)}</span></div>`).join('')}</div>${note ? `<small>${note}</small>` : ''}</figure>` : '';
@@ -175,7 +175,7 @@ const dec = x => x.toFixed(2), NEW = 'Counted from games played with this versio
 export const CHARTS = {   // extra charts on the Stats tab, per mode
   x01: rows => heatmap(rows) + histogram(rows) + finishes(rows),
   cricket: rows => fieldRates(rows, 'num', 'Share of your marks per number', {v: (h, d, H) => h / H, best: true, note: NEW}) + fieldRates(rows, 'num', 'Marks per dart that hit the number', {v: (h, d) => h / d, fmt: dec, best: true, note: 'Above 1 means doubles and triples.'}),
-  shanghai: rows => fieldRates(rows, 'num', 'Darts in per round · best number first', {v: (h, d) => h / d * 3, fmt: dec, best: true, note: 'Out of 3 darts. ' + NEW}),
+  shanghai: rows => fieldRates(rows, 'num', 'Darts in per round, by number', {v: (h, d) => h / d * 3, fmt: dec, sort: false, note: 'Out of 3 darts. ' + NEW}),
   atc: rows => fieldRates(rows, 'num', 'Darts needed per number · hardest first', {v: (h, d) => d / h, fmt: dec, best: true, note: NEW}),
   elimination: rows => histogram(rows) + heatmap(rows, 'All darts thrown in Elimination. ' + NEW),
   score: rows => histogram(rows),
