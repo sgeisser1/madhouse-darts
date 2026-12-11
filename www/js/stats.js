@@ -32,7 +32,7 @@ const DETAIL = {
     const N = sums(rows.filter(r => r.stats.num));   // per-number data exists from build 30 on
     return [['Marks per round', fx(S('marks') / S('darts') * 3, 2)], ['Best game MPR', fx(best(rows, METRIC.cricket[1]), 2)], ['Best round', fx(best(rows, s => s.best), 0) + ' marks'],
       ['Darts that hit', pct(N('h1') + N('h2') + N('h3'), N('darts'))], ['Triples', N('h3')], ['Doubles', N('h2')],
-      ['5+ mark rounds', N('r5') + N('r7') + N('r9')], ['7+ mark rounds', N('r7') + N('r9')], ['Rounds without a mark', pct(N('blank'), N('rounds'))]];
+      ['5+ mark rounds', N('r5') + N('r7') + N('r9')], ['7+ mark rounds', N('r7') + N('r9')], ['Rounds without a mark', pct(N('blank'), N('rounds'))], ['Darts thrown', S('darts')]];
   },
   shanghai(rows, S) {
     const N = sums(rows.filter(r => r.stats.num));
@@ -179,10 +179,23 @@ export function numCompare(mode, series) {
   return `<h3>${title}</h3>${keys.length ? `<table class="res num"><tr><th></th>${series.map(s => `<th>${swatch(s.i)}${s.name}</th>`).join('')}</tr>
     ${keys.map(k => `<tr><td>${fieldName(k)}</td>${cols.map((c, i) => `<td>${c[k] ? f(...c[k], H[i]) : '–'}</td>`).join('')}</tr>`).join('')}</table>` : `<small>Nothing recorded yet. This is ${NEW.toLowerCase()}</small>`}`;
 }
+// Cricket records, split by hits to close: fastest wins and the biggest point hauls. Points are counted from build 36 on.
+const top = (rows, k) => { const v = rows.map(r => r.stats[k]).filter(x => x > 0); return v.length ? Math.max(...v) : '–'; };
+const CLOSE = [['Games', r => r.length], ['Wins', r => r.filter(x => x.won).length],
+  ['Fastest win', r => { const d = best(r.filter(x => x.won), s => s.darts, Math.min); return Number.isFinite(d) ? d + ' darts' : '–'; }],
+  ['Average win', r => { const w = r.filter(x => x.won); return w.length ? fx(sum(w, 'darts') / w.length, 0) + ' darts' : '–'; }],
+  ['Most points scored <small>standard</small>', r => top(r.filter(x => x.stats.cfg?.variant === 'standard'), 'got')],
+  ['Most points dealt <small>cut-throat</small>', r => top(r, 'gave')],
+  ['Most points taken <small>cut-throat</small>', r => top(r.filter(x => x.stats.cfg?.variant === 'cutthroat'), 'got')]];
+export function byClose(rows) {
+  const cats = [1, 2, 3].map(h => [h, rows.filter(r => (r.stats.cfg?.hits || 3) === h)]).filter(c => c[1].length);
+  return `<h3>By hits to close</h3><table class="res rec"><tr><th></th>${cats.map(([h]) => `<th>${h} hit${h > 1 ? 's' : ''}</th>`).join('')}</tr>
+    ${CLOSE.map(([k, f]) => `<tr><td>${k}</td>${cats.map(c => `<td>${f(c[1])}</td>`).join('')}</tr>`).join('')}</table><small class="note">Points are counted from games played with build 36 or newer.</small>`;
+}
 export const doubleRates = rows => fieldRates(rows, 'dbl', 'Hit rate per double · weakest first');
 export const CHARTS = {   // extra charts on the Stats tab, per mode
   x01: rows => heatmap(rows) + histogram(rows) + finishes(rows),
-  cricket: rows => fieldRates(rows, 'num', 'Share of your marks per number', {v: (h, d, H) => h / H, best: true, note: NEW}) + fieldRates(rows, 'num', 'Marks per dart that hit the number', {v: (h, d) => h / d, fmt: dec, best: true, note: 'Above 1 means doubles and triples.'}),
+  cricket: rows => byClose(rows) + fieldRates(rows, 'num', 'Share of your marks per number', {v: (h, d, H) => h / H, best: true, note: NEW}) + fieldRates(rows, 'num', 'Marks per dart that hit the number', {v: (h, d) => h / d, fmt: dec, best: true, note: 'Above 1 means doubles and triples.'}),
   shanghai: rows => fieldRates(rows, 'num', 'Darts in per round, by number', {v: (h, d) => h / d * 3, fmt: dec, sort: false, note: 'Out of 3 darts. ' + NEW}),
   atc: rows => fieldRates(rows, 'num', 'Darts needed per number · hardest first', {v: (h, d) => d / h, fmt: dec, best: true, note: NEW}),
   elimination: rows => histogram(rows) + heatmap(rows, 'All darts thrown in Elimination. ' + NEW),

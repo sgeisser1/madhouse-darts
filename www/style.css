@@ -461,3 +461,4 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 .cricket .got { position: absolute; inset: auto 0 1px; color: var(--bad); } .cricket td:has(.got) i { translate: 0 -7px; scale: .85; }
 [data-theme=lite] .cricket tr.on td:first-child small { color: inherit; opacity: .7; }
 .cricket.standard .got { color: var(--good); } [data-theme=mono] .cricket tr.on td:first-child small { color: #000; opacity: .65; }
+.res.rec td { padding-block: 6px; font-size: 1.05rem; white-space: nowrap; } .res.rec td:first-child { white-space: normal; } .res.rec td small { display: block; font-size: .72rem; opacity: .7; } .res.rec + .note { display: block; margin-top: 6px; color: var(--mute); }
