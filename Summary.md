@@ -176,3 +176,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.31 (2026-12-11)
 - Stats-Tab: beim Spielervergleich zusätzlich Tabelle pro Zahl (`numCompare`: Shanghai, Cricket, Around the Clock). Diagramme ohne Daten zeigen einen Hinweis statt nichts ("counted from games played with build 30 or newer").
+
+## v1.32 (2026-12-11)
+- Neues App-Icon im Minimal-Stil: schwarzer Grund, weisser Double-Ring, Bull, das Feld der 1 in Mint hervorgehoben (Double 1 = Madhouse). Quelle `www/icons/icon.svg`; Launcher-Icons, Web-Icons und Splash daraus neu gerendert, Hintergrund #000000.
