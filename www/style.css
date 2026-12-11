@@ -138,7 +138,7 @@ footer button { width: 100%; }
 .pad .dbl.on, .pad .tpl.on { background: var(--c); color: #060912; box-shadow: 0 0 26px -6px var(--c); }
 .pad .miss { color: var(--mute); }
 .pad .b26 { flex-direction: column; gap: 0; font-size: 1.5rem; line-height: 1; } .pad .b26 small { font: 600 .62rem system-ui; letter-spacing: .04em; color: inherit; opacity: .75; }
-.pad.wide, .pad.target { grid-template-columns: repeat(6, 1fr); }
+.pad.target { grid-template-columns: repeat(6, 1fr); }
 .pad.wide button { min-height: clamp(52px, 8dvh, 76px); font-size: 2rem; }
 .pad.target button { min-height: clamp(72px, 12dvh, 112px); }
 .pad.target .hit { flex-direction: column; gap: 0; font-size: 2.8rem; line-height: 1; }
@@ -433,7 +433,7 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 [data-theme=mono] .pad .b26 { font-size: 1.2rem; } [data-theme=mono] .pad.wide button { font-size: 1.7rem; } [data-theme=mono] .pad.target .hit { font-size: 2.2rem; }
 [data-theme=mono] .pad :is(.dbl, .tpl, .undo, .b26, .hit.m2, .hit.m3) { background: var(--panel); border-color: var(--c); } [data-theme=mono] .pad .b26 { --c: var(--mute); color: var(--text); }
 [data-theme=mono] .pad.m2 .num:not(:disabled) { border-color: var(--dbl); } [data-theme=mono] .pad.m3 .num:not(:disabled) { border-color: var(--tpl); }
-[data-theme=mono] .pad :is(.dbl, .tpl).on { color: #000; box-shadow: none; } [data-theme=mono] .pad .miss { font-size: 1.35rem; }
+[data-theme=mono] .pad :is(.dbl, .tpl).on { background: var(--c); color: #000; box-shadow: none; } [data-theme=mono] .pad .miss { font-size: 1.35rem; }
 /* cricket */
 [data-theme=mono] .cricket th { font-size: 1.25rem; background: var(--bg); } [data-theme=mono] .cricket td { background-color: var(--bg); } [data-theme=mono] .cricket td:first-child { color: var(--text); font-size: .95rem; letter-spacing: 0; }
 [data-theme=mono] .cricket td:nth-child(9) { font-size: 1.3rem; } [data-theme=mono] .cricket i { width: 28px; height: 28px; } [data-theme=mono] .cricket i::before, [data-theme=mono] .cricket i::after { width: 20px; height: 4px; }
@@ -451,3 +451,13 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 /* who is ahead: name and score in green (dark green where the thrower's field is filled) */
 [data-theme] :is(.card, .rowp).lead > :is(span, b), [data-theme] .cricket tr.lead td:is(:first-child, :nth-child(9)) { color: var(--good); text-shadow: none; }
 [data-theme=mono] :is(.card, .rowp).on.lead > :is(span, b), :is([data-theme=mono], [data-theme=lite]) .cricket tr.on.lead td:first-child { color: #0a7a3c; }
+
+/* cricket (build 35): darts thrown under the name, points per number inside the cell, Miss as big as the bull */
+.pad.wide { grid-template-columns: repeat(12, 1fr); } .pad.wide button { grid-column: span 4; } .pad.wide .w6 { grid-column: span 6; } .pad.wide .w5 { grid-column: span 5; } .pad.wide .w2 { grid-column: span 2; }
+.pad.wide .miss { color: var(--text); } .pad.wide :is(.dbl, .tpl) { font-size: 1.5rem; }
+.cricket td { position: relative; } .cricket td:first-child { line-height: 1.15; }
+.cricket td small { display: block; font: 700 .72rem system-ui; letter-spacing: 0; text-transform: none; }
+.cricket td:first-child small { color: var(--mute); } .cricket td:first-child svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px; fill: currentColor; stroke-width: 2.5; }
+.cricket .got { position: absolute; inset: auto 0 1px; color: var(--bad); } .cricket td:has(.got) i { translate: 0 -7px; scale: .85; }
+[data-theme=lite] .cricket tr.on td:first-child small { color: inherit; opacity: .7; }
+.cricket.standard .got { color: var(--good); } [data-theme=mono] .cricket tr.on td:first-child small { color: #000; opacity: .65; }

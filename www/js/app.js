@@ -66,6 +66,7 @@ const ICON = {
   mute: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/>'),
   x01: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
   cricket: svg('<path d="M3 16 8 8M11 8l5 8m0-8-5 8"/><circle cx="20" cy="12" r="2.5"/>'),
+  dart: svg('<path d="M4 20 13 11m0 0 1-6 5 5-6 1Z"/>'),
   shanghai: svg('<path d="M4 18A14 14 0 0 1 18 4M9 19a10 10 0 0 1 10-10M14 20a6 6 0 0 1 6-6"/>'),
   atc: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
   elimination: svg('<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'),
@@ -128,8 +129,8 @@ const BOARD = {
   },
   cricket(s) {   // players down, numbers across: fits any number of players without scrolling
     const nums = fields(s.cfg), H = s.cfg.hits || 3, dead = n => s.ps.every(p => p.marks[n] === H) ? 'dead' : '', pts = s.cfg.variant !== 'noscore';
-    return `<table class="cricket" style="--n:${s.ps.length}"><tr><th></th>${nums.map(n => `<th class="${dead(n)}">${n === 25 ? 'B' : n}</th>`).join('')}${pts ? '<th>Pts</th>' : ''}</tr>
-      ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''} ${i === leader(s) ? 'lead' : ''}"><td>${esc(p.name)}</td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
+    return `<table class="cricket ${s.cfg.variant}" style="--n:${s.ps.length}"><tr><th></th>${nums.map(n => `<th class="${dead(n)}">${n === 25 ? 'B' : n}</th>`).join('')}${pts ? '<th>Pts</th>' : ''}</tr>
+      ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''} ${i === leader(s) ? 'lead' : ''}"><td>${esc(p.name)}<small>${ICON.dart}${p.st.darts}</small></td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}${p.got[n] ? `<small class="got">+${p.got[n]}</small>` : ''}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
   },
 };
 const routes = co => `<span class="co"><small>Checkout</small>${co.map(c => `<span class="route">${chips(c)}</span>`).join('<small>or</small>')}</span>`;
@@ -183,7 +184,7 @@ function pad(s, p) {
   }
   if (s.mode === 'cricket') {
     const open = n => s.ps.some(q => q.marks[n] < (s.cfg.hits || 3));
-    return `${turn}<div class="pad wide m${mult}">${fields(s.cfg).slice(0, 6).map(n => num(n, '', open(n))).join('')}${num(25, 'w6', open(25))}${miss('w1')}${mods('')}${undo('w1')}</div>`;
+    return `${turn}<div class="pad wide m${mult}">${fields(s.cfg).slice(0, 6).map(n => num(n, '', open(n))).join('')}${miss('w6', 'Miss')}${num(25, 'w6', open(25))}${mods('w5')}${undo('w2')}</div>`;
   }
   return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${num(25)}${combo(26, [20, 5, 1])}${combo(29, [19, 7, 3])}${miss()}${mods('w3')}${undo()}</div>`;
 }

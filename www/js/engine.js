@@ -60,7 +60,7 @@ export const MODES = {
   cricket: {
     name: 'Cricket', desc: '15–20 and bull · standard, cut-throat or no score',
     defaults: {variant: 'cutthroat', hits: 3, fields: [15, 16, 17, 18, 19, 20]},
-    player: c => ({marks: Object.fromEntries(fields(c).map(n => [n, 0])), score: 0}),
+    player: c => ({marks: Object.fromEntries(fields(c).map(n => [n, 0])), score: 0, got: {}}),   // got: {20: points scored (standard) or taken (cut-throat) on it}
     stats: () => ({marks: 0, h1: 0, h2: 0, h3: 0, blank: 0, r5: 0, r7: 0, r9: 0, rounds: 0, best: 0, num: {}}),   // num: {20: [marks, darts on it]}
     tally(s, p) { const m = s.tm, st = p.st, k = m >= 9 ? 'r9' : m >= 7 ? 'r7' : m >= 5 ? 'r5' : m ? '' : 'blank'; st.rounds++; st.best = Math.max(st.best, m); if (k) st[k]++; return {total: m}; },
     dart(s, p, d) {
@@ -71,7 +71,7 @@ export const MODES = {
       if (d.n in p.marks) for (let i = 0; i < d.m; i++) {
         const open = others.filter(q => q.marks[d.n] < H);
         if (p.marks[d.n] < H) p.marks[d.n]++;
-        else if (open.length && v !== 'noscore') v === 'standard' ? p.score += d.n : open.forEach(q => q.score += d.n);
+        else if (open.length && v !== 'noscore') (v === 'standard' ? [p] : open).forEach(q => { q.score += d.n; q.got[d.n] = (q.got[d.n] || 0) + d.n; });
         else continue;
         s.tm++; p.st.marks++;
       }

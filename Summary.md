@@ -182,3 +182,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.33 (2026-12-11)
 - App-Icon neu (Wahl des Nutzers nach mehreren Runden, Variante "T7"): drei Darts von hinten, zwei in gedämpftem Grün, der weisse vorne; jeder Flight ist ein M. Quelle `www/icons/icon.svg`.
+
+## v1.34 (2026-12-11)
+- Cricket board: darts thrown per player under the name (dart icon + count, from `p.st.darts`); points per number inside the cell (`p.got[n]`, red = taken in cut-throat, green = scored in standard).
+- Cricket pad: Miss as big as the bull, left of it; bottom row Double | Triple | small undo (12-column grid, `.pad.wide`).
+- Fix: active Double/Triple was unreadable in the Minimal design.
