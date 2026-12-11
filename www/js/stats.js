@@ -28,13 +28,26 @@ const DETAIL = {
       ['Breakfasts (26)', c(x => x === 26)], ['Checkout rate', pct(S('co'), S('dblAtt'))], ['Highest checkout', S('co') ? best(rows, s => s.hiCo) : '–'],
       ['Best leg', Number.isFinite(legs) ? legs + ' darts' : '–']];
   },
-  cricket: (rows, S) => [['Marks per round', fx(S('marks') / S('darts') * 3, 2)], ['Best game MPR', fx(best(rows, METRIC.cricket[1]), 2)], ['Darts thrown', S('darts')]],
-  shanghai: (rows, S) => [['Avg score', fx(S('score') / rows.length)], ['Best game score', fx(best(rows, s => s.score), 0)], ['Shanghais', S('shanghais')]],
+  cricket(rows, S) {
+    const N = sums(rows.filter(r => r.stats.num));   // per-number data exists from build 30 on
+    return [['Marks per round', fx(S('marks') / S('darts') * 3, 2)], ['Best game MPR', fx(best(rows, METRIC.cricket[1]), 2)], ['Best round', fx(best(rows, s => s.best), 0) + ' marks'],
+      ['Darts that hit', pct(N('h1') + N('h2') + N('h3'), N('darts'))], ['Triples', N('h3')], ['Doubles', N('h2')],
+      ['5+ mark rounds', N('r5') + N('r7') + N('r9')], ['7+ mark rounds', N('r7') + N('r9')], ['Rounds without a mark', pct(N('blank'), N('rounds'))]];
+  },
+  shanghai(rows, S) {
+    const N = sums(rows.filter(r => r.stats.num));
+    return [['Avg score', fx(S('score') / rows.length)], ['Best game score', fx(best(rows, s => s.score), 0)], ['Shanghais', S('shanghais')],
+      ['Darts in per round', fx(N('hits') / N('darts') * 3, 2)], ['Hit rate', pct(N('hits'), N('darts'))], ['Singles', N('h1')], ['Doubles', N('h2')], ['Triples', N('h3')]];
+  },
   atc(rows, S) {
     const quick = best(rows.filter(r => r.won), s => s.darts, Math.min);
-    return [['Hit rate', pct(S('hits'), S('darts'))], ['Best game', Number.isFinite(quick) ? quick + ' darts' : '–'], ['Darts thrown', S('darts')]];
+    return [['Hit rate', pct(S('hits'), S('darts'))], ['Darts per number', fx(S('darts') / S('hits'), 2)], ['Best game', Number.isFinite(quick) ? quick + ' darts' : '–'], ['Darts thrown', S('darts')]];
   },
-  elimination: (rows, S) => [['3-dart avg', fx(S('pts') / S('darts') * 3)], ['Eliminations', S('kills')], ['Got eliminated', S('deaths')]],
+  elimination(rows, S) {
+    const t = rows.flatMap(r => r.stats.turns || []);
+    return [['3-dart avg', fx(S('pts') / S('darts') * 3)], ['Eliminations', S('kills')], ['Got eliminated', S('deaths')], ['Kills per game', fx(S('kills') / rows.length)],
+      ['Highest visit', t.length ? Math.max(...t) : '–'], ['100+', t.filter(x => x >= 100).length], ['Busts', S('busts')]];
+  },
   doubles: (rows, S) => [['Hit rate', pct(S('hits'), S('darts'))], ['Darts per double', fx(S('darts') / S('hits'))], ['Doubles hit', S('hits')]],
   bull50: (rows, S) => [['Checkout rate', pct(S('co'), S('tries'))], ['Darts per checkout', fx(S('coDarts') / S('co'))], ['Bull with dart one', S('bulls')]],
   checkout: (rows, S) => [['Checkout rate', pct(S('co'), S('tries'))], ['Darts per checkout', fx(S('coDarts') / S('co'))], ['Highest finish', Math.max(0, ...rows.map(r => r.stats.hi || 0))]],
@@ -46,8 +59,9 @@ const DETAIL = {
   numbers: (rows, S) => [['Correct', pct(S('right'), S('asked'))], ['Seconds per answer', fx(S('ms') / S('asked') / 1000)], ['Questions', S('asked')]],
 };
 
+const sums = rows => k => rows.reduce((a, r) => a + (r.stats[k] || 0), 0);
 export function agg(mode, rows) {
-  const S = k => rows.reduce((a, r) => a + (r.stats[k] || 0), 0), w = rows.filter(r => r.won).length;
+  const S = sums(rows), w = rows.filter(r => r.won).length;
   return [['Games', rows.length], ['Wins', w], ['Win rate', pct(w, rows.length)], ...(rows.length && DETAIL[mode] ? DETAIL[mode](rows, S) : [])];
 }
 
@@ -83,9 +97,9 @@ const merge = (rows, key) => rows.reduce((m, r) => { for (const [k, v] of Object
 const pt = (r, a) => `${(r * Math.cos(a * Math.PI / 180)).toFixed(2)} ${(r * Math.sin(a * Math.PI / 180)).toFixed(2)}`;
 const bed = (r0, r1, a0, a1) => `M${pt(r1, a0)}A${r1} ${r1} 0 0 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 0 0 ${pt(r0, a0)}Z`;
 
-export function heatmap(rows) {
+export function heatmap(rows, note = 'X01 only, darts thrown with more than 170 left. Below that you are setting up or aiming at a double, so those darts are left out.') {
   const hits = merge(rows, 'board'), total = Object.values(hits).reduce((a, b) => a + b, 0);
-  if (total < 9) return `<figure class="chart"><figcaption>Scoring heatmap</figcaption><small>Shows up after a few X01 games.</small></figure>`;
+  if (total < 9) return `<figure class="chart"><figcaption>Scoring heatmap</figcaption><small>Shows up after a few games.</small></figure>`;
   const max = Math.max(...Object.entries(hits).filter(([k]) => k !== 'Miss').map(([, v]) => v), 1);
   const share = k => `${Math.round((hits[k] || 0) / total * 100)}%`;
   const cell = (k, shape) => {
@@ -103,7 +117,7 @@ export function heatmap(rows) {
     <output id="heat">Tap a field for details</output>
     <div class="legend"><span>rarely</span><i></i><span>often</span></div>
     <div class="rank">${top.map(([k, v]) => `<div><b>${k}</b><i style="width:${v / top[0][1] * 100}%"></i><span>${share(k)}</span></div>`).join('')}</div>
-    <small>X01 only, darts thrown with more than 170 left. Below that you are setting up or aiming at a double, so those darts are left out.</small></figure>`;
+    <small>${note}</small></figure>`;
 }
 
 export function finishes(rows) {
@@ -146,11 +160,32 @@ export function compare(mode, series) {
     ${labels.map(k => `<tr><td>${k}</td>${cols.map(c => `<td>${c.find(([l]) => l === k)?.[1] ?? '–'}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 
-// Doubles training: hit rate per double, worst first, so it is obvious what to practise.
-export function doubleRates(rows) {
+// Per-field bars from {field: [hits, darts]} maps (stats.num, stats.dbl). v turns one field into its value, fmt prints it.
+const fieldName = k => k === '25' ? 'Bull' : k;
+export function fieldRates(rows, key, title, {v = (h, d) => h / d, fmt = x => Math.round(x * 100) + '%', best = false, note = ''} = {}) {
   const all = {};
-  for (const r of rows) for (const [k, [h, d]] of Object.entries(r.stats.dbl || {})) { all[k] ||= [0, 0]; all[k][0] += h; all[k][1] += d; }
-  const list = Object.entries(all).map(([k, [h, d]]) => [k, h / d, d]).sort((a, b) => a[1] - b[1]);
-  return list.length ? `<figure class="chart"><figcaption>Hit rate per double · weakest first</figcaption>
-    <div class="rank">${list.map(([k, v, d]) => `<div><b>${k}</b><i style="width:${Math.max(2, v * 100)}%"></i><span>${Math.round(v * 100)}%</span></div>`).join('')}</div></figure>` : '';
+  for (const r of rows) for (const [k, [h, d]] of Object.entries(r.stats[key] || {})) { all[k] ||= [0, 0]; all[k][0] += h; all[k][1] += d; }
+  const H = Object.values(all).reduce((a, x) => a + x[0], 0), list = Object.entries(all).map(([k, [h, d]]) => [k, v(h, d, H)]).filter(x => Number.isFinite(x[1])).sort((a, b) => best ? b[1] - a[1] : a[1] - b[1]);
+  const max = Math.max(...list.map(x => x[1]), 1e-9);
+  return list.length ? `<figure class="chart"><figcaption>${title}</figcaption>
+    <div class="rank">${list.map(([k, x]) => `<div><b>${fieldName(k)}</b><i style="width:${Math.max(2, x / max * 100)}%"></i><span>${fmt(x)}</span></div>`).join('')}</div>${note ? `<small>${note}</small>` : ''}</figure>` : '';
+}
+export const doubleRates = rows => fieldRates(rows, 'dbl', 'Hit rate per double · weakest first');
+const dec = x => x.toFixed(2), NEW = 'Counted from games played with this version on.';
+export const CHARTS = {   // extra charts on the Stats tab, per mode
+  x01: rows => heatmap(rows) + histogram(rows) + finishes(rows),
+  cricket: rows => fieldRates(rows, 'num', 'Share of your marks per number', {v: (h, d, H) => h / H, best: true, note: NEW}) + fieldRates(rows, 'num', 'Marks per dart that hit the number', {v: (h, d) => h / d, fmt: dec, best: true, note: 'Above 1 means doubles and triples.'}),
+  shanghai: rows => fieldRates(rows, 'num', 'Darts in per round · best number first', {v: (h, d) => h / d * 3, fmt: dec, best: true, note: 'Out of 3 darts. ' + NEW}),
+  atc: rows => fieldRates(rows, 'num', 'Darts needed per number · hardest first', {v: (h, d) => d / h, fmt: dec, best: true, note: NEW}),
+  elimination: rows => histogram(rows) + heatmap(rows, 'All darts thrown in Elimination. ' + NEW),
+  score: rows => histogram(rows),
+  doubles: doubleRates, bobs27: doubleRates,
+};
+// After a game: one row per number, one column per player.
+const CELL = {cricket: ['Marks per number', ([h]) => h], shanghai: ['Darts in per number', ([h]) => h], atc: ['Darts needed per number', ([h, d]) => h ? d : `${d}…`]};
+export function numTable(mode, ps) {
+  if (!CELL[mode]) return '';
+  const [title, f] = CELL[mode], keys = [...new Set(ps.flatMap(p => Object.keys(p.st.num)))].sort((a, b) => a - b);
+  return `<h3>${title}</h3><table class="res num"><tr><th></th>${ps.map(p => `<th>${p.name}</th>`).join('')}</tr>
+    ${keys.map(k => `<tr><td>${fieldName(k)}</td>${ps.map(p => `<td>${p.st.num[k] ? f(p.st.num[k]) : '–'}</td>`).join('')}</tr>`).join('')}</table>`;
 }

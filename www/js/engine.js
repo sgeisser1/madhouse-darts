@@ -61,10 +61,13 @@ export const MODES = {
     name: 'Cricket', desc: '15–20 and bull · standard, cut-throat or no score',
     defaults: {variant: 'cutthroat', hits: 3, fields: [15, 16, 17, 18, 19, 20]},
     player: c => ({marks: Object.fromEntries(fields(c).map(n => [n, 0])), score: 0}),
-    stats: () => ({marks: 0}),
+    stats: () => ({marks: 0, h1: 0, h2: 0, h3: 0, blank: 0, r5: 0, r7: 0, r9: 0, rounds: 0, best: 0, num: {}}),   // num: {20: [marks, darts on it]}
+    tally(s, p) { const m = s.tm, st = p.st, k = m >= 9 ? 'r9' : m >= 7 ? 'r7' : m >= 5 ? 'r5' : m ? '' : 'blank'; st.rounds++; st.best = Math.max(st.best, m); if (k) st[k]++; return {total: m}; },
     dart(s, p, d) {
       const v = s.cfg.variant, H = s.cfg.hits || 3, others = s.ps.filter(q => q !== p);
       if (s.turn.length === 1) s.tm = 0;
+      const rec = d.n in p.marks ? p.st.num[d.n] ||= [0, 0] : null, m0 = s.tm;
+      if (rec) { rec[1]++; p.st['h' + d.m]++; }
       if (d.n in p.marks) for (let i = 0; i < d.m; i++) {
         const open = others.filter(q => q.marks[d.n] < H);
         if (p.marks[d.n] < H) p.marks[d.n]++;
@@ -72,20 +75,23 @@ export const MODES = {
         else continue;
         s.tm++; p.st.marks++;
       }
+      if (rec) rec[0] += s.tm - m0;
       const ahead = v === 'noscore' || others.every(q => v === 'standard' ? p.score >= q.score : p.score <= q.score);
-      if (fields(s.cfg).every(n => p.marks[n] === H) && ahead) return {win: true, total: s.tm};
+      if (fields(s.cfg).every(n => p.marks[n] === H) && ahead) return {win: true, ...this.tally(s, p)};
     },
-    end: s => ({total: s.tm}),
+    end(s, p) { return this.tally(s, p); },
   },
 
   shanghai: {
     name: 'Shanghai', desc: 'One number per round · single, double and triple wins',
     defaults: {rounds: 7, instant: true},
     player: () => ({score: 0}),
-    stats: () => ({score: 0, shanghais: 0}),
+    stats: () => ({score: 0, shanghais: 0, hits: 0, h1: 0, h2: 0, h3: 0, num: {}}),   // num: {7: [hits, darts]}
     dart(s, p, d) {
+      const rec = p.st.num[round(s)] ||= [0, 0];
       if (s.turn.length === 1) s.t0 = p.score;
-      if (d.n === round(s)) p.score += val(d);
+      rec[1]++;
+      if (d.n === round(s)) { p.score += val(d); rec[0]++; p.st.hits++; p.st['h' + d.m]++; }
     },
     end(s, p) {
       const hit = s.turn.filter(d => d.n === round(s)), shanghai = new Set(hit.map(d => d.m)).size === 3;
@@ -103,12 +109,14 @@ export const MODES = {
     name: 'Around the Clock', desc: '1 to 20 in order · any segment, doubles or triples',
     defaults: {seg: 'any', bull: false, skip: false},
     player: () => ({target: 1}),
-    stats: () => ({hits: 0}),
+    stats: () => ({hits: 0, num: {}}),   // num: {7: [hits, darts]}
     dart(s, p, d) {
       const c = s.cfg, last = c.bull ? 21 : 20, tn = p.target > 20 ? 25 : p.target, need = {any: 0, double: 2, triple: 3}[c.seg];
+      const rec = p.st.num[tn] ||= [0, 0];
       if (s.turn.length === 1) s.th = 0;
+      rec[1]++;
       if (d.n !== tn || (need && d.m !== need && !(tn === 25 && need === 3))) return;
-      s.th++; p.st.hits++;
+      s.th++; p.st.hits++; rec[0]++;
       if (p.target === last) { p.target++; return {win: true, total: s.th}; }
       p.target = Math.min(last, p.target + (c.skip && c.seg === 'any' ? d.m : 1));
     },
@@ -119,21 +127,22 @@ export const MODES = {
     name: 'Elimination', desc: 'Race to the target · land on a rival’s score to send them back to the start',
     defaults: {target: 301, out: 'straight', when: 'dart', puppy: 0, count: 'down'},
     player: () => ({score: 0}),
-    stats: () => ({pts: 0, kills: 0, deaths: 0}),
+    stats: () => ({pts: 0, kills: 0, deaths: 0, busts: 0, turns: [], board: {}}),
     kill(s, p) {
       for (const q of s.ps) if (q !== p && q.score > (s.cfg.puppy || 0) && q.score === p.score) { q.score = 0; q.st.deaths++; p.st.kills++; s.kl.push(q.name); }
     },
     dart(s, p, d) {
       const c = s.cfg, ns = p.score + val(d), dbl = c.out === 'double';
       if (s.turn.length === 1) { s.t0 = p.score; s.kl = []; }
-      if (ns > c.target || (dbl && (ns === c.target - 1 || (ns === c.target && d.m !== 2)))) { p.score = s.t0; return {bust: true, total: 0, killed: s.kl}; }
+      p.st.board[label(d)] = (p.st.board[label(d)] || 0) + 1;
+      if (ns > c.target || (dbl && (ns === c.target - 1 || (ns === c.target && d.m !== 2)))) { p.score = s.t0; p.st.busts++; p.st.turns.push(0); return {bust: true, total: 0, killed: s.kl}; }
       p.score = ns;
-      if (ns === c.target) { p.st.pts += ns - s.t0; return {win: true, total: ns - s.t0}; }
+      if (ns === c.target) { p.st.pts += ns - s.t0; p.st.turns.push(ns - s.t0); return {win: true, total: ns - s.t0}; }
       if (c.when === 'dart') this.kill(s, p);   // otherwise only the score after the whole visit counts
     },
     end(s, p) {
       const total = p.score - s.t0;
-      p.st.pts += total;
+      p.st.pts += total; p.st.turns.push(total);
       if (s.cfg.when !== 'dart') this.kill(s, p);
       return {total, killed: s.kl};
     },

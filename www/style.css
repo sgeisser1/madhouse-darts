@@ -400,3 +400,54 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 /* bottom pad row: 0 · Double · Triple · small undo */
 .pad .w1 { grid-column: span 1; } .pad .miss { font-size: 1.6rem; } .pad.target .miss { font-size: 1.3rem; }
 .pad .undo svg { width: 20px; height: 20px; } .pad:not(.target) .undo { opacity: .8; border-style: dashed; }
+/* who is ahead: a small green crown next to the name */
+.lead { display: inline-flex; margin-left: 6px; vertical-align: -2px; color: var(--good); } .lead svg { width: 17px; height: 17px; fill: currentColor; stroke-width: 1.5; }
+.res.num td { padding-block: 5px; } .res.num td:first-child { font: 700 1.1rem var(--display); color: var(--text); }
+
+/* ===== Minimal theme: black, white, a plain wide typeface. The thrower is the inverted row; double, treble and closed get one soft tone each. ===== */
+[data-theme=mono] {
+  --bg: #000; --panel: #0e0e0e; --raise: #1c1c1c; --line: #3a3a3a; --text: #fff; --mute: #a6a6a6; --ink: #000;
+  --acc: #fff; --acc2: #fff; --dbl: #9bd4ff; --tpl: #ffb0de; --good: #9fe8b8; --bad: #ff9a9a; --heat: #fff;
+  --display: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif;
+}
+[data-theme=mono] body { background: var(--bg); }
+[data-theme=mono] :is(h1, h2, h3, .big, button.primary, .won b, .winner b, .flash) { font-style: normal; letter-spacing: .01em; }
+[data-theme=mono] h1 { font-size: 1.8rem; } [data-theme=mono] h2 { font-size: 1.3rem; } [data-theme=mono] h3 { font-size: .8rem; }
+[data-theme=mono] button.primary { box-shadow: none; font-size: 1.1rem; } [data-theme=mono] nav button.on { color: var(--text); } [data-theme=mono] nav button:not(.on) { color: #777; }
+[data-theme=mono] .mode { background: var(--panel); } [data-theme=mono] .mode b { font-size: 1.2rem; } [data-theme=mono] .mode i { background: var(--raise); }
+/* players: thrower inverted, everyone else plain white on black */
+[data-theme=mono] :is(.card, .rowp) { background: var(--bg); } [data-theme=mono] :is(.card, .rowp) > span { color: var(--text); font-size: 1rem; letter-spacing: .02em; }
+[data-theme=mono] :is(.card, .rowp, .cols3 .rowp).on { background: #fff; border-color: #fff; box-shadow: none; }
+[data-theme=mono] :is(.card, .rowp).on :is(span, b, small) { color: #000; } [data-theme=mono] :is(.card, .rowp).on .lead { color: #0a7a3c; }
+[data-theme=mono] :is(.card, .rowp) u { background: var(--mute); height: 3px; } [data-theme=mono] .on u { background: #000; }
+[data-theme=mono] .card b { font-size: clamp(2.4rem, 12vw, 4.8rem); } [data-theme=mono] :is(.cards.n3, .cards.n4) b { font-size: clamp(2rem, 10vw, 4.2rem); }
+[data-theme=mono] .cards.n2 b { font-size: clamp(3.2rem, 18vw, 7rem); } [data-theme=mono] .cards.n1 b { font-size: clamp(4.4rem, 27vw, 10rem); }
+[data-theme=mono] .rowp > b { font-size: clamp(1.5rem, calc(13dvh / var(--n) + .9rem), 2.9rem); } [data-theme=mono] .cols3 .rowp :is(.last, b) { background: none; }
+[data-theme=mono] .dc { font-size: .9rem; background: none; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line); } [data-theme=mono] .dc.m0 { color: var(--mute); }
+[data-theme=mono] :is(.dc.m2, .turn .dc.m2) { background: var(--dbl); color: #000; box-shadow: none; } [data-theme=mono] :is(.dc.m3, .turn .dc.m3) { background: var(--tpl); color: #000; box-shadow: none; }
+[data-theme=mono] .on .dc:not(.m2, .m3) { color: #000; box-shadow: inset 0 0 0 1.5px #000; }
+[data-theme=mono] .hint { margin: 4px 10px 6px; padding: 6px 12px; min-height: 48px; border: 1.5px solid var(--line); border-radius: 12px; color: var(--text); } [data-theme=mono] .hint:has(.co) { border-color: #fff; }
+[data-theme=mono] .hint :is(b, .who) { font-size: 1.1rem; } [data-theme=mono] .co .dc { font-size: 1.25rem; padding: 2px 9px; }
+[data-theme=mono] .turn span { font-size: 1.2rem; } [data-theme=mono] .turn b { font-size: 1.6rem; }
+[data-theme=mono] .stamp { font-size: 1.2rem; background: none; } [data-theme=mono] .rowp .stamp { font-size: 1.05rem; } [data-theme=mono] .stamp.hot { color: #000; background: var(--bad); border-color: var(--bad); box-shadow: none; }
+/* pad */
+[data-theme=mono] .pad button { background: var(--panel); font-size: 1.35rem; } [data-theme=mono] .pad :is(.dbl, .tpl, .undo, .miss) { font-size: .95rem; letter-spacing: .02em; }
+[data-theme=mono] .pad .b26 { font-size: 1.2rem; } [data-theme=mono] .pad.wide button { font-size: 1.7rem; } [data-theme=mono] .pad.target .hit { font-size: 2.2rem; }
+[data-theme=mono] .pad :is(.dbl, .tpl, .undo, .b26, .hit.m2, .hit.m3) { background: var(--panel); border-color: var(--c); } [data-theme=mono] .pad .b26 { --c: var(--mute); color: var(--text); }
+[data-theme=mono] .pad.m2 .num:not(:disabled) { border-color: var(--dbl); } [data-theme=mono] .pad.m3 .num:not(:disabled) { border-color: var(--tpl); }
+[data-theme=mono] .pad :is(.dbl, .tpl).on { color: #000; box-shadow: none; } [data-theme=mono] .pad .miss { font-size: 1.35rem; }
+/* cricket */
+[data-theme=mono] .cricket th { font-size: 1.25rem; background: var(--bg); } [data-theme=mono] .cricket td { background-color: var(--bg); } [data-theme=mono] .cricket td:first-child { color: var(--text); font-size: .95rem; letter-spacing: 0; }
+[data-theme=mono] .cricket td:nth-child(9) { font-size: 1.3rem; } [data-theme=mono] .cricket i { width: 28px; height: 28px; } [data-theme=mono] .cricket i::before, [data-theme=mono] .cricket i::after { width: 20px; height: 4px; }
+[data-theme=mono] .cricket .m3 { background: var(--good); } [data-theme=mono] .cricket .m3::before, [data-theme=mono] .cricket .m3::after { width: 15px; background: #000; }
+[data-theme=mono] .cricket td:has(.m3) { background-color: #1f3a29; } [data-theme=mono] .cricket th.dead { text-decoration: line-through 3px var(--bad); }
+[data-theme=mono] .cricket tr.on td { background-color: var(--bg); } [data-theme=mono] .cricket tr.on td:has(.m3) { background-color: #1f3a29; }
+[data-theme=mono] .cricket tr.on td:first-child { background: #fff; color: #000; } [data-theme=mono] .cricket tr.on .lead { color: #0a7a3c; }
+/* the rest */
+[data-theme=mono] :is(.won b, .winner b) { background: none; color: #fff; font-size: 2.6rem; } [data-theme=mono] .won { background: none; }
+[data-theme=mono] .tiles b { font-size: 1.45rem; } [data-theme=mono] :is(.res td, .chart figcaption b, .rank b) { font-size: 1.05rem; } [data-theme=mono] .res td:first-child { font-size: .9rem; }
+[data-theme=mono] :is(.bars i, .rank i) { background: #fff; } [data-theme=mono] .form .w { color: #000; }
+[data-theme=mono] .flash { background: #fff; color: #000; font-size: 26vw; } [data-theme=mono] .flash.long { font-size: 13vw; }
+[data-theme=mono] .quiz button { font-size: 1.5rem; } [data-theme=mono] .fields button { font-size: .95rem; } [data-theme=mono] .order li > b { font-size: 1.1rem; }
+.cricket .lead { margin: 0 4px 0 0; } .cricket .lead svg { width: 14px; height: 14px; }
+[data-theme=mono] .cricket tr.on { background: none; color: inherit; } [data-theme=mono] .co .dc { font-size: 1.05rem; padding: 1px 7px; } [data-theme=mono] .hint { gap: 4px; }

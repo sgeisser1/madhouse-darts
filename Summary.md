@@ -163,3 +163,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.28 (2026-12-10)
 - Pad: 26 links, 29 rechts; die 0 (Miss) ist in "Neon light" grau wie ein Miss-Chip.
+
+## v1.29 (2026-12-11)
+- Führung: grüne Krone neben dem Namen des Führenden in allen Modi (`LEAD`/`leader()` in `app.js`; bei Gleichstand keine Krone; verglichen wird der aktuelle Stand, nicht bei gleicher Anzahl Aufnahmen).
+- Viertes Design "Minimal" (`[data-theme=mono]`): schwarz/weiss, Systemschrift statt Condensed, Werfer als invertierte weisse Zeile, je ein heller Ton für Double/Triple/geschlossen.
+- Statistik: Engine speichert pro Zahl `stats.num = {zahl: [treffer, darts]}` (Shanghai, Around the Clock, Cricket), Ring-Zähler `h1/h2/h3`, Cricket-Runden (`r5/r7/r9/blank/best`), Elimination `turns/board/busts`. Neue Kacheln und Diagramme pro Modus über `CHARTS` in `stats.js`; nach dem Spiel Tabelle pro Zahl und Spieler (`numTable`). Alte Resultate haben diese Daten nicht.

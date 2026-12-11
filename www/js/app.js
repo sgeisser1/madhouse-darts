@@ -3,7 +3,7 @@ import {SETS} from './training.js';
 import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, appInfo} from './store.js';
 import {BUILD, SITE, STORE} from './config.js';
 import {announce, eliminated, native} from './voice.js';
-import {agg, tiles, trend, histogram, heatmap, finishes, form, radar, compare, swatch, doubleRates} from './stats.js';
+import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable} from './stats.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -89,15 +89,23 @@ const bar = (title, back) => `<header class="bar">${back ? `<button class="ghost
 const chip = d => `<span class="dc m${d.n ? d.m : 0}">${label(d)}</span>`;
 const chips = str => str.split(' ').map(t => `<span class="dc m${t[0] === 'T' ? 3 : t[0] === 'D' || t === 'Bull' ? 2 : 1}">${t}</span>`).join('');
 // Players as tiles or as a list (Settings → Players in game); f(p) gives [big number, small line, progress 0–1, sticker].
+// Who is ahead right now: [most important, tie-breaker] per mode, higher is better. Nobody while it is level.
+const LEAD = {x01: p => [p.legs, -p.left], atc: p => [p.target], doubles: p => [p.i], bull50: p => [p.st.co], checkout: p => [p.st.co], c121: p => [p.st.co], quiz: p => [p.st.right], numbers: p => [p.st.right],
+  cricket: (p, s, m = Object.values(p.marks).reduce((a, b) => a + b, 0)) => s.cfg.variant === 'noscore' ? [m] : [s.cfg.variant === 'standard' ? p.score : -p.score, m]};
+function leader(s) {
+  const k = s.ps.map(p => (LEAD[s.mode] || (p => [p.score]))(p, s)), cmp = (a, b) => a[0] - b[0] || (a[1] ?? 0) - (b[1] ?? 0), top = k.reduce((b, x, i) => cmp(x, k[b]) > 0 ? i : b, 0);
+  return s.over || k.some((x, i) => i !== top && !cmp(x, k[top])) ? -1 : top;
+}
 function cards(s, f, cls = '') {
-  const n = s.ps.length, list = db.settings.layout === 'list';
+  const L = leader(s), n = s.ps.length, list = db.settings.layout === 'list';
   return `<div class="${list ? 'rows ' + cls : `cards n${n < 5 ? n : 3}`}" style="--n:${n}">${list && cls === 'cols3' ? `<div class="rowh"><span>Player</span><i>Last visit</i><i>To kill</i><i>${s.cfg.count === 'up' ? 'Score' : 'Left'}</i></div>` : ''}${s.ps.map((p, i) => {
     const [big, small, done, sticker = ''] = f(p), on = i === s.cur ? 'on' : '', bar = done == null ? '' : `<u style="width:${Math.round(done * 100)}%"></u>`;
     const darts = `<div class="last">${p.last && !MODES[s.mode].quiz ? p.last.darts.map(chip).join('') + (p.last.bust ? '<small>bust</small>' : '') : ''}</div>`;
-    return list ? `<div class="rowp ${on}"><span>${esc(p.name)}<small>${small}</small></span>${darts}${sticker}<b>${big}</b>${bar}</div>`
-      : `<div class="card ${on}">${sticker}<span>${esc(p.name)}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
+    return list ? `<div class="rowp ${on}"><span>${esc(p.name)}${i === L ? CROWN : ''}<small>${small}</small></span>${darts}${sticker}<b>${big}</b>${bar}</div>`
+      : `<div class="card ${on}">${sticker}<span>${esc(p.name)}${i === L ? CROWN : ''}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
   }).join('')}</div>`;
 }
+const CROWN = `<em class="lead" title="In the lead">${svg('<path d="M3 18h18M4 15 3 7l5 4 4-6 4 6 5-4-1 8z"/>')}</em>`;
 const avg = p => p.st.darts ? (p.st.pts / p.st.darts * 3).toFixed(1) : '–';
 const MARK = ['', '<i class="m1"></i>', '<i class="m2"></i>', '<i class="m3"></i>'];
 const BOARD = {
@@ -122,7 +130,7 @@ const BOARD = {
   cricket(s) {   // players down, numbers across: fits any number of players without scrolling
     const nums = fields(s.cfg), H = s.cfg.hits || 3, dead = n => s.ps.every(p => p.marks[n] === H) ? 'dead' : '', pts = s.cfg.variant !== 'noscore';
     return `<table class="cricket" style="--n:${s.ps.length}"><tr><th></th>${nums.map(n => `<th class="${dead(n)}">${n === 25 ? 'B' : n}</th>`).join('')}${pts ? '<th>Pts</th>' : ''}</tr>
-      ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''}"><td>${esc(p.name)}</td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
+      ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''}"><td>${i === leader(s) ? CROWN : ''}${esc(p.name)}</td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
   },
 };
 const routes = co => `<span class="co"><small>Checkout</small>${co.map(c => `<span class="route">${chips(c)}</span>`).join('<small>or</small>')}</span>`;
@@ -248,7 +256,7 @@ const VIEWS = {
     const cols = s.ps.map((p, i) => agg(g.mode, [{won: i === s.winner, stats: p.st}]).slice(3).filter(([k]) => !k.startsWith('Best game')));
     return `${bar('Game stats')}<main>${hero}
       <table class="res"><tr><th></th>${s.ps.map((p, i) => `<th class="${i === s.winner ? 'on' : ''}">${esc(p.name)}</th>`).join('')}</tr>
-      ${cols[0].map(([k], r) => `<tr><td>${k}</td>${cols.map(c => `<td>${c[r][1]}</td>`).join('')}</tr>`).join('')}</table></main>
+      ${cols[0].map(([k], r) => `<tr><td>${k}</td>${cols.map(c => `<td>${c[r][1]}</td>`).join('')}</tr>`).join('')}</table>${numTable(g.mode, s.ps.map(p => ({name: esc(p.name), st: p.st})))}</main>
       <footer class="row"><button data-act="go" data-v="home">Menu</button><button class="primary" data-act="rematch">Rematch</button></footer>`;
   },
 
@@ -285,7 +293,7 @@ const VIEWS = {
       ${rows.length ? `<h3>Form <small>${streak.length === 5 && !streak.some(r => r.won) ? 'five straight defeats — concerning' : 'latest on the right'}</small></h3>${form(rows)}` : ''}
       ${pick.mode === 'all' ? `<h3>House table</h3><table class="res"><tr><th></th><th>Games</th><th>Wins</th><th>Win rate</th><th>X01 avg</th></tr>
         ${board.map(b => `<tr><td>${esc(b.name)}</td><td>${b.n}</td><td>${b.w}</td><td>${b.n ? Math.round(b.w / b.n * 100) + '%' : '–'}</td><td>${b.avg}</td></tr>`).join('')}</table>`
-        : trend(pick.mode, rows) + (pick.mode === 'x01' ? radar(series) + heatmap(rows) + histogram(rows) + finishes(rows) : pick.mode === 'doubles' || pick.mode === 'bobs27' ? doubleRates(rows) : '')}
+        : trend(pick.mode, rows) + (pick.mode === 'x01' ? radar(series) : '') + (CHARTS[pick.mode]?.(rows) || '')}
       </main>${nav('stats')}`;
   },
 
@@ -293,7 +301,7 @@ const VIEWS = {
     <h3>Players in game</h3><div class="seg">${[['tiles', 'Tiles'], ['list', 'List']].map(([k, l]) => `<button class="${db.settings.layout === k ? 'on' : ''}" data-act="layout" data-k="${k}">${l}</button>`).join('')}</div>
     <h3>Cloud sync</h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.sync === k ? 'on' : ''}" data-act="syncset" data-k="${k}">${l}</button>`).join('')}</div>
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
-    <h3>Design</h3><div class="seg">${[['lite', 'Neon light'], ['neon', 'Retro neon'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
+    <h3>Design</h3><div class="seg">${[['lite', 'Neon light'], ['mono', 'Minimal'], ['neon', 'Retro neon'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
     </main>${nav('settings')}`,
 };
