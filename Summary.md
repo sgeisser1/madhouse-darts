@@ -179,3 +179,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.32 (2026-12-11)
 - Neues App-Icon im Minimal-Stil: schwarzer Grund, weisser Double-Ring, Bull, das Feld der 1 in Mint hervorgehoben (Double 1 = Madhouse). Quelle `www/icons/icon.svg`; Launcher-Icons, Web-Icons und Splash daraus neu gerendert, Hintergrund #000000.
+
+## v1.33 (2026-12-11)
+- App-Icon neu (Wahl des Nutzers nach mehreren Runden, Variante "T7"): drei Darts von hinten, zwei in gedämpftem Grün, der weisse vorne; jeder Flight ist ein M. Quelle `www/icons/icon.svg`.
