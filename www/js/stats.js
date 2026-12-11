@@ -187,15 +187,16 @@ const CLOSE = [['Games', r => r.length], ['Wins', r => r.filter(x => x.won).leng
   ['Most points scored <small>standard</small>', r => top(r.filter(x => x.stats.cfg?.variant === 'standard'), 'got')],
   ['Most points dealt <small>cut-throat</small>', r => top(r, 'gave')],
   ['Most points taken <small>cut-throat</small>', r => top(r.filter(x => x.stats.cfg?.variant === 'cutthroat'), 'got')]];
-export function byClose(rows) {
-  const cats = [1, 2, 3].map(h => [h, rows.filter(r => (r.stats.cfg?.hits || 3) === h)]).filter(c => c[1].length);
-  return `<h3>By hits to close</h3><table class="res rec"><tr><th></th>${cats.map(([h]) => `<th>${h} hit${h > 1 ? 's' : ''}</th>`).join('')}</tr>
-    ${CLOSE.map(([k, f]) => `<tr><td>${k}</td>${cats.map(c => `<td>${f(c[1])}</td>`).join('')}</tr>`).join('')}</table><small class="note">Points are counted from games played with build 36 or newer.</small>`;
+const hitsOf = r => r.stats.cfg?.hits || 3;
+export function byClose(series) {   // series: [{name, i, rows}]; one table per category that was played, one column per player
+  const many = series.length > 1;
+  return `<h3>By hits to close</h3>${[1, 2, 3].filter(h => series.some(s => s.rows.some(r => hitsOf(r) === h))).map(h => `<table class="res rec"><tr><th>${h} hit${h > 1 ? 's' : ''}</th>${series.map(s => `<th>${many ? swatch(s.i) + s.name : ''}</th>`).join('')}</tr>
+    ${CLOSE.map(([k, f]) => `<tr><td>${k}</td>${series.map(s => `<td>${f(s.rows.filter(r => hitsOf(r) === h))}</td>`).join('')}</tr>`).join('')}</table>`).join('')}<small class="note">Points are counted from games played with build 36 or newer.</small>`;
 }
 export const doubleRates = rows => fieldRates(rows, 'dbl', 'Hit rate per double · weakest first');
 export const CHARTS = {   // extra charts on the Stats tab, per mode
   x01: rows => heatmap(rows) + histogram(rows) + finishes(rows),
-  cricket: rows => byClose(rows) + fieldRates(rows, 'num', 'Share of your marks per number', {v: (h, d, H) => h / H, best: true, note: NEW}) + fieldRates(rows, 'num', 'Marks per dart that hit the number', {v: (h, d) => h / d, fmt: dec, best: true, note: 'Above 1 means doubles and triples.'}),
+  cricket: rows => byClose([{rows}]) + fieldRates(rows, 'num', 'Share of your marks per number', {v: (h, d, H) => h / H, best: true, note: NEW}) + fieldRates(rows, 'num', 'Marks per dart that hit the number', {v: (h, d) => h / d, fmt: dec, best: true, note: 'Above 1 means doubles and triples.'}),
   shanghai: rows => fieldRates(rows, 'num', 'Darts in per round, by number', {v: (h, d) => h / d * 3, fmt: dec, sort: false, note: 'Out of 3 darts. ' + NEW}),
   atc: rows => fieldRates(rows, 'num', 'Darts needed per number · hardest first', {v: (h, d) => d / h, fmt: dec, best: true, note: NEW}),
   elimination: rows => histogram(rows) + heatmap(rows, 'All darts thrown in Elimination. ' + NEW),

@@ -190,3 +190,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.35 (2026-12-11)
 - Cricket stats: table "By hits to close" (1/2/3 hits, from `stats.cfg.hits`): games, wins, fastest/average win in darts, most points scored (standard), dealt and taken (cut-throat). Points use new counters `st.got`/`st.gave` (build 36+); darts work for old games too. "Darts thrown" tile added.
+
+## v1.36 (2026-12-11)
+- Cricket "By hits to close" table also in the player comparison (one table per category, one column per player).
+- Both neon designs (Neon light, Retro neon) removed incl. fonts; only Minimal and Classic remain, old settings fall back to Minimal.
+- "Mad" in the title tinted in the icon green (`#7fb894`); docs pages (privacy, delete, index) restyled black/white to match Minimal.

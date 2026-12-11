@@ -3,7 +3,7 @@ import {SETS} from './training.js';
 import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, appInfo} from './store.js';
 import {BUILD, SITE, STORE} from './config.js';
 import {announce, eliminated, native} from './voice.js';
-import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare} from './stats.js';
+import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare, byClose} from './stats.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -281,7 +281,7 @@ const VIEWS = {
       <div class="chips">${db.players.map((p, i) => `<button class="${pick.players.includes(p.id) ? 'on' : ''}" data-act="spl" data-id="${p.id}">${series.length > 1 && pick.players.includes(p.id) ? swatch(i) : ''}${esc(p.name)}</button>`).join('')}</div>
       <div class="seg scroll">${['all', ...Object.keys(MODES).filter(m => !MODES[m].hidden)].map(m => `<button class="${m === pick.mode ? 'on' : ''}" data-act="smode" data-mode="${m}">${m === 'all' ? 'All games' : MODES[m].name}</button>`).join('')}</div>
       <div class="seg period">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All time']].map(([d, l]) => `<button class="${d === pick.days ? 'on' : ''}" data-act="sdays" data-d="${d}">${l}</button>`).join('')}</div>`;
-    if (series.length > 1) return `${head}${pick.mode === 'x01' ? radar(series) : ''}${compare(pick.mode === 'all' ? '' : pick.mode, series)}${numCompare(pick.mode, series)}</main>${nav('stats')}`;
+    if (series.length > 1) return `${head}${pick.mode === 'x01' ? radar(series) : ''}${compare(pick.mode === 'all' ? '' : pick.mode, series)}${pick.mode === 'cricket' ? byClose(series) : ''}${numCompare(pick.mode, series)}</main>${nav('stats')}`;
     const rows = series[0].rows, all = of(series[0].id, 'all'), streak = all.slice(-5);
     const board = db.players.map(p => {
       const r = db.results.filter(x => x.player_id === p.id && x.played_at >= since && !MODES[x.mode]?.training), x = r.filter(x => x.mode === 'x01'), a = agg('x01', x);
@@ -301,7 +301,7 @@ const VIEWS = {
     <h3>Players in game</h3><div class="seg">${[['tiles', 'Tiles'], ['list', 'List']].map(([k, l]) => `<button class="${db.settings.layout === k ? 'on' : ''}" data-act="layout" data-k="${k}">${l}</button>`).join('')}</div>
     <h3>Cloud sync</h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.sync === k ? 'on' : ''}" data-act="syncset" data-k="${k}">${l}</button>`).join('')}</div>
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
-    <h3>Design</h3><div class="seg">${[['mono', 'Minimal'], ['lite', 'Neon light'], ['neon', 'Retro neon'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
+    <h3>Design</h3><div class="seg">${[['mono', 'Minimal'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
     </main>${nav('settings')}`,
 };
