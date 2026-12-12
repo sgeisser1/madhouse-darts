@@ -211,3 +211,31 @@ export function numTable(mode, ps) {
   return `<h3>${title}</h3><table class="res num"><tr><th></th>${ps.map(p => `<th>${p.name}</th>`).join('')}</tr>
     ${keys.map(k => `<tr><td>${fieldName(k)}</td>${ps.map(p => `<td>${p.st.num[k] ? f(p.st.num[k]) : '–'}</td>`).join('')}</tr>`).join('')}</table>`;
 }
+
+// ---------- records: per category the best game of each player, top three get gold, silver, bronze
+const x01 = (r, f = () => true) => r.mode === 'x01' && f(r.stats.cfg || {}), per3 = (a, d) => d >= 9 ? a / d * 3 : NaN;
+const RECORDS = [   // [title, subtitle, row filter, value, unit, lowest wins]
+  ['Highest visit', 'X01 · three darts', r => x01(r), s => Math.max(...s.turns)],
+  ['Highest checkout', 'X01 · double out', r => x01(r, c => c.out === 'double'), s => s.hiCo],
+  ...[101, 201, 301, 501, 701, 1001].map(n => [`Fewest darts for ${n}`, 'X01 · one leg', r => x01(r, c => c.start === n), s => s.bestLeg, 'darts', true]),
+  ['Best game average', 'X01 · three-dart average', r => x01(r), s => per3(s.pts, s.darts), '', false, 1],
+  ['Most 180s in a game', 'X01', r => x01(r), s => s.turns.filter(t => t === 180).length],
+  ['Fastest Cricket win', '3 hits to close', r => r.mode === 'cricket' && r.won && hitsOf(r) === 3, s => s.darts, 'darts', true],
+  ['Best marks per round', 'Cricket', r => r.mode === 'cricket', s => per3(s.marks, s.darts), '', false, 2],
+  ['Highest Shanghai score', 'Shanghai', r => r.mode === 'shanghai', s => s.score],
+  ['Fastest Around the Clock', 'darts to finish', r => r.mode === 'atc' && r.won, s => s.darts, 'darts', true],
+  ['Most eliminations in a game', 'Elimination', r => r.mode === 'elimination', s => s.kills],
+  ['Highest 121 finish', '121', r => r.mode === 'c121', s => s.hi],
+  ["Best Bob's 27", "Bob's 27", r => r.mode === 'bobs27', s => s.score],
+];
+export function records(players, results) {
+  const name = Object.fromEntries(players.map(p => [p.id, p.name])), rows = results.filter(r => r.player_id in name && r.stats);
+  const out = RECORDS.map(([title, sub, ok, val, unit = '', low, d = 0]) => {
+    const top = {};   // player id → [value, date]
+    for (const r of rows.filter(ok)) { const v = val(r.stats); if (v > 0 && Number.isFinite(v) && (!top[r.player_id] || (low ? v < top[r.player_id][0] : v > top[r.player_id][0]))) top[r.player_id] = [v, r.played_at]; }
+    const list = Object.entries(top).sort((a, b) => (low ? 1 : -1) * (a[1][0] - b[1][0]) || (a[1][1] < b[1][1] ? -1 : 1)).slice(0, 3);
+    return list.length ? `<figure class="chart rec"><figcaption>${title}<small>${sub}</small></figcaption>${list.map(([id, [v, at]], i) =>
+      `<div><i class="medal m${i + 1}">${i + 1}</i><span>${name[id]}<small>${new Date(at).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'})}</small></span><b>${v.toFixed(d)}${unit ? `<small> ${unit}</small>` : ''}</b></div>`).join('')}</figure>` : '';
+  }).join('');
+  return out || '<p class="mute">No records yet. Play a few games and the medals show up here.</p>';
+}

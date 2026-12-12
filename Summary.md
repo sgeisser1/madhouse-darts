@@ -195,3 +195,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Cricket "By hits to close" table also in the player comparison (one table per category, one column per player).
 - Both neon designs (Neon light, Retro neon) removed incl. fonts; only Minimal and Classic remain, old settings fall back to Minimal.
 - "Mad" in the title tinted in the icon green (`#7fb894`); docs pages (privacy, delete, index) restyled black/white to match Minimal.
+
+## v1.37 (2026-12-12)
+- New tab "Records" (`records()` in stats.js, `RECORDS` list): per category the best game of each player on the device, top three with gold/silver/bronze. Categories: highest visit, highest checkout (double out), fewest darts per X01 start, best game average, most 180s, fastest Cricket win (3 hits), best MPR, Shanghai score, fastest Around the Clock, most eliminations, 121 finish, Bob's 27. Empty categories are hidden.

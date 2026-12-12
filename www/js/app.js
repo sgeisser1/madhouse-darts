@@ -3,7 +3,7 @@ import {SETS} from './training.js';
 import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, appInfo} from './store.js';
 import {BUILD, SITE, STORE} from './config.js';
 import {announce, eliminated, native} from './voice.js';
-import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare, byClose} from './stats.js';
+import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare, byClose, records} from './stats.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -66,6 +66,7 @@ const ICON = {
   mute: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/>'),
   x01: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
   cricket: svg('<path d="M3 16 8 8M11 8l5 8m0-8-5 8"/><circle cx="20" cy="12" r="2.5"/>'),
+  records: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0ZM8 6H5a3 3 0 0 0 3 4m8-4h3a3 3 0 0 1-3 4m-4 3v4m-3 3h6"/>'),
   dart: svg('<path d="M4 20 13 11m0 0 1-6 5 5-6 1Z"/>'),
   shanghai: svg('<path d="M4 18A14 14 0 0 1 18 4M9 19a10 10 0 0 1 10-10M14 20a6 6 0 0 1 6-6"/>'),
   atc: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
@@ -83,7 +84,7 @@ const ICON = {
   train: svg('<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>'),
 };
 const TINT = {x01: 'acc', cricket: 'good', shanghai: 'tpl', atc: 'dbl', elimination: 'bad', doubles: 'dbl', bull50: 'bad', quiz: 'tpl', numbers: 'good', warmup: 'acc', checkout: 'good', c121: 'acc', score: 'acc', bobs27: 'dbl', target: 'tpl'};
-const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}</button>`).join('')}</nav>`;
+const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['records', 'Records'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}</button>`).join('')}</nav>`;
 const bar = (title, back) => `<header class="bar">${back ? `<button class="ghost" data-act="go" data-v="${back}">${ICON.back}</button>` : ''}<h2>${title}</h2></header>`;
 
 // ---------- game screen pieces
@@ -268,6 +269,8 @@ const VIEWS = {
       return `<li data-act="pmenu" data-id="${p.id}"><span>${esc(p.name)}<small>${p.token ? 'Cloud profile' : 'This device only'}</small></span>${wait ? `<em class="tag">${wait} not synced</em>` : ''}${ICON.next}</li>`;
     }).join('')}</ul>
     </main>${nav('players')}`,
+
+  records: () => `${bar('Records')}<main><p class="mute">The best game of every player on this device, per category.</p>${records(db.players.map(p => ({id: p.id, name: esc(p.name)})), db.results)}</main>${nav('records')}`,
 
   stats() {
     if (!db.players.length) return `${bar('Stats')}<main><p class="mute">No players yet.</p></main>${nav('stats')}`;
