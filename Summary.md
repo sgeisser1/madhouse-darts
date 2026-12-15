@@ -211,4 +211,4 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.40 (2026-12-15)
 - X01: last three darts always on one line (smaller chips, wider column), total centred below; a bust shows "bust".
-- X01/Elimination pad row: `Miss | 26 | 29 | 25`; Settings → "Quick buttons 26 and 29" (`settings.combos`, default on). Off: `Miss | 25`, both half width.
+- X01/Elimination pad row: `Miss | 26 | 29 | 25`; Settings → "Quick buttons": 26 and 29 each on or off (`settings.c26`, `settings.c29`, default on); the row re-balances (one button: Miss 4 | combo 3 | 25 3; none: Miss | 25).

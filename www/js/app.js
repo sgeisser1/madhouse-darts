@@ -163,12 +163,13 @@ const HINT = {
 };
 
 // Keypads show only what the mode needs: all numbers (X01, Elimination), 15–20 + bull (Cricket), or just the target (Shanghai, Around the Clock).
+const quick = (pick, f) => f(pick(db.settings));   // the 26 and 29 buttons, each switched on in Settings
 function pad(s, p) {
   const g = db.game, pre = ['', 'D', 'T'][mult - 1], sum = ['x01', 'elimination', 'score'].includes(s.mode);
   const num = (n, cls = '', ok = true) => `<button class="num ${cls}" data-act="dart" data-n="${n}" ${ok && !(n === 25 && mult === 3) ? '' : 'disabled'}>${n === 25 ? (mult === 2 ? 'Bull' : 25) : pre + n}</button>`;
   const miss = (w = '', l = '0') => `<button class="miss ${w}" data-act="dart" data-n="0">${l}</button>`;
   const undo = (w = '', l = '') => `<button class="undo ${w}" data-act="undo" ${g.darts.length ? '' : 'disabled'}>${ICON.undo}${l}</button>`;
-  const combo = (k, ns) => `<button class="b26" data-act="combo" data-k="${ns}" ${sum && !s.turn.length ? '' : 'disabled'}>${k}<small>${ns.join(' · ')}</small></button>`;
+  const combo = (k, ns, w = '') => `<button class="b26 ${w}" data-act="combo" data-k="${ns}" ${sum && !s.turn.length ? '' : 'disabled'}>${k}<small>${ns.join(' · ')}</small></button>`;
   const mods = w => [[2, 'dbl', 'Double'], [3, 'tpl', 'Triple']].map(([m, c, l]) => `<button class="${c} ${w} ${mult === m ? 'on' : ''}" data-act="mult" data-m="${m}">${l}</button>`).join('');
   const turn = `<div class="turn">${[0, 1, 2].map(i => s.turn[i] ? chip(s.turn[i]) : '<span></span>').join('')}<b>${sum ? s.turn.reduce((a, d) => a + val(d), 0) : ''}</b></div>`;
   if (MODES[s.mode].quiz) {
@@ -187,7 +188,7 @@ function pad(s, p) {
     const open = n => s.ps.some(q => q.marks[n] < (s.cfg.hits || 3));
     return `${turn}<div class="pad wide m${mult}">${fields(s.cfg).slice(0, 6).map(n => num(n, '', open(n))).join('')}${miss('w6', 'Miss')}${num(25, 'w6', open(25))}${mods('w5')}${undo('w2')}</div>`;
   }
-  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${db.settings.combos ? `${miss('w4', 'Miss')}${combo(26, [20, 5, 1])}${combo(29, [19, 7, 3])}${num(25)}` : `${miss('w5', 'Miss')}${num(25, 'w5')}`}${mods('w4')}${undo()}</div>`;
+  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${quick(s => [[26, [20, 5, 1]], [29, [19, 7, 3]]].filter(([k]) => s['c' + k]), q => q.length ? miss('w4', 'Miss') + q.map(([k, ns]) => combo(k, ns, q.length > 1 ? '' : 'w3')).join('') + num(25, q.length > 1 ? '' : 'w3') : miss('w5', 'Miss') + num(25, 'w5'))}${mods('w4')}${undo()}</div>`;
 }
 
 // ---------- views
@@ -304,7 +305,7 @@ const VIEWS = {
 
   settings: () => `${bar('Settings')}<main>
     <h3>Players in game</h3><div class="seg">${[['tiles', 'Tiles'], ['list', 'List']].map(([k, l]) => `<button class="${db.settings.layout === k ? 'on' : ''}" data-act="layout" data-k="${k}">${l}</button>`).join('')}</div>
-    <h3>Quick buttons 26 and 29 <small>X01 and Elimination</small></h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.combos === k ? 'on' : ''}" data-act="combos" data-k="${k}">${l}</button>`).join('')}</div>
+    <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
     <h3>Cloud sync</h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.sync === k ? 'on' : ''}" data-act="syncset" data-k="${k}">${l}</button>`).join('')}</div>
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
     <h3>Design</h3><div class="seg">${[['mono', 'Minimal'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
@@ -421,7 +422,7 @@ const ACT = {
   voice() { db.settings.voice = !db.settings.voice; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
-  combos(d) { db.settings.combos = d.k === 'true'; save('settings'); render(); },
+  combos(d) { db.settings[d.k] = !db.settings[d.k]; save('settings'); render(); },
   syncset(d) { db.settings.sync = d.k === 'true'; save('settings'); render(); if (cloud()) bg(sync().then(() => toast('Synced'))); },
   heat(d) { $('#heat').textContent = d.t; },
   spl(d) { const s = pick.players, i = s.indexOf(d.id); i < 0 ? s.push(d.id) : s.length > 1 && s.splice(i, 1); render(); },
