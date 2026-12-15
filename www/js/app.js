@@ -102,7 +102,7 @@ function cards(s, f, cls = '') {
   const L = leader(s), n = s.ps.length, list = db.settings.layout === 'list';
   return `<div class="${list ? 'rows ' + cls : `cards n${n < 5 ? n : 3}`}" style="--n:${n}">${list && cls === 'cols3' ? `<div class="rowh"><span>Player</span><i>Last visit</i><i>To kill</i><i>${s.cfg.count === 'up' ? 'Score' : 'Left'}</i></div>` : ''}${s.ps.map((p, i) => {
     const [big, small, done, sticker = ''] = f(p), on = i === s.cur ? 'on' : '', bar = done == null ? '' : `<u style="width:${Math.round(done * 100)}%"></u>`;
-    const darts = `<div class="last ${s.mode === 'x01' ? 'sum' : ''}">${p.last && !MODES[s.mode].quiz ? p.last.darts.map(chip).join('') + (p.last.bust ? '<small>bust</small>' : s.mode === 'x01' ? `<b>${p.last.total}</b>` : '') : ''}</div>`;
+    const darts = `<div class="last ${s.mode === 'x01' ? 'sum' : ''}">${p.last && !MODES[s.mode].quiz ? (s.mode === 'x01' ? `<span>${p.last.darts.map(chip).join('')}</span><b>${p.last.bust ? 'bust' : p.last.total}</b>` : p.last.darts.map(chip).join('') + (p.last.bust ? '<small>bust</small>' : '')) : ''}</div>`;
     return list ? `<div class="rowp ${on} ${i === L ? 'lead' : ''}"><span>${esc(p.name)}<small>${small}</small></span>${darts}${sticker}<b>${big}</b>${bar}</div>`
       : `<div class="card ${on} ${i === L ? 'lead' : ''}">${sticker}<span>${esc(p.name)}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
   }).join('')}</div>`;
@@ -187,7 +187,7 @@ function pad(s, p) {
     const open = n => s.ps.some(q => q.marks[n] < (s.cfg.hits || 3));
     return `${turn}<div class="pad wide m${mult}">${fields(s.cfg).slice(0, 6).map(n => num(n, '', open(n))).join('')}${miss('w6', 'Miss')}${num(25, 'w6', open(25))}${mods('w5')}${undo('w2')}</div>`;
   }
-  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${num(25)}${miss('w4', 'Miss')}${combo(26, [20, 5, 1])}${combo(29, [19, 7, 3])}${mods('w4')}${undo()}</div>`;
+  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${db.settings.combos ? `${miss('w4', 'Miss')}${combo(26, [20, 5, 1])}${combo(29, [19, 7, 3])}${num(25)}` : `${miss('w5', 'Miss')}${num(25, 'w5')}`}${mods('w4')}${undo()}</div>`;
 }
 
 // ---------- views
@@ -304,6 +304,7 @@ const VIEWS = {
 
   settings: () => `${bar('Settings')}<main>
     <h3>Players in game</h3><div class="seg">${[['tiles', 'Tiles'], ['list', 'List']].map(([k, l]) => `<button class="${db.settings.layout === k ? 'on' : ''}" data-act="layout" data-k="${k}">${l}</button>`).join('')}</div>
+    <h3>Quick buttons 26 and 29 <small>X01 and Elimination</small></h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.combos === k ? 'on' : ''}" data-act="combos" data-k="${k}">${l}</button>`).join('')}</div>
     <h3>Cloud sync</h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.sync === k ? 'on' : ''}" data-act="syncset" data-k="${k}">${l}</button>`).join('')}</div>
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
     <h3>Design</h3><div class="seg">${[['mono', 'Minimal'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
@@ -420,6 +421,7 @@ const ACT = {
   voice() { db.settings.voice = !db.settings.voice; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
+  combos(d) { db.settings.combos = d.k === 'true'; save('settings'); render(); },
   syncset(d) { db.settings.sync = d.k === 'true'; save('settings'); render(); if (cloud()) bg(sync().then(() => toast('Synced'))); },
   heat(d) { $('#heat').textContent = d.t; },
   spl(d) { const s = pick.players, i = s.indexOf(d.id); i < 0 ? s.push(d.id) : s.length > 1 && s.splice(i, 1); render(); },

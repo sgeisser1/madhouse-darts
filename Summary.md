@@ -208,3 +208,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.39 (2026-12-15)
 - X01: visit total centred under the last three darts (variant A).
 - Stats comparison bars: separator line between numbers, values right-aligned in the player's colour (variant A).
+
+## v1.40 (2026-12-15)
+- X01: last three darts always on one line (smaller chips, wider column), total centred below; a bust shows "bust".
+- X01/Elimination pad row: `Miss | 26 | 29 | 25`; Settings → "Quick buttons 26 and 29" (`settings.combos`, default on). Off: `Miss | 25`, both half width.
