@@ -198,3 +198,9 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.37 (2026-12-12)
 - New tab "Records" (`records()` in stats.js, `RECORDS` list): per category the best game of each player on the device, top three with gold/silver/bronze. Categories: highest visit, highest checkout (double out), fewest darts per X01 start, best game average, most 180s, fastest Cricket win (3 hits), best MPR, Shanghai score, fastest Around the Clock, most eliminations, 121 finish, Bob's 27. Empty categories are hidden.
+
+## v1.38 (2026-12-15)
+- Long press on Miss/0 (450 ms, all modes): the rest of the visit is filled with misses.
+- Around the Clock: "skip ahead" on by default (one-time migration `settings.v = 4`); Advanced → "Highest number" (`cfg.top`, 1–20, default 20).
+- X01: visit total next to the last darts; pad row is now `25 | Miss (wide) | 26 | 29`, bottom `Double | Triple | undo`.
+- Stats comparison (Shanghai, Around the Clock, Cricket): thin bars per number in the players' colours with the value, below the table; ATC bars sorted by number.

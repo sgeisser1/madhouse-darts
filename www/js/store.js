@@ -15,6 +15,7 @@ if (!(db.settings.v >= 3)) {   // new defaults reach existing installs too, once
   if (!(db.settings.v >= 2)) { (db.setup.cfg.cricket ||= {}).variant = 'cutthroat'; save('setup'); }
   Object.assign(db.settings, {theme: 'mono', v: 3}); save('settings');
 }
+if (!(db.settings.v >= 4)) { (db.setup.cfg.atc ||= {}).skip = true; save('setup'); db.settings.v = 4; save('settings'); }   // skip ahead is the default now (build 39)
 if (!['mono', 'classic'].includes(db.settings.theme)) { db.settings.theme = 'mono'; save('settings'); }   // the neon designs are gone (build 37)
 export const cloud = () => !!(db.settings.sync && db.settings.url && db.settings.key);   // off = paused: nothing is deleted, results queue up
 

@@ -18,7 +18,7 @@ const OPTS = {
   x01: [['start', 'Start score', [101, 170, 201, 301, 501, 701, 1001]], ['out', 'Out', ['straight', 'double', 'master']], ['in', 'In', ['straight', 'double'], 1], ['legs', 'Legs to win', [1, 2, 3, 5], 1]],
   cricket: [['variant', 'Scoring', ['standard', 'cutthroat', 'noscore']], ['hits', 'Hits to close', [1, 2, 3]]],
   shanghai: [['rounds', 'Rounds', [7, 9, 20]], ['instant', 'Shanghai wins instantly', [true, false], 1]],
-  atc: [['seg', 'Target segment', ['any', 'double', 'triple']], ['bull', 'Finish on bull', [false, true], 1], ['skip', 'Doubles and triples skip ahead', [false, true], 1]],
+  atc: [['seg', 'Target segment', ['any', 'double', 'triple']], ['bull', 'Finish on bull', [false, true], 1], ['skip', 'Doubles and triples skip ahead', [true, false], 1]],
   doubles: [['set', 'Doubles', ['key', 'all', 'custom']], ['order', 'Order', ['up', 'random']], ['tries', 'Darts per double', [0, 3, 6, 9]]],
   bull50: [['rounds', 'Attempts', [5, 10, 20]], ['max', 'Darts per attempt', [3, 6, 9]], ['show', 'Remaining score', [false, true]]],
   checkout: [['range', 'Finish', ['out', 'low', 'mid', 'high']], ['rounds', 'Attempts', [5, 10, 20]], ['max', 'Darts per attempt', [3, 6, 9]], ['show', 'Remaining score', [false, true]]],
@@ -37,7 +37,7 @@ const pick = {players: [], mode: 'all', days: 0};
 let qSeen = -1, qT = 0;   // quiz: when the current question came up
 const go = (...v) => { view = v; render(); scrollTo(0, 0); };
 const cfgOf = mode => ({...MODES[mode].defaults, ...db.setup.cfg[mode]});
-const sub = (mode, c) => OPTS[mode].map(([k]) => typeof c[k] === 'boolean' ? null : k === 'legs' ? (c.legs > 1 ? `First to ${c.legs}` : null) : k === 'rounds' ? `${c[k]} rounds` : k === 'when' ? (c.when === 'visit' ? 'After 3 darts' : null) : k === 'hits' ? (c.hits < 3 ? `${c.hits} to close` : null) : k === 'puppy' ? (c.puppy ? `Puppy ${c.puppy}` : null) : k === 'count' ? null : `${vlabel(c[k], k)}${k === 'in' || k === 'out' ? ' ' + k : ''}`).concat(mode === 'cricket' && c.fields && c.fields.join() !== '15,16,17,18,19,20' ? c.fields.join(' ') : []).filter(Boolean).join(' · ');
+const sub = (mode, c) => OPTS[mode].map(([k]) => typeof c[k] === 'boolean' ? null : k === 'legs' ? (c.legs > 1 ? `First to ${c.legs}` : null) : k === 'rounds' ? `${c[k]} rounds` : k === 'when' ? (c.when === 'visit' ? 'After 3 darts' : null) : k === 'hits' ? (c.hits < 3 ? `${c.hits} to close` : null) : k === 'puppy' ? (c.puppy ? `Puppy ${c.puppy}` : null) : k === 'count' ? null : `${vlabel(c[k], k)}${k === 'in' || k === 'out' ? ' ' + k : ''}`).concat(mode === 'cricket' && c.fields && c.fields.join() !== '15,16,17,18,19,20' ? c.fields.join(' ') : [], mode === 'atc' && c.top < 20 ? `1–${c.top}` : []).filter(Boolean).join(' · ');
 
 // ---------- small UI helpers
 function toast(msg) {
@@ -102,7 +102,7 @@ function cards(s, f, cls = '') {
   const L = leader(s), n = s.ps.length, list = db.settings.layout === 'list';
   return `<div class="${list ? 'rows ' + cls : `cards n${n < 5 ? n : 3}`}" style="--n:${n}">${list && cls === 'cols3' ? `<div class="rowh"><span>Player</span><i>Last visit</i><i>To kill</i><i>${s.cfg.count === 'up' ? 'Score' : 'Left'}</i></div>` : ''}${s.ps.map((p, i) => {
     const [big, small, done, sticker = ''] = f(p), on = i === s.cur ? 'on' : '', bar = done == null ? '' : `<u style="width:${Math.round(done * 100)}%"></u>`;
-    const darts = `<div class="last">${p.last && !MODES[s.mode].quiz ? p.last.darts.map(chip).join('') + (p.last.bust ? '<small>bust</small>' : '') : ''}</div>`;
+    const darts = `<div class="last ${s.mode === 'x01' ? 'sum' : ''}">${p.last && !MODES[s.mode].quiz ? p.last.darts.map(chip).join('') + (p.last.bust ? '<small>bust</small>' : s.mode === 'x01' ? `<b>${p.last.total}</b>` : '') : ''}</div>`;
     return list ? `<div class="rowp ${on} ${i === L ? 'lead' : ''}"><span>${esc(p.name)}<small>${small}</small></span>${darts}${sticker}<b>${big}</b>${bar}</div>`
       : `<div class="card ${on} ${i === L ? 'lead' : ''}">${sticker}<span>${esc(p.name)}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
   }).join('')}</div>`;
@@ -112,7 +112,7 @@ const MARK = ['', '<i class="m1"></i>', '<i class="m2"></i>', '<i class="m3"></i
 const BOARD = {
   x01: s => cards(s, p => [p.left, `${avg(p)} avg · ${p.st.legDarts} dart${p.st.legDarts === 1 ? '' : 's'}${s.cfg.legs > 1 ? ` · ${p.legs} leg${p.legs === 1 ? '' : 's'}` : ''}${p.open ? '' : ' · not in'}`, 1 - p.left / s.cfg.start]),
   shanghai: s => cards(s, p => [p.score, p.st.shanghais ? 'Shanghai!' : 'points']),
-  atc: s => cards(s, p => [p.target > (s.cfg.bull ? 21 : 20) ? 'Done' : p.target > 20 ? 'Bull' : p.target, `${p.st.hits} of ${p.st.darts} hit`, (p.target - 1) / (s.cfg.bull ? 21 : 20)]),
+  atc: (s, top = s.cfg.top || 20, n = top + !!s.cfg.bull) => cards(s, p => [p.target > n ? 'Done' : p.target > top ? 'Bull' : p.target, `${p.st.hits} of ${p.st.darts} hit`, (p.target - 1) / n]),
   doubles: s => cards(s, p => [p.i < s.cfg.targets.length ? label({n: s.cfg.targets[p.i], m: 2}) : 'Done', `${p.st.hits} hit · ${p.i} of ${s.cfg.targets.length}`, p.i / s.cfg.targets.length]),
   bull50: s => cards(s, p => [p.st.co, `out · attempt ${Math.min(p.done + 1, s.cfg.rounds)} of ${s.cfg.rounds}${p.res == null ? '' : ` · last ${p.res ? p.res + ' darts' : 'missed'}`}`, p.done / s.cfg.rounds]),
   checkout: (s, m = s.cfg) => cards(s, p => [p.done < m.rounds ? p.start : p.st.co, p.done < m.rounds ? `to finish · ${p.st.co} out · ${p.done + 1}/${m.rounds}` : `out of ${m.rounds}`, p.done / m.rounds]),
@@ -168,7 +168,7 @@ function pad(s, p) {
   const num = (n, cls = '', ok = true) => `<button class="num ${cls}" data-act="dart" data-n="${n}" ${ok && !(n === 25 && mult === 3) ? '' : 'disabled'}>${n === 25 ? (mult === 2 ? 'Bull' : 25) : pre + n}</button>`;
   const miss = (w = '', l = '0') => `<button class="miss ${w}" data-act="dart" data-n="0">${l}</button>`;
   const undo = (w = '', l = '') => `<button class="undo ${w}" data-act="undo" ${g.darts.length ? '' : 'disabled'}>${ICON.undo}${l}</button>`;
-  const combo = (k, ns) => `<button class="b26 w4" data-act="combo" data-k="${ns}" ${sum && !s.turn.length ? '' : 'disabled'}>${k}<small>${ns.join(' · ')}</small></button>`;
+  const combo = (k, ns) => `<button class="b26" data-act="combo" data-k="${ns}" ${sum && !s.turn.length ? '' : 'disabled'}>${k}<small>${ns.join(' · ')}</small></button>`;
   const mods = w => [[2, 'dbl', 'Double'], [3, 'tpl', 'Triple']].map(([m, c, l]) => `<button class="${c} ${w} ${mult === m ? 'on' : ''}" data-act="mult" data-m="${m}">${l}</button>`).join('');
   const turn = `<div class="turn">${[0, 1, 2].map(i => s.turn[i] ? chip(s.turn[i]) : '<span></span>').join('')}<b>${sum ? s.turn.reduce((a, d) => a + val(d), 0) : ''}</b></div>`;
   if (MODES[s.mode].quiz) {
@@ -179,7 +179,7 @@ function pad(s, p) {
   }
   if (['shanghai', 'atc', 'doubles', 'bobs27', 'target'].includes(s.mode)) {
     const dbl = s.mode === 'doubles' || s.mode === 'bobs27';
-    const n = {shanghai: s.round, doubles: s.cfg.targets?.[p.i], bobs27: SETS.all[p.i], target: s.cfg.field}[s.mode] ?? (p.target > 20 ? 25 : p.target), need = dbl ? 2 : s.mode === 'atc' ? {any: 0, double: 2, triple: 3}[s.cfg.seg] : 0;
+    const n = {shanghai: s.round, doubles: s.cfg.targets?.[p.i], bobs27: SETS.all[p.i], target: s.cfg.field}[s.mode] ?? (p.target > (s.cfg.top || 20) ? 25 : p.target), need = dbl ? 2 : s.mode === 'atc' ? {any: 0, double: 2, triple: 3}[s.cfg.seg] : 0;
     const hit = (m, name) => `<button class="hit m${m} ${n === 25 ? 'w3' : ''}" data-act="dart" data-n="${n}" data-m="${m}" ${!need || m === need || (n === 25 && need === 3) ? '' : 'disabled'}><small>${name}</small>${label({n, m})}</button>`;
     return `${turn}<div class="pad target">${hit(1, 'Single')}${hit(2, 'Double')}${n === 25 ? '' : hit(3, 'Triple')}${miss('w4', 'Miss')}${undo('', 'Undo')}</div>`;
   }
@@ -187,7 +187,7 @@ function pad(s, p) {
     const open = n => s.ps.some(q => q.marks[n] < (s.cfg.hits || 3));
     return `${turn}<div class="pad wide m${mult}">${fields(s.cfg).slice(0, 6).map(n => num(n, '', open(n))).join('')}${miss('w6', 'Miss')}${num(25, 'w6', open(25))}${mods('w5')}${undo('w2')}</div>`;
   }
-  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${num(25)}${combo(26, [20, 5, 1])}${combo(29, [19, 7, 3])}${miss()}${mods('w3')}${undo()}</div>`;
+  return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${num(25)}${miss('w4', 'Miss')}${combo(26, [20, 5, 1])}${combo(29, [19, 7, 3])}${mods('w4')}${undo()}</div>`;
 }
 
 // ---------- views
@@ -212,6 +212,8 @@ const VIEWS = {
     const pickF = mode !== 'cricket' ? '' : `<h3>Numbers <small>${cf.length} of 6 picked · bull is always in</small></h3>
       <div class="fields">${Array.from({length: 20}, (_, i) => `<button class="${cf.includes(i + 1) ? 'on' : ''}" data-act="field" data-n="${i + 1}">${i + 1}</button>`).join('')}</div>
       <div class="row"><button data-act="fields" data-v="random">Random six</button><button data-act="fields" data-v="std">15–20</button></div>`;
+    const pickT = mode !== 'atc' ? '' : `<h3>Highest number <small>play 1 to ${cfg.top}</small></h3>
+      <div class="fields">${Array.from({length: 20}, (_, i) => `<button class="${cfg.top === i + 1 ? 'on' : ''}" data-act="opt" data-k="top" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>`;
     return `${bar(MODES[mode].name, MODES[mode].training ? 'training' : 'home')}<main>
       <h3>Players <small>${st.random ? 'order is drawn when the game starts' : 'throwing order, top first'}</small></h3>
       <ul class="order">${st.sel.map((id, i) => `<li><b>${st.random ? '?' : i + 1}</b><span>${esc(db.players.find(p => p.id === id).name)}</span>
@@ -220,7 +222,7 @@ const VIEWS = {
       ${db.players.length ? `<button data-act="addp" ${free ? '' : 'disabled'}>${ICON.plus}Add player</button>` : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}
       <label class="switch"><input type="checkbox" data-act="random" ${st.random ? 'checked' : ''}>Random throwing order</label>
       ${OPTS[mode].filter(o => !o[3]).map(opt).join('')}${pickD}
-      ${more.length || pickF ? `<details id="adv" ${adv ? 'open' : ''}><summary>Advanced</summary>${more.map(opt).join('')}${pickF}</details>` : ''}
+      ${more.length || pickF ? `<details id="adv" ${adv ? 'open' : ''}><summary>Advanced</summary>${more.map(opt).join('')}${pickF}${pickT}</details>` : ''}
       </main><footer><button class="primary" data-act="start" ${st.sel.length && ok ? '' : 'disabled'}>${ok ? 'Game on' : mode === 'cricket' ? 'Pick 6 numbers' : 'Pick a double'}</button></footer>`;
   },
 
@@ -486,8 +488,17 @@ const FORMS = {
   },
 };
 
+// Long press on Miss: the rest of the visit is missed too.
+let hold = 0, held = false;
+document.addEventListener('pointerdown', e => {
+  held = false; clearTimeout(hold);
+  if (e.target.closest?.('.miss')) hold = setTimeout(() => { held = true; throwDarts(Array.from({length: 3 - replay(db.game).turn.length}, () => ({n: 0, m: 1}))); }, 450);
+});
+for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => (ev !== 'pointermove' || !e.target.closest?.('.miss')) && clearTimeout(hold));
+document.addEventListener('contextmenu', e => e.target.closest?.('.miss') && e.preventDefault());
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
+  if (held) return held = false;
   if (el && !el.disabled) ACT[el.dataset.act](el.dataset);
 });
 document.addEventListener('submit', e => {

@@ -172,12 +172,16 @@ export function fieldRates(rows, key, title, {v = (h, d) => h / d, fmt = x => Ma
     <div class="rank">${list.map(([k, x]) => `<div><b>${fieldName(k)}</b><i style="width:${Math.max(2, x / max * 100)}%"></i><span>${fmt(x)}</span></div>`).join('')}</div>${note ? `<small>${note}</small>` : ''}</figure>` : `<figure class="chart"><figcaption>${title}</figcaption><small>Nothing recorded yet. This is ${NEW.toLowerCase()}</small></figure>`;
 }
 // Comparing players: one row per number, one column per player.
-const PER = {shanghai: ['Darts in per round, by number', (h, d) => dec(h / d * 3)], cricket: ['Share of marks per number', (h, d, H) => Math.round(h / H * 100) + '%'], atc: ['Darts needed per number', (h, d) => h ? dec(d / h) : '–']};
-export function numCompare(mode, series) {
+const PER = {   // [title, value from (hits, darts, all hits), format]
+  shanghai: ['Darts in per round, by number', (h, d) => h / d * 3, dec], cricket: ['Share of marks per number', (h, d, H) => h / H, x => Math.round(x * 100) + '%'], atc: ['Darts needed per number', (h, d) => h ? d / h : NaN, dec]};
+export function numCompare(mode, series) {   // table plus thin bars in the players' colours, numbers in order
   if (!PER[mode]) return '';
-  const [title, f] = PER[mode], cols = series.map(s => pairs(s.rows, 'num')), H = cols.map(c => Object.values(c).reduce((a, x) => a + x[0], 0)), keys = [...new Set(cols.flatMap(Object.keys))].sort((a, b) => a - b);
+  const [title, f, fmt] = PER[mode], cols = series.map(s => pairs(s.rows, 'num')), H = cols.map(c => Object.values(c).reduce((a, x) => a + x[0], 0)), keys = [...new Set(cols.flatMap(Object.keys))].sort((a, b) => a - b);
+  const v = (c, i, k) => c[k] ? f(...c[k], H[i]) : NaN, show = x => Number.isFinite(x) ? fmt(x) : '–', max = Math.max(1e-9, ...keys.flatMap(k => cols.map((c, i) => v(c, i, k))).filter(Number.isFinite));
   return `<h3>${title}</h3>${keys.length ? `<table class="res num"><tr><th></th>${series.map(s => `<th>${swatch(s.i)}${s.name}</th>`).join('')}</tr>
-    ${keys.map(k => `<tr><td>${fieldName(k)}</td>${cols.map((c, i) => `<td>${c[k] ? f(...c[k], H[i]) : '–'}</td>`).join('')}</tr>`).join('')}</table>` : `<small>Nothing recorded yet. This is ${NEW.toLowerCase()}</small>`}`;
+    ${keys.map(k => `<tr><td>${fieldName(k)}</td>${cols.map((c, i) => `<td>${show(v(c, i, k))}</td>`).join('')}</tr>`).join('')}</table>
+    <figure class="chart"><div class="rank multi">${keys.map(k => `<div><b>${fieldName(k)}</b><p>${cols.map((c, i) => `<i class="s${series[i].i % 6}" style="width:${Number.isFinite(v(c, i, k)) ? Math.max(2, v(c, i, k) / max * 100) : 0}%"></i><span>${show(v(c, i, k))}</span>`).join('')}</p></div>`).join('')}</div>
+    <div class="keys">${series.map(s => `<span>${swatch(s.i)}${s.name}</span>`).join('')}</div></figure>` : `<small>Nothing recorded yet. This is ${NEW.toLowerCase()}</small>`}`;
 }
 // Cricket records, split by hits to close: fastest wins and the biggest point hauls. Points are counted from build 36 on.
 const top = (rows, k) => { const v = rows.map(r => r.stats[k]).filter(x => x > 0); return v.length ? Math.max(...v) : '–'; };
@@ -198,7 +202,7 @@ export const CHARTS = {   // extra charts on the Stats tab, per mode
   x01: rows => heatmap(rows) + histogram(rows) + finishes(rows),
   cricket: rows => byClose([{rows}]) + fieldRates(rows, 'num', 'Share of your marks per number', {v: (h, d, H) => h / H, best: true, note: NEW}) + fieldRates(rows, 'num', 'Marks per dart that hit the number', {v: (h, d) => h / d, fmt: dec, best: true, note: 'Above 1 means doubles and triples.'}),
   shanghai: rows => fieldRates(rows, 'num', 'Darts in per round, by number', {v: (h, d) => h / d * 3, fmt: dec, sort: false, note: 'Out of 3 darts. ' + NEW}),
-  atc: rows => fieldRates(rows, 'num', 'Darts needed per number · hardest first', {v: (h, d) => d / h, fmt: dec, best: true, note: NEW}),
+  atc: rows => fieldRates(rows, 'num', 'Darts needed per number', {v: (h, d) => d / h, fmt: dec, sort: false, note: NEW}),
   elimination: rows => histogram(rows) + heatmap(rows, 'All darts thrown in Elimination. ' + NEW),
   score: rows => histogram(rows),
   doubles: doubleRates, bobs27: doubleRates,
@@ -223,7 +227,7 @@ const RECORDS = [   // [title, subtitle, row filter, value, unit, lowest wins]
   ['Fastest Cricket win', '3 hits to close', r => r.mode === 'cricket' && r.won && hitsOf(r) === 3, s => s.darts, 'darts', true],
   ['Best marks per round', 'Cricket', r => r.mode === 'cricket', s => per3(s.marks, s.darts), '', false, 2],
   ['Highest Shanghai score', 'Shanghai', r => r.mode === 'shanghai', s => s.score],
-  ['Fastest Around the Clock', 'darts to finish', r => r.mode === 'atc' && r.won, s => s.darts, 'darts', true],
+  ['Fastest Around the Clock', 'darts to finish', r => r.mode === 'atc' && r.won && (r.stats.cfg?.top || 20) === 20, s => s.darts, 'darts', true],
   ['Most eliminations in a game', 'Elimination', r => r.mode === 'elimination', s => s.kills],
   ['Highest 121 finish', '121', r => r.mode === 'c121', s => s.hi],
   ["Best Bob's 27", "Bob's 27", r => r.mode === 'bobs27', s => s.score],

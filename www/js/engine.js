@@ -107,11 +107,11 @@ export const MODES = {
 
   atc: {
     name: 'Around the Clock', desc: '1 to 20 in order · any segment, doubles or triples',
-    defaults: {seg: 'any', bull: false, skip: false},
+    defaults: {seg: 'any', bull: false, skip: true, top: 20},
     player: () => ({target: 1}),
     stats: () => ({hits: 0, num: {}}),   // num: {7: [hits, darts]}
     dart(s, p, d) {
-      const c = s.cfg, last = c.bull ? 21 : 20, tn = p.target > 20 ? 25 : p.target, need = {any: 0, double: 2, triple: 3}[c.seg];
+      const c = s.cfg, top = c.top || 20, last = c.bull ? top + 1 : top, tn = p.target > top ? 25 : p.target, need = {any: 0, double: 2, triple: 3}[c.seg];
       const rec = p.st.num[tn] ||= [0, 0];
       if (s.turn.length === 1) s.th = 0;
       rec[1]++;

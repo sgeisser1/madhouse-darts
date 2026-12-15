@@ -327,3 +327,8 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 .medal { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font: 800 .9rem system-ui; font-style: normal; color: #000; background: var(--m); box-shadow: inset 0 0 0 2px #0003, inset 0 0 0 3px #fff5; }
 .medal.m1 { --m: #f2c230; } .medal.m2 { --m: #c9ced6; } .medal.m3 { --m: #cd8443; }
 .chart.rec figcaption { display: block; color: var(--text); font: 700 1.05rem var(--display); margin-bottom: 10px; } .chart.rec { margin-top: 10px; }
+/* build 39: X01 visit total next to the darts, Miss two units wide, grouped bars when comparing players */
+.last.sum b { margin-left: auto; padding-left: 4px; font: 800 1.15rem var(--display); } .rowp .last.sum { width: 138px; padding-right: 2px; } .card .last.sum b { margin-left: 6px; }
+.pad .miss { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
+.rank.multi > div { grid-template-columns: 44px 1fr; align-items: start; } .rank.multi p { margin: 0; display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 3px 8px; }
+.rank.multi i, [data-theme=mono] .rank.multi i { height: 5px; border-radius: 3px; background: var(--c); } .rank.multi + .keys { margin-top: 4px; }
