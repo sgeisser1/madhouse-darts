@@ -328,7 +328,8 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 .medal.m1 { --m: #f2c230; } .medal.m2 { --m: #c9ced6; } .medal.m3 { --m: #cd8443; }
 .chart.rec figcaption { display: block; color: var(--text); font: 700 1.05rem var(--display); margin-bottom: 10px; } .chart.rec { margin-top: 10px; }
 /* build 39: X01 visit total next to the darts, Miss two units wide, grouped bars when comparing players */
-.last.sum b { margin-left: auto; padding-left: 4px; font: 800 1.15rem var(--display); } .rowp .last.sum { width: 138px; padding-right: 2px; } .card .last.sum b { margin-left: 6px; }
+.last.sum { flex-wrap: wrap; justify-content: center; align-content: center; gap: 2px 3px; } .last.sum b { flex-basis: 100%; text-align: center; font: 700 1rem system-ui; color: var(--mute); }
+.rowp .last.sum { width: 128px; padding: 0 4px; } .card .last.sum { min-height: 40px; } [data-theme=mono] .on .last.sum b { color: #000; }
 .pad .miss { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
-.rank.multi > div { grid-template-columns: 44px 1fr; align-items: start; } .rank.multi p { margin: 0; display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 3px 8px; }
+.rank.multi { gap: 0; } .rank.multi > div { grid-template-columns: 44px 1fr; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); } .rank.multi > div:first-child { border: 0; padding-top: 2px; } .rank.multi span { color: var(--c); font-weight: 700; } .rank.multi p { margin: 0; display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 3px 8px; }
 .rank.multi i, [data-theme=mono] .rank.multi i { height: 5px; border-radius: 3px; background: var(--c); } .rank.multi + .keys { margin-top: 4px; }

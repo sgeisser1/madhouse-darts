@@ -180,7 +180,7 @@ export function numCompare(mode, series) {   // table plus thin bars in the play
   const v = (c, i, k) => c[k] ? f(...c[k], H[i]) : NaN, show = x => Number.isFinite(x) ? fmt(x) : '–', max = Math.max(1e-9, ...keys.flatMap(k => cols.map((c, i) => v(c, i, k))).filter(Number.isFinite));
   return `<h3>${title}</h3>${keys.length ? `<table class="res num"><tr><th></th>${series.map(s => `<th>${swatch(s.i)}${s.name}</th>`).join('')}</tr>
     ${keys.map(k => `<tr><td>${fieldName(k)}</td>${cols.map((c, i) => `<td>${show(v(c, i, k))}</td>`).join('')}</tr>`).join('')}</table>
-    <figure class="chart"><div class="rank multi">${keys.map(k => `<div><b>${fieldName(k)}</b><p>${cols.map((c, i) => `<i class="s${series[i].i % 6}" style="width:${Number.isFinite(v(c, i, k)) ? Math.max(2, v(c, i, k) / max * 100) : 0}%"></i><span>${show(v(c, i, k))}</span>`).join('')}</p></div>`).join('')}</div>
+    <figure class="chart"><div class="rank multi">${keys.map(k => `<div><b>${fieldName(k)}</b><p>${cols.map((c, i) => `<i class="s${series[i].i % 6}" style="width:${Number.isFinite(v(c, i, k)) ? Math.max(2, v(c, i, k) / max * 100) : 0}%"></i><span class="s${series[i].i % 6}">${show(v(c, i, k))}</span>`).join('')}</p></div>`).join('')}</div>
     <div class="keys">${series.map(s => `<span>${swatch(s.i)}${s.name}</span>`).join('')}</div></figure>` : `<small>Nothing recorded yet. This is ${NEW.toLowerCase()}</small>`}`;
 }
 // Cricket records, split by hits to close: fastest wins and the biggest point hauls. Points are counted from build 36 on.

@@ -204,3 +204,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Around the Clock: "skip ahead" on by default (one-time migration `settings.v = 4`); Advanced → "Highest number" (`cfg.top`, 1–20, default 20).
 - X01: visit total next to the last darts; pad row is now `25 | Miss (wide) | 26 | 29`, bottom `Double | Triple | undo`.
 - Stats comparison (Shanghai, Around the Clock, Cricket): thin bars per number in the players' colours with the value, below the table; ATC bars sorted by number.
+
+## v1.39 (2026-12-15)
+- X01: visit total centred under the last three darts (variant A).
+- Stats comparison bars: separator line between numbers, values right-aligned in the player's colour (variant A).
