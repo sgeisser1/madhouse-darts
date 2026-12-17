@@ -45,11 +45,12 @@ function play(files, fallback) {   // one clip, or several back to back
   if (rest.length) a.onended = () => audio === a && play(rest);
   a.play().catch(() => fallback?.());
 }
-// Remarks: a line without numbers after the score, from the pool of its band. The narrator comments almost always,
+// Remarks: a line without numbers after the score, from the pool of its band (or rfun, fitting any score). The narrator comments almost always,
 // the caller now and then, more often on the low stuff and the big ones.
 const BANDS = [0, 19, 39, 59, 79, 99, 139, 179, 180];
 function remark(pool, eq) {
-  const narr = db.settings.caller === 'narrator', k = pool || 'r' + BANDS.findIndex(m => eq <= m);
+  const narr = db.settings.caller === 'narrator';
+  const k = pool || (eq < 100 && has('rfun') && Math.random() < .25 ? 'rfun' : 'r' + BANDS.findIndex(m => eq <= m));   // now and then an anecdote instead
   const chance = narr ? .85 : pool ? .5 : eq < 40 ? .45 : eq < 100 ? .25 : .5;
   return has(k) && Math.random() < chance ? [take(k)] : [];
 }

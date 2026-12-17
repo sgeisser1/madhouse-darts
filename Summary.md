@@ -220,6 +220,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.43 (2026-12-17)
 - Second voice **Narrator** (Settings → Voice: Darts caller / Narrator, `settings.caller`): hushed nature-documentary narrator, an own voice from ElevenLabs Voice Design (style, no clone of a real person). Clips in `www/voice/narrator/`; a missing narrator clip falls back to the caller's.
-- Humour: both voices have pools of remarks without numbers per score band (`r0`–`r8`, `rbust`, `rwin`), most lines for the low bands. After the score one is played at random: narrator ~85 %, caller ~45 % below 40, 25 % mid, 50 % from 100.
+- Humour: both voices have pools of remarks without numbers per score band (`r0`–`r8`, `rbust`, `rwin`), most lines for the low bands (narrator 40–45, caller ~30), plus `rfun`: anecdotes that fit any score (office, film crew, fake facts), used for a quarter of the remarks below 100. After the score a remark is played at random: narrator ~85 %, caller ~45 % below 40, 25 % mid, 50 % from 100.
+- Caller = cheeky pub referee (mocks, goes nuts from 100). Narrator = deadly serious nature doc: animal comparisons, fake facts, the crew interrupting, loses all composure at big scores.
 - Texts in `tools/lines.mjs`, generator `tools/voice.mjs`: `NODE_USE_ENV_PROXY=1 [NARRATOR_ID=…] node tools/voice.mjs <caller|narrator> [keys] [--cost|--index]`.
-- **Open:** nothing generated yet, the ElevenLabs free quota is used up. Needed: caller ~37k + ~6k (take 1 of 100–180 etc. must be deleted first), narrator ~30k credits → one Creator month (121k). Narrator voice still to be designed in ElevenLabs, its id goes in `NARRATOR_ID`.
+- **Open:** nothing generated yet, the ElevenLabs free quota is used up. Needed: caller ~39k + ~6k (take 1 of 100–180 etc. must be deleted first), narrator ~38k credits → one Creator month (121k). Narrator voice still to be designed in ElevenLabs, its id goes in `NARRATOR_ID`.
