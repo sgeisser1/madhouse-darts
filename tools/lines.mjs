@@ -194,7 +194,7 @@ const narrator = build(narratorScore, {
 // id: ElevenLabs voice. The narrator is a voice designed in ElevenLabs (Voice Design), not a clone of anyone.
 export const VOICES = {
   caller: {dir: 'www/voice', id: 'YiFqsKOOu0887VStMjSy', lines: caller},
-  narrator: {dir: 'www/voice/narrator', id: process.env.NARRATOR_ID, lines: narrator},
+  narrator: {dir: 'www/voice/narrator', id: 'sYYMVISmZzKnPbYJXi9T', lines: narrator},
 };
 
 // ── More of both, and rfun: anecdotes that fit any score (played instead of a band remark now and then) ──

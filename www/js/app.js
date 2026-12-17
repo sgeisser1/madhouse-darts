@@ -130,7 +130,7 @@ const BOARD = {
   },
   cricket(s) {   // players down, numbers across: fits any number of players without scrolling
     const nums = fields(s.cfg), H = s.cfg.hits || 3, dead = n => s.ps.every(p => p.marks[n] === H) ? 'dead' : '', pts = s.cfg.variant !== 'noscore';
-    return `<table class="cricket ${s.cfg.variant}" style="--n:${s.ps.length}"><tr><th></th>${nums.map(n => `<th class="${dead(n)}">${n === 25 ? 'B' : n}</th>`).join('')}${pts ? '<th>Pts</th>' : ''}</tr>
+    return `<table class="cricket ${s.cfg.variant} ${s.ps.length > 4 ? 'many' : ''}" style="--n:${s.ps.length}"><tr><th></th>${nums.map(n => `<th class="${dead(n)}">${n === 25 ? 'B' : n}</th>`).join('')}${pts ? '<th>Pts</th>' : ''}</tr>
       ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''} ${i === leader(s) ? 'lead' : ''}"><td>${esc(p.name)}<small>${ICON.dart}${p.st.darts}</small></td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}${p.got[n] ? `<small class="got">+${p.got[n]}</small>` : ''}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
   },
 };

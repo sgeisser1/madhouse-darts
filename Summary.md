@@ -223,4 +223,10 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Humour: both voices have pools of remarks without numbers per score band (`r0`–`r8`, `rbust`, `rwin`), most lines for the low bands (narrator 40–45, caller ~30), plus `rfun`: anecdotes that fit any score (office, film crew, fake facts), used for a quarter of the remarks below 100. After the score a remark is played at random: narrator ~85 %, caller ~45 % below 40, 25 % mid, 50 % from 100.
 - Caller = cheeky pub referee (mocks, goes nuts from 100). Narrator = deadly serious nature doc: animal comparisons, fake facts, the crew interrupting, loses all composure at big scores. On poor visits he also roasts the player with backhanded compliments ("Not the sharpest dart in the quiver").
 - Texts in `tools/lines.mjs`, generator `tools/voice.mjs`: `NODE_USE_ENV_PROXY=1 [NARRATOR_ID=…] node tools/voice.mjs <caller|narrator> [keys] [--cost|--index]`.
-- **Open:** nothing generated yet, the ElevenLabs free quota is used up. Needed: caller ~39k + ~6k (take 1 of 100–180 etc. must be deleted first), narrator ~42k credits → one Creator month (121k). Narrator voice still to be designed in ElevenLabs, its id goes in `NARRATOR_ID`.
+- Narrator voice: ElevenLabs "Narrator" (`sYYMVISmZzKnPbYJXi9T`, Voice Design).
+
+## v1.44 (2026-12-17)
+- All clips generated (Creator month): caller ~1270 files in `www/voice/`, narrator ~1090 in `www/voice/narrator/`, together ~89 MB.
+- Remarks are rare now and come at moments that deserve them: 180 (90 %), win (80 %), a player below 20 three visits running (70 %, roast), bust (50 %), 140+ (50 %), 0 (35 %), 100+ (30 %), otherwise 10 % (then 40 % of them an anecdote from `rfun`). After a remark the next three calls stay plain; the caller is at 80 % of the narrator's chances.
+- Cricket fits 6 players without scrolling (checked in Chromium at 360×640 up to 412×915): smaller rows (`30dvh / n`, min 28 px), from 5 players (`.many`) smaller name, dart count and marks.
+- Generator: 4 requests at once, retries on 429/5xx.

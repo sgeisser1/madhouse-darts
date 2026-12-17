@@ -45,19 +45,27 @@ function play(files, fallback) {   // one clip, or several back to back
   if (rest.length) a.onended = () => audio === a && play(rest);
   a.play().catch(() => fallback?.());
 }
-// Remarks: a line without numbers after the score, from the pool of its band (or rfun, fitting any score). The narrator comments almost always,
-// the caller now and then, more often on the low stuff and the big ones.
-const BANDS = [0, 19, 39, 59, 79, 99, 139, 179, 180];
-function remark(pool, eq) {
-  const narr = db.settings.caller === 'narrator';
-  const k = pool || (eq < 100 && has('rfun') && Math.random() < .25 ? 'rfun' : 'r' + BANDS.findIndex(m => eq <= m));   // now and then an anecdote instead
-  const chance = narr ? .85 : pool ? .5 : eq < 40 ? .45 : eq < 100 ? .25 : .5;
-  return has(k) && Math.random() < chance ? [take(k)] : [];
+// Remarks: a line without numbers after the score, from the pool of its band. Kept short and rare: mostly at moments
+// that deserve it (nothing, a big score, 180, a bust, the win, a player stuck low three visits running), otherwise now
+// and then an anecdote (rfun). After a remark the next three calls stay plain. The narrator talks a bit more than the caller.
+const BANDS = [0, 19, 39, 59, 79, 99, 139, 179, 180], low = {};
+let quiet = 0;
+function remark(pool, eq, pi) {
+  if (pi != null) low[pi] = eq < 20 ? (low[pi] || 0) + 1 : 0;
+  if (quiet > 0) { quiet--; return []; }
+  const streak = pi != null && low[pi] >= 3;
+  const chance = pool === 'rwin' ? .8 : pool ? .5 : eq === 180 ? .9 : streak ? .7 : eq >= 140 ? .5 : eq >= 100 ? .3 : eq === 0 ? .35 : .1;
+  const special = pool || eq === 0 || eq >= 100 || streak;
+  if (Math.random() >= chance * (db.settings.caller === 'narrator' ? 1 : .8)) return [];
+  const k = pool || (!special && has('rfun') && Math.random() < .4 ? 'rfun' : 'r' + BANDS.findIndex(m => eq <= m));
+  if (!has(k)) return [];
+  quiet = 3; if (streak) low[pi] = 0;
+  return [take(k)];
 }
 // keys: a clip name, or a list of clip names spoken one after the other; eq: the visit as an X01 score, for the remark
-function call(keys, text, mood, eq, pool) {
+function call(keys, text, mood, eq, pool, pi) {
   keys = [keys].flat().map(String);
-  keys.every(has) ? play([...keys.map(take), ...(eq != null || pool ? remark(pool, eq) : [])], () => say(text, mood)) : say(text, mood);
+  keys.every(has) ? play([...keys.map(take), ...(eq != null || pool ? remark(pool, eq, pi) : [])], () => say(text, mood)) : say(text, mood);
 }
 export const bustSound = () => play('bust');
 
@@ -77,11 +85,11 @@ export function announce(s, kill = true) {   // kill: false when the elimination
   if (e.mute) return;
   if (e.shanghai) return call('shanghai', 'Shanghai!', 1);
   if (e.killed?.length && kill) return call([n, 'eliminated'], `${n}. ${e.killed.join(' and ')} eliminated!`, 1);
-  if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180);
-  if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n], [0, 30, 70, 120][n] ?? 120);
+  if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180, null, e.pi);
+  if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n], [0, 30, 70, 120][n] ?? 120, null, e.pi);
   if (s.mode === 'shanghai') {   // judged by marks in the round, not the raw score: three 1s is a top visit
     const m = e.marks ?? e.hits, k = m >= 4 ? 'hype' + n : m >= 2 ? 'up' + n : n;
-    return call(has(k) ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1, m >= 4 ? 120 : m >= 2 ? 60 : m ? 10 : 0);
+    return call(has(k) ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1, m >= 4 ? 120 : m >= 2 ? 60 : m ? 10 : 0, null, e.pi);
   }
-  call(n, words(n), mood(n), n);
+  call(n, words(n), mood(n), n, null, e.pi);
 }
