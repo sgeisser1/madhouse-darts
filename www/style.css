@@ -334,9 +334,10 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 .pad .miss { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
 .rank.multi { gap: 0; } .rank.multi > div { grid-template-columns: 44px 1fr; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); } .rank.multi > div:first-child { border: 0; padding-top: 2px; } .rank.multi span { color: var(--c); font-weight: 700; } .rank.multi p { margin: 0; display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 3px 8px; }
 .rank.multi i, [data-theme=mono] .rank.multi i { height: 5px; border-radius: 3px; background: var(--c); } .rank.multi + .keys { margin-top: 4px; }
-/* cricket: up to 6 players without scrolling. Tighter rows overall; from 5 players name and dart count shrink and the marks get smaller. */
-.cricket { border-spacing: 0 3px; } .cricket th { padding: 0 0 1px; }
-.cricket td { height: clamp(28px, calc(30dvh / var(--n, 2)), 58px); }
+/* cricket: the table fills the free height (rows share it, at most ~90 px each); only below 28 px per row does the board scroll.
+   From 5 players name, dart count and marks get smaller. */
+.cricket { border-spacing: 0 3px; height: min(100%, calc(var(--n, 2) * 90px + 32px)); } .cricket th { padding: 0 0 1px; height: 1px; }
+.cricket td { height: 28px; }
 .cricket.many { border-spacing: 0 2px; } .cricket.many td:first-child { line-height: 1; font-size: .95rem; } .cricket.many td small { font-size: .62rem; }
 .cricket.many i, [data-theme=mono] .cricket.many i { width: 22px; height: 22px; } .cricket.many i::before, .cricket.many i::after { width: 15px; }
 .cricket.many td:nth-child(9), [data-theme=mono] .cricket.many td:nth-child(9) { font-size: 1.1rem; } .cricket.many td:has(.got) i { translate: 0 -5px; scale: .8; }
