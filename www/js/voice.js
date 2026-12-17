@@ -29,12 +29,13 @@ const packs = {caller: {dir: '', clips: {}}, narrator: {dir: 'narrator/', clips:
 let audio;
 for (const p of Object.values(packs)) fetch(`voice/${p.dir}index.json`).then(r => r.json()).then(l => p.clips = Array.isArray(l) ? Object.fromEntries(l.map(k => [k, 1])) : l).catch(() => {});
 const pack = k => db.settings.caller === 'narrator' && packs.narrator.clips[k] ? packs.narrator : packs.caller;
-const has = k => !!pack(k).clips[k];
-function take(k) {   // a random take, never the same one twice in a row
-  const p = pack(k), n = p.clips[k], id = p.dir + k;
-  let i = Math.floor(Math.random() * (n > 1 ? n - 1 : 1)) + 1;
-  if (n > 1 && i >= (last[id] || 0)) i = i % n + 1;
-  last[id] = i;
+const has = k => k !== '_rare' && !!pack(k).clips[k];
+function take(k) {   // a random take, never the same one twice in a row; "rare" takes (throat clearing) only 20 % of the time
+  const p = pack(k), n = p.clips[k], id = p.dir + k, rare = p.clips._rare?.[k] || [];
+  const free = Array.from({length: n}, (_, i) => i + 1).filter(i => i !== last[id] || n === 1);
+  const [few, most] = [free.filter(i => rare.includes(i)), free.filter(i => !rare.includes(i))];
+  const from = few.length && (!most.length || Math.random() < .2) ? few : most;
+  const i = last[id] = from[Math.floor(Math.random() * from.length)];
   return p.dir + (i > 1 ? `${k}-${i}` : k);
 }
 function play(files, fallback) {   // one clip, or several back to back

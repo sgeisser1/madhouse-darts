@@ -1,7 +1,7 @@
 // Generates the voice clips with ElevenLabs (texts in lines.mjs). Take 1 is <key>.mp3, further takes <key>-2.mp3, <key>-3.mp3 …
 // Existing files are kept, so a rerun only fills gaps (delete a file to redo it). Cost: ~1 credit per character.
 // Usage (repo root): NODE_USE_ENV_PROXY=1 [NARRATOR_ID=…] node tools/voice.mjs <caller|narrator> [key …] [--index] [--cost]
-//   --index: only rebuild index.json · --cost: only print what is missing and its credits
+//   --index: only rebuild index.json (no ElevenLabs call) · --cost: only print what is missing and its credits
 import {readdirSync, writeFileSync, existsSync, mkdirSync} from 'node:fs';
 import {VOICES} from './lines.mjs';
 
@@ -31,5 +31,8 @@ try { await Promise.all([1, 2, 3, 4].map(worker)); } finally {   // Creator plan
   const have = new Set(readdirSync(v.dir).filter(f => f.endsWith('.mp3')).map(f => f.slice(0, -4)));
   const index = {};
   for (const k of Object.keys(v.lines)) if (have.has(k)) { let n = 1; while (have.has(`${k}-${n + 1}`)) n++; index[k] = n; }
-  writeFileSync(`${v.dir}/index.json`, JSON.stringify(index) + '\n');
+  // _rare: takes the app plays less often (throat clearing, "hmm hmm"), as key → take numbers
+  const rare = {};
+  for (const k in index) if (!/^r/.test(k)) v.lines[k].slice(0, index[k]).forEach((t, i) => /clears throat|hmm|mm-mm/i.test(t) && (rare[k] ||= []).push(i + 1));
+  writeFileSync(`${v.dir}/index.json`, JSON.stringify({...index, _rare: rare}) + '\n');
 }

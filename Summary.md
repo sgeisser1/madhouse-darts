@@ -230,3 +230,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Remarks are rare now and come at moments that deserve them: 180 (90 %), win (80 %), a player below 20 three visits running (70 %, roast), bust (50 %), 140+ (50 %), 0 (35 %), 100+ (30 %), otherwise 10 % (then 40 % of them an anecdote from `rfun`). After a remark the next three calls stay plain; the caller is at 80 % of the narrator's chances.
 - Cricket table fills the free height (`height: min(100%, n × 90px + 32px)`, rows share it); only below 28 px per row the board scrolls. 6 players fit at 360×640 (32 px rows), 393×851 gives 54 px. From 5 players (`.many`) smaller name, dart count and marks.
 - Generator: 4 requests at once, retries on 429/5xx.
+
+## v1.45 (2026-12-17)
+- Caller clears his throat less: takes with throat clearing / "hmm hmm" are marked in `index.json` (`_rare`, written by `tools/voice.mjs --index`) and play only 20 % of the time (before ~40 % on low scores); still twice as often as a remark.
