@@ -215,7 +215,11 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.42 (2026-12-17)
 - Caller: up to 5 takes per call, picked at random, never the same take twice in a row. Files `<key>.mp3`, `<key>-2.mp3` … `<key>-5.mp3`; `voice/index.json` is now `{key: takes}` (old array format still read). `26b`/`eliminatedb` renamed to `-2`.
-- `tools/voice.mjs` generates all takes with ElevenLabs (texts + tags in the script, rerun fills only missing files, `--index` rebuilds the index). Run: `NODE_USE_ENV_PROXY=1 node tools/voice.mjs`.
 - Tone: low scores sometimes "hmm hmm" / throat clearing; from 100 on he goes nuts (screaming, laughing maniacally). For that the old take 1 of 100–180, gameshot, shanghai, marks7–9 and hits3 must be deleted before the run.
 - Shanghai judged by marks in the round (`ev.marks` from the engine), not the raw score: 2–3 marks → `up<n>`, 4+ → `hype<n>` (extra clips, 3 takes each).
-- **Open:** clips not generated yet — ElevenLabs free quota used up (~37k credits needed: 827 + 246 Shanghai clips). Needs a paid month (Creator 100k) or several free months.
+
+## v1.43 (2026-12-17)
+- Second voice **Narrator** (Settings → Voice: Darts caller / Narrator, `settings.caller`): hushed nature-documentary narrator, an own voice from ElevenLabs Voice Design (style, no clone of a real person). Clips in `www/voice/narrator/`; a missing narrator clip falls back to the caller's.
+- Humour: both voices have pools of remarks without numbers per score band (`r0`–`r8`, `rbust`, `rwin`), most lines for the low bands. After the score one is played at random: narrator ~85 %, caller ~45 % below 40, 25 % mid, 50 % from 100.
+- Texts in `tools/lines.mjs`, generator `tools/voice.mjs`: `NODE_USE_ENV_PROXY=1 [NARRATOR_ID=…] node tools/voice.mjs <caller|narrator> [keys] [--cost|--index]`.
+- **Open:** nothing generated yet, the ElevenLabs free quota is used up. Needed: caller ~37k + ~6k (take 1 of 100–180 etc. must be deleted first), narrator ~30k credits → one Creator month (121k). Narrator voice still to be designed in ElevenLabs, its id goes in `NARRATOR_ID`.

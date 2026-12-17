@@ -308,6 +308,7 @@ const VIEWS = {
     <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
     <h3>Cloud sync</h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.sync === k ? 'on' : ''}" data-act="syncset" data-k="${k}">${l}</button>`).join('')}</div>
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
+    <h3>Voice</h3><div class="seg">${[['caller', 'Darts caller'], ['narrator', 'Narrator']].map(([k, l]) => `<button class="${db.settings.caller === k ? 'on' : ''}" data-act="caller" data-k="${k}">${l}</button>`).join('')}</div>
     <h3>Design</h3><div class="seg">${[['mono', 'Minimal'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
     </main>${nav('settings')}`,
@@ -420,6 +421,7 @@ const ACT = {
   },
   rematch() { view = ['setup', last.warm ? 'warmup' : last.g.mode]; ACT.start(); },
   voice() { db.settings.voice = !db.settings.voice; save('settings'); render(); },
+  caller(d) { db.settings.caller = d.k; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
   combos(d) { db.settings[d.k] = !db.settings[d.k]; save('settings'); render(); },

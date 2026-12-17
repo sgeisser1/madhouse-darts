@@ -22,17 +22,20 @@ export function say(text, mood = 0) {
   synth.cancel(); synth.speak(u);
 }
 
-// Recorded caller clips: voice/index.json maps each key ("0" … "180", "gameshot", "leg", "shanghai", …) to its number of takes:
-// <key>.mp3, <key>-2.mp3 … Any key without a clip falls back to the device's speech engine.
-let clips = {}, audio;
-const last = {};
-fetch('voice/index.json').then(r => r.json()).then(l => clips = Array.isArray(l) ? Object.fromEntries(l.map(k => [k, 1])) : l).catch(() => {});
+// Recorded clips, two voices: the caller (voice/) and the narrator (voice/narrator/), picked in Settings.
+// index.json maps each key ("0" … "180", "gameshot", "r0" … remark pools) to its number of takes: <key>.mp3, <key>-2.mp3 …
+// A key the narrator lacks uses the caller's clip; a key nobody has falls back to the device's speech engine.
+const packs = {caller: {dir: '', clips: {}}, narrator: {dir: 'narrator/', clips: {}}}, last = {};
+let audio;
+for (const p of Object.values(packs)) fetch(`voice/${p.dir}index.json`).then(r => r.json()).then(l => p.clips = Array.isArray(l) ? Object.fromEntries(l.map(k => [k, 1])) : l).catch(() => {});
+const pack = k => db.settings.caller === 'narrator' && packs.narrator.clips[k] ? packs.narrator : packs.caller;
+const has = k => !!pack(k).clips[k];
 function take(k) {   // a random take, never the same one twice in a row
-  const n = clips[k];
+  const p = pack(k), n = p.clips[k], id = p.dir + k;
   let i = Math.floor(Math.random() * (n > 1 ? n - 1 : 1)) + 1;
-  if (n > 1 && i >= (last[k] || 0)) i = i % n + 1;
-  last[k] = i;
-  return i > 1 ? `${k}-${i}` : k;
+  if (n > 1 && i >= (last[id] || 0)) i = i % n + 1;
+  last[id] = i;
+  return p.dir + (i > 1 ? `${k}-${i}` : k);
 }
 function play(files, fallback) {   // one clip, or several back to back
   if (!db.settings.voice) return;
@@ -42,10 +45,18 @@ function play(files, fallback) {   // one clip, or several back to back
   if (rest.length) a.onended = () => audio === a && play(rest);
   a.play().catch(() => fallback?.());
 }
-// keys: a clip name, or a list of clip names spoken one after the other
-function call(keys, text, mood) {
+// Remarks: a line without numbers after the score, from the pool of its band. The narrator comments almost always,
+// the caller now and then, more often on the low stuff and the big ones.
+const BANDS = [0, 19, 39, 59, 79, 99, 139, 179, 180];
+function remark(pool, eq) {
+  const narr = db.settings.caller === 'narrator', k = pool || 'r' + BANDS.findIndex(m => eq <= m);
+  const chance = narr ? .85 : pool ? .5 : eq < 40 ? .45 : eq < 100 ? .25 : .5;
+  return has(k) && Math.random() < chance ? [take(k)] : [];
+}
+// keys: a clip name, or a list of clip names spoken one after the other; eq: the visit as an X01 score, for the remark
+function call(keys, text, mood, eq, pool) {
   keys = [keys].flat().map(String);
-  keys.every(k => clips[k]) ? play(keys.map(take), () => say(text, mood)) : say(text, mood);
+  keys.every(has) ? play([...keys.map(take), ...(eq != null || pool ? remark(pool, eq) : [])], () => say(text, mood)) : say(text, mood);
 }
 export const bustSound = () => play('bust');
 
@@ -58,18 +69,18 @@ export const eliminated = () => call('eliminated', 'Eliminated!', 1);
 export function announce(s, kill = true) {   // kill: false when the elimination was already called earlier in the visit
   const e = s.ev, n = e.total;
   if (e.quiet) return;
-  if (e.win) return call('gameshot', `Game shot, and the match, ${s.ps[s.winner].name}!`, 1);
+  if (e.win) return call('gameshot', `Game shot, and the match, ${s.ps[s.winner].name}!`, 1, null, 'rwin');
   if (e.leg) return call('leg', `Game shot, and the leg, ${e.name}!`, .8);
   if (e.co) return call('gameshot', 'Game shot!', 1);
-  if (e.bust) return bustSound();
+  if (e.bust) return play(['bust', ...remark('rbust')]);
   if (e.mute) return;
   if (e.shanghai) return call('shanghai', 'Shanghai!', 1);
   if (e.killed?.length && kill) return call([n, 'eliminated'], `${n}. ${e.killed.join(' and ')} eliminated!`, 1);
-  if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1);
-  if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n]);
+  if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180);
+  if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n], [0, 30, 70, 120][n] ?? 120);
   if (s.mode === 'shanghai') {   // judged by marks in the round, not the raw score: three 1s is a top visit
     const m = e.marks ?? e.hits, k = m >= 4 ? 'hype' + n : m >= 2 ? 'up' + n : n;
-    return call(clips[k] ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1);
+    return call(has(k) ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1, m >= 4 ? 120 : m >= 2 ? 60 : m ? 10 : 0);
   }
-  call(n, words(n), mood(n));
+  call(n, words(n), mood(n), n);
 }
