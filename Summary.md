@@ -212,3 +212,10 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.40 (2026-12-15)
 - X01: last three darts always on one line (smaller chips, wider column), total centred below; a bust shows "bust".
 - X01/Elimination pad row: `Miss | 26 | 29 | 25`; Settings → "Quick buttons": 26 and 29 each on or off (`settings.c26`, `settings.c29`, default on); the row re-balances (one button: Miss 4 | combo 3 | 25 3; none: Miss | 25).
+
+## v1.42 (2026-12-17)
+- Caller: up to 5 takes per call, picked at random, never the same take twice in a row. Files `<key>.mp3`, `<key>-2.mp3` … `<key>-5.mp3`; `voice/index.json` is now `{key: takes}` (old array format still read). `26b`/`eliminatedb` renamed to `-2`.
+- `tools/voice.mjs` generates all takes with ElevenLabs (texts + tags in the script, rerun fills only missing files, `--index` rebuilds the index). Run: `NODE_USE_ENV_PROXY=1 node tools/voice.mjs`.
+- Tone: low scores sometimes "hmm hmm" / throat clearing; from 100 on he goes nuts (screaming, laughing maniacally). For that the old take 1 of 100–180, gameshot, shanghai, marks7–9 and hits3 must be deleted before the run.
+- Shanghai judged by marks in the round (`ev.marks` from the engine), not the raw score: 2–3 marks → `up<n>`, 4+ → `hype<n>` (extra clips, 3 takes each).
+- **Open:** clips not generated yet — ElevenLabs free quota used up (~37k credits needed: 827 + 246 Shanghai clips). Needs a paid month (Creator 100k) or several free months.

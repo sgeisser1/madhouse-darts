@@ -95,7 +95,7 @@ export const MODES = {
     },
     end(s, p) {
       const hit = s.turn.filter(d => d.n === round(s)), shanghai = new Set(hit.map(d => d.m)).size === 3;
-      const ev = {total: p.score - s.t0, hits: hit.length, shanghai};
+      const ev = {total: p.score - s.t0, hits: hit.length, marks: hit.reduce((a, d) => a + d.m, 0), shanghai};
       p.st.score = p.score;
       if (shanghai) p.st.shanghais++;
       if (shanghai && s.cfg.instant) return {...ev, win: true};

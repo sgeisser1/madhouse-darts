@@ -22,10 +22,18 @@ export function say(text, mood = 0) {
   synth.cancel(); synth.speak(u);
 }
 
-// Recorded caller clips: voice/index.json lists the available keys ("0" … "180", "26b", "gameshot", "leg", "shanghai").
-// Any key without a clip falls back to the device's speech engine.
-let clips = new Set(), audio;
-fetch('voice/index.json').then(r => r.json()).then(l => clips = new Set(l)).catch(() => {});
+// Recorded caller clips: voice/index.json maps each key ("0" … "180", "gameshot", "leg", "shanghai", …) to its number of takes:
+// <key>.mp3, <key>-2.mp3 … Any key without a clip falls back to the device's speech engine.
+let clips = {}, audio;
+const last = {};
+fetch('voice/index.json').then(r => r.json()).then(l => clips = Array.isArray(l) ? Object.fromEntries(l.map(k => [k, 1])) : l).catch(() => {});
+function take(k) {   // a random take, never the same one twice in a row
+  const n = clips[k];
+  let i = Math.floor(Math.random() * (n > 1 ? n - 1 : 1)) + 1;
+  if (n > 1 && i >= (last[k] || 0)) i = i % n + 1;
+  last[k] = i;
+  return i > 1 ? `${k}-${i}` : k;
+}
 function play(files, fallback) {   // one clip, or several back to back
   if (!db.settings.voice) return;
   if (typeof Audio === 'undefined') return fallback?.();
@@ -36,8 +44,8 @@ function play(files, fallback) {   // one clip, or several back to back
 }
 // keys: a clip name, or a list of clip names spoken one after the other
 function call(keys, text, mood) {
-  keys = [keys].flat().map(k => clips.has(k + 'b') && Math.random() < .5 ? k + 'b' : String(k));   // some calls have a second take (26, eliminated)
-  keys.every(k => clips.has(k)) ? play(keys, () => say(text, mood)) : say(text, mood);
+  keys = [keys].flat().map(String);
+  keys.every(k => clips[k]) ? play(keys.map(take), () => say(text, mood)) : say(text, mood);
 }
 export const bustSound = () => play('bust');
 
@@ -59,6 +67,9 @@ export function announce(s, kill = true) {   // kill: false when the elimination
   if (e.killed?.length && kill) return call([n, 'eliminated'], `${n}. ${e.killed.join(' and ')} eliminated!`, 1);
   if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1);
   if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n]);
-  if (s.mode === 'shanghai') return call(n, words(n), e.hits ? [-.45, .15, .8][e.hits - 1] : -1);
+  if (s.mode === 'shanghai') {   // judged by marks in the round, not the raw score: three 1s is a top visit
+    const m = e.marks ?? e.hits, k = m >= 4 ? 'hype' + n : m >= 2 ? 'up' + n : n;
+    return call(clips[k] ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1);
+  }
   call(n, words(n), mood(n));
 }
