@@ -277,3 +277,30 @@ more(narrator, {
     'Each player… has his own walk. Some strut. Some shuffle. One… appears to be lost.', 'Somewhere in this office… an email… is going unanswered. Because… of darts.',
     '[whispering] We have been told… this is a professional workplace. We… have our doubts.', 'Like lemmings… they follow each other… to the board… again… and again.'],
 });
+
+// Narrator's backhanded compliments for poor visits: polite on the surface, devastating underneath.
+more(narrator, {
+  r0: ['One must admire his courage. To throw like that… in front of witnesses.', 'He was clearly raised by wolves. Wolves… who did not play darts.',
+    'Some are born great. Some achieve greatness. He… has chosen neither.', 'I have filmed sloths… dung beetles… and a sea cucumber. All of them… showed more promise.',
+    'His darts are like his jokes. They never land… and everyone pretends not to notice.', 'It is not that he lacks talent. It is simply… that talent… has never heard of him.',
+    'Truly… a natural. A natural disaster… but a natural.', 'He throws with the grace of a swan. A swan… falling down the stairs.',
+    'He has turned missing… into an art form. Modern art. The kind nobody understands.', 'If ignorance is bliss… he must be… the happiest man in the building.',
+    'He brings so much joy… to everyone else… whenever he steps up.', 'Darwin spoke of the survival of the fittest. He did not… anticipate this man.',
+    'In nature… the weakest are left behind. Fortunately for him… this is an office.', 'His technique has been described as unique. By people… being very polite.',
+    '[whispering] He is not bad at darts. He is… differently accurate.'],
+  r1: ['Not the sharpest dart… in the quiver.', 'His potential is limitless. Mostly… because it has never been used.',
+    'Every herd needs one member… who makes the others feel better about themselves. Here he is.', 'He throws as if he were paying for each point… personally.',
+    'The board respects him. In the way one respects… a gentle breeze.', 'A legend in his own mind. And only… in his own mind.',
+    'He reminds me of a young cub. Clumsy… eager… and destined… to be eaten first.', 'If confidence were points… he would be champion. Sadly… points are points.',
+    'His darts have the killer instinct… of a lettuce.', 'There are many great players in this office. He… is also in this office.',
+    'He has clearly read the manual. Upside down. In the dark.', 'He is like a fine wine. Every year… he gets a little older.',
+    'A gentle, harmless creature. The board… agrees.', 'He has the build of an athlete. A retired… chess player.',
+    '[chuckles] They say practice makes perfect. Nobody told him… about the practice.'],
+  r2: ['Perfectly average. Which, for him… is a personal triumph.', 'Ambition met reality. Reality… won on points.',
+    'He is not a loser. He is simply… a very consistent… non-winner.', 'He has the elegance of a giraffe… on roller skates.',
+    'Remarkably forgettable. Even now… I am struggling to remember… what he threw.', 'He aims for the stars… and lands… in the car park.',
+    'Mediocrity is a gift. And he… has been very generous with it.', 'His teammates are grateful for him. He makes the rest of them… look good.',
+    'Like the humble pigeon… found everywhere… admired… nowhere.', 'He plays darts the way a cow plays the piano. Earnestly… and with no idea why.'],
+  rbust: ['Brave… bold… and spectacularly foolish. The holy trinity… of the bust.', 'Numbers… are clearly something… that happen to other people.',
+    'He would have made a great accountant. For the other side.', 'His maths teacher… is somewhere… quietly drinking.'],
+});
