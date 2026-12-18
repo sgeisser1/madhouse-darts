@@ -79,6 +79,14 @@ begin
   if not found then raise exception 'Not your profile'; end if;
 end $$;
 
+-- Anyone who played in a match can delete it (Kicker → tap a recent match), for every player in it.
+create or replace function delete_game(p_game uuid, p_id uuid, p_token uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from players p join results r on r.player_id = p.id where p.id = p_id and p.token = p_token and r.game_id = p_game) then raise exception 'Not your match'; end if;
+  delete from results where game_id = p_game;
+end $$;
+
 -- One row the app reads at start. min_build: older apps must update. latest_build: older apps get a hint.
 create table if not exists app_config (
   id int primary key default 1 check (id = 1),
@@ -93,4 +101,4 @@ grant select on app_config to anon, authenticated;
 drop policy if exists app_config_read on app_config;
 create policy app_config_read on app_config for select using (true);
 
-grant execute on function register_player, login_player, save_results, reset_results, delete_player to anon, authenticated;
+grant execute on function register_player, login_player, save_results, reset_results, delete_player, delete_game to anon, authenticated;

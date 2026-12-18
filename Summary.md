@@ -236,3 +236,11 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.46 (2026-12-18)
 - Elimination stickers: red (`hot`) now means the gap can be thrown exactly with the darts left in this visit (`checkout(gap, dartsLeft, 'straight')`), grey dashed = not possible this visit. Before: red for any gap ≤ 60 in `dart` mode (wrong: 59 is no single dart, 100 with three darts was grey) and ≤ 60 × darts left in `visit` mode (wrong: e.g. 179).
+
+## v1.47 (2026-12-18) — Kicker
+- Zweite App im selben Wrapper: Schalter **Darts | Kicker** oben auf Play und Stats (`settings.sport`). Spieler, Cloud-Sync und Settings sind gemeinsam; im Kicker-Modus fällt der Records-Tab weg.
+- Loggen (`www/js/kicker.js`): zwei Team-Felder mit Slots Back/Front (leerer Slot = allein → 1 v 1, 2 v 1, 2 v 2), Tore per Tasten 0 … Ziel (Goals to win 5/6/7/8/10, Standard 10), dann *Log 10 : 7*. Spieler bleiben stehen (Revanche), *Swap sides*, *Shuffle teams*. Letzte 5 Matches, antippen = löschen. 10:0 → Toast „Under the table“.
+- Daten: gleiche `results`-Tabelle, `mode = 'kicker'`, eine Zeile pro Spieler; `stats` = `{teams, goals, names, team}`, also steckt das ganze Match in jeder Zeile. Keine Schemaänderung nötig, nur neue SQL-Funktion `delete_game` (jeder Mitspieler mit Token löscht das ganze Match, auf allen Geräten).
+- Darts-Stats ignorieren Kicker-Zeilen (`MODES[r.mode]`-Check).
+- Kicker-Stats: Rangliste nach Elo (Start 1000, Team = Mittel der Spieler, Tordifferenz skaliert ×0.75–1.25, immer über alle Zeit), Spieler-Kacheln (Win rate, Rating/Peak, Tore/Gegentore, Zu-Null, Streak), Form, Rating-Kurve, nach Format und Position, Partner, Gegner; bei 2 Spielern Head to head + zusammen; Best duos.
+- Tests: `test/kicker.test.mjs`, Kicker-Ablauf im Smoke-Test.

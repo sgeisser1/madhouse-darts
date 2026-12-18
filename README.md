@@ -1,6 +1,6 @@
 # Madhouse — Darts Scorer
 
-Android app (Capacitor wrapper around the plain web app in `www/`). Scoring for X01, Cricket, Shanghai, Around the Clock and Elimination, plus training drills. Optional cloud profiles on Supabase.
+Android app (Capacitor wrapper around the plain web app in `www/`). Scoring for X01, Cricket, Shanghai, Around the Clock and Elimination, plus training drills, and a second app for logging table football (Kicker) matches with the same players. Optional cloud profiles on Supabase.
 
 - Project notes and change log: `Summary.md` (German)
 - Database: run `supabase/schema.sql` once in the Supabase SQL editor

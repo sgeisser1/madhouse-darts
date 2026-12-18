@@ -341,3 +341,16 @@ a.quiet { align-self: center; font-size: .85rem; color: var(--mute); text-decora
 .cricket.many { border-spacing: 0 2px; } .cricket.many td:first-child { line-height: 1; font-size: .95rem; } .cricket.many td small { font-size: .62rem; }
 .cricket.many i, [data-theme=mono] .cricket.many i { width: 22px; height: 22px; } .cricket.many i::before, .cricket.many i::after { width: 15px; }
 .cricket.many td:nth-child(9), [data-theme=mono] .cricket.many td:nth-child(9) { font-size: 1.1rem; } .cricket.many td:has(.got) i { translate: 0 -5px; scale: .8; }
+/* kicker: two team panels side by side (player slots, score, goal buttons), recent matches, head to head */
+.seg.sport button { min-height: 42px; padding: 8px; } .seg.sport svg { width: 18px; height: 18px; }
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.team { --c: var(--dbl); display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; } .team.t1 { --c: var(--bad); }
+.team h3 { margin: 0; color: var(--c); }
+.slot { flex-direction: column; gap: 0; height: 54px; min-height: 0; padding: 6px; background: var(--raise); overflow: hidden; white-space: nowrap; }
+.slot small { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; } .slot:not(.set) { color: var(--mute); border-style: dashed; font-size: 1.3rem; }
+.team .score { text-align: center; font: 800 3rem/1 var(--display); color: var(--c); margin-top: 4px; }
+.goals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; } .goals button { min-height: 40px; padding: 0; font: 700 1.1rem var(--display); }
+.kl li { gap: 10px; } .kl span { font-size: .9rem; } .kl span:last-child { text-align: right; } .kl b { font: 800 1.3rem var(--display); white-space: nowrap; }
+.h2h { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.h2h span { flex: 1; font-weight: 700; } .h2h span:last-child { text-align: right; } .h2h b { font: 800 2rem var(--display); white-space: nowrap; }
+dialog button.on { background: linear-gradient(180deg, var(--acc), var(--acc2)); color: var(--ink); }
