@@ -233,3 +233,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.45 (2026-12-17)
 - Caller clears his throat less: takes with throat clearing / "hmm hmm" are marked in `index.json` (`_rare`, written by `tools/voice.mjs --index`) and play only 20 % of the time (before ~40 % on low scores); still twice as often as a remark.
+
+## v1.46 (2026-12-18)
+- Elimination stickers: red (`hot`) now means the gap can be thrown exactly with the darts left in this visit (`checkout(gap, dartsLeft, 'straight')`), grey dashed = not possible this visit. Before: red for any gap ≤ 60 in `dart` mode (wrong: 59 is no single dart, 100 with three darts was grey) and ≤ 60 × darts left in `visit` mode (wrong: e.g. 179).

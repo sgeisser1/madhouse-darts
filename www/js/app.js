@@ -123,10 +123,10 @@ const BOARD = {
   numbers: s => BOARD.quiz(s),
   quiz: s => cards(s, p => [p.st.right, `right · ${p.q} of ${s.cfg.rounds}`, p.q / s.cfg.rounds]),
   elimination(s) {   // every opponent ahead carries a sticker: what the thrower has to score to send them back to zero
-    const me = s.ps[s.cur], safe = s.cfg.puppy || 0, reach = s.cfg.when === 'dart' ? 60 : 60 * (3 - s.turn.length);
+    const me = s.ps[s.cur], safe = s.cfg.puppy || 0, hot = d => checkout(d, 3 - s.turn.length, 'straight').length;   // red: the gap can be thrown exactly with the darts left
     const shown = p => s.cfg.count === 'up' ? p.score : s.cfg.target - p.score;
     return cards(s, p => [shown(p), `${p.st.kills} kill${p.st.kills === 1 ? '' : 's'}`, p.score / s.cfg.target,
-      p.score > me.score && p.score > safe ? `<em class="stamp ${p.score - me.score <= reach ? 'hot' : ''}">${ICON.elimination}${p.score - me.score}</em>` : '<em class="stamp off"></em>'], 'cols3');
+      p.score > me.score && p.score > safe ? `<em class="stamp ${hot(p.score - me.score) ? 'hot' : ''}">${ICON.elimination}${p.score - me.score}</em>` : '<em class="stamp off"></em>'], 'cols3');
   },
   cricket(s) {   // players down, numbers across: fits any number of players without scrolling
     const nums = fields(s.cfg), H = s.cfg.hits || 3, dead = n => s.ps.every(p => p.marks[n] === H) ? 'dead' : '', pts = s.cfg.variant !== 'noscore';
