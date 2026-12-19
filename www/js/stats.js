@@ -232,14 +232,34 @@ const RECORDS = [   // [title, subtitle, row filter, value, unit, lowest wins]
   ['Highest 121 finish', '121', r => r.mode === 'c121', s => s.hi],
   ["Best Bob's 27", "Bob's 27", r => r.mode === 'bobs27', s => s.score],
 ];
-export function records(players, results) {
+// Records page: what happened this week on top, then one compact line per category (gold big, silver and bronze below).
+// cats: [{title, sub, list: [{name, v, at}], low, fmt, unit}] — the list may hold every player; it is sorted and cut here.
+export const weekAgo = () => new Date(Date.now() - 7 * 864e5).toISOString();
+export const who = (v, name) => `${v}<small>${name}</small>`;
+export function recordList(cats) {
+  const wk = weekAgo(), day = at => new Date(at).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: '2-digit'});
+  const out = cats.map(({title, sub, list, low, fmt = v => v, unit = '', total}) => {   // total: a running count or rate, so no date and no "new"
+    list = list.filter(e => e.v > 0 && Number.isFinite(e.v)).sort((a, b) => (low ? 1 : -1) * (a.v - b.v) || (a.at < b.at ? -1 : 1)).slice(0, 3);
+    if (!list.length) return '';
+    const [g, ...rest] = list, val = e => `${fmt(e.v)}${unit ? `<small> ${unit}</small>` : ''}`;
+    return `<div class="rc"><small class="t">${title}${sub ? ` · ${sub}` : ''}</small><span class="gold"><i class="medal m1">1</i>${g.name}${total ? '' : g.at >= wk ? '<em class="new">new</em>' : `<small>${day(g.at)}</small>`}</span><b>${val(g)}</b>
+      ${rest.length ? `<small class="rest">${rest.map((e, i) => `<i class="medal m${i + 2}">${i + 2}</i>${e.name} <b>${val(e)}</b>`).join('')}</small>` : ''}</div>`;
+  }).filter(Boolean);
+  return out.length ? `<div class="recs">${out.join('')}</div>` : '<p class="mute">No records yet. Play a few games and the medals show up here.</p>';
+}
+// game(r): the row counts as a game (no training) for the weekly numbers.
+export function records(players, results, game) {
   const name = Object.fromEntries(players.map(p => [p.id, p.name])), rows = results.filter(r => r.player_id in name && r.stats);
-  const out = RECORDS.map(([title, sub, ok, val, unit = '', low, d = 0]) => {
+  const cats = RECORDS.map(([title, sub, ok, val, unit = '', low, d = 0]) => {
     const top = {};   // player id → [value, date]
     for (const r of rows.filter(ok)) { const v = val(r.stats); if (v > 0 && Number.isFinite(v) && (!top[r.player_id] || (low ? v < top[r.player_id][0] : v > top[r.player_id][0]))) top[r.player_id] = [v, r.played_at]; }
-    const list = Object.entries(top).sort((a, b) => (low ? 1 : -1) * (a[1][0] - b[1][0]) || (a[1][1] < b[1][1] ? -1 : 1)).slice(0, 3);
-    return list.length ? `<figure class="chart rec"><figcaption>${title}<small>${sub}</small></figcaption>${list.map(([id, [v, at]], i) =>
-      `<div><i class="medal m${i + 1}">${i + 1}</i><span>${name[id]}<small>${new Date(at).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'})}</small></span><b>${v.toFixed(d)}${unit ? `<small> ${unit}</small>` : ''}</b></div>`).join('')}</figure>` : '';
-  }).join('');
-  return out || '<p class="mute">No records yet. Play a few games and the medals show up here.</p>';
+    return {title, sub, unit, low, fmt: v => v.toFixed(d), list: Object.entries(top).map(([id, [v, at]]) => ({name: name[id], v, at}))};
+  });
+  const wk = rows.filter(r => r.played_at >= weekAgo() && game(r)), x = wk.filter(r => x01(r)), turns = x.flatMap(r => r.stats.turns.map(t => [t, r]));
+  const most = (list, f) => list.reduce((b, r) => f(r) > (b ? f(b) : 0) ? r : b, null), top = (list, f, d = 0) => { const r = most(list, f); return r ? who(f(r).toFixed(d), name[r.player_id]) : '–'; };
+  const wins = Object.entries(wk.filter(r => r.won).reduce((a, r) => (a[r.player_id] = (a[r.player_id] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1])[0];
+  const hv = most(turns, ([t]) => t);
+  return `<h3>This week</h3>${tiles([['Games', new Set(wk.map(r => r.game_id)).size], ['Most wins', wins ? who(wins[1], name[wins[0]]) : '–'], ['180s', turns.filter(([t]) => t === 180).length],
+    ['Highest visit', hv ? who(hv[0], name[hv[1].player_id]) : '–'], ['Best checkout', top(x, s => s.stats.hiCo || 0)], ['Best average', top(x, r => per3(r.stats.pts, r.stats.darts) || 0, 1)]])}
+    <h3>All-time</h3>${recordList(cats)}`;
 }

@@ -1,7 +1,7 @@
 // Table football ("Kicker"): a finished match is logged in a few taps; the stats come from the same result rows as darts (mode 'kicker').
 // Every row carries the whole match in stats: teams [[back, front?], [...]], goals [a, b], names {id: name}, plus the row's own team.
 import {db} from './store.js';
-import {form, swatch, tiles} from './stats.js';
+import {form, swatch, tiles, recordList, weekAgo, who} from './stats.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
@@ -25,13 +25,15 @@ export function side(m, id) {
   return {m, won: gf > ga, gf, ga, mates: me.filter(x => x !== id), opps: op, pos: me.length < 2 ? 'Solo' : POS[me.indexOf(id)], fmt: `${me.length} v ${op.length}`};
 }
 // Elo from 1000; a team plays at the mean of its players; the margin scales the change (×0.75 at one goal up to ×1.25 at 10–0).
+// Also returns each player's peak [rating, date] and the winners' chance before each match (upsets).
 export function ratings(ms) {
-  const R = {}, hist = {}, r = id => R[id] ?? 1000, mean = t => t.reduce((a, id) => a + r(id), 0) / t.length;
-  for (const {teams, goals: [a, b]} of ms) {
-    const e = 1 / (1 + 10 ** ((mean(teams[1]) - mean(teams[0])) / 400)), d = 24 * (.75 + .5 * Math.abs(a - b) / Math.max(a, b, 1)) * ((a > b) - e);
-    teams.forEach((t, i) => t.forEach(id => { R[id] = r(id) + (i ? -d : d); (hist[id] ||= [1000]).push(R[id]); }));
+  const R = {}, hist = {}, peak = {}, odds = new Map(), r = id => R[id] ?? 1000, mean = t => t.reduce((a, id) => a + r(id), 0) / t.length;
+  for (const m of ms) {
+    const {teams, goals: [a, b]} = m, e = 1 / (1 + 10 ** ((mean(teams[1]) - mean(teams[0])) / 400)), d = 24 * (.75 + .5 * Math.abs(a - b) / Math.max(a, b, 1)) * ((a > b) - e);
+    odds.set(m, a > b ? e : 1 - e);
+    teams.forEach((t, i) => t.forEach(id => { R[id] = r(id) + (i ? -d : d); (hist[id] ||= [1000]).push(R[id]); if (R[id] > (peak[id]?.[0] ?? 1000)) peak[id] = [R[id], m.at]; }));
   }
-  return {R, hist};
+  return {R, hist, peak, odds};
 }
 // The rows to save: one per player.
 export function rows(slots, goals, names, at = new Date().toISOString(), game_id = crypto.randomUUID()) {
@@ -54,8 +56,7 @@ export function play() {
     <div class="goals">${Array.from({length: k.to + 1}, (_, n) => `<button class="${g[t] === n ? 'on' : ''}" data-act="kgoal" data-t="${t}" data-n="${n}">${n}</button>`).join('')}</div></div>`;
   return `<div class="teams">${team(0)}${team(1)}</div>
     <div class="row"><button data-act="kswap">Swap sides</button><button data-act="kshuffle" ${k.slots.filter(Boolean).length > 1 ? '' : 'disabled'}>Shuffle teams</button></div>
-    ${recent.length ? `<h3>Last matches <small>tap to delete</small></h3><ul class="list kl">${recent.map(m => { const [a, b] = line(m); return `<li data-act="kdel" data-id="${m.id}"><span>${a}</span><b>${m.goals[0]} : ${m.goals[1]}</b><span>${b}</span></li>`; }).join('')}</ul>` : ''}
-    <h3>Goals to win</h3><div class="seg">${TO.map(n => `<button class="${k.to === n ? 'on' : ''}" data-act="kto" data-n="${n}">${n}</button>`).join('')}</div>`;
+    ${recent.length ? `<h3>Last matches <small>tap to delete</small></h3><ul class="list kl">${recent.map(m => { const [a, b] = line(m); return `<li data-act="kdel" data-id="${m.id}"><span>${a}</span><b>${m.goals[0]} : ${m.goals[1]}</b><span>${b}</span></li>`; }).join('')}</ul>` : ''}`;
 }
 export const describe = id => { const m = matches(db.results).find(x => x.id === id), [a, b] = line(m); return `${a} ${m.goals[0]} : ${m.goals[1]} ${b}`; };
 
@@ -110,4 +111,31 @@ export function stats(sel, since) {
     .map(([k, v]) => [k, v, (v.filter(x => x.won).length + 1) / (v.length + 2)]).sort((a, b) => b[2] - a[2] || b[1].length - a[1].length).slice(0, 8);
   if (duos.length) out.push(`<h3>Best duos <small>by win rate, few matches count less</small></h3>`, table(['', 'P', 'W–L', 'Win'], duos.map(([k, v]) => [k.split(',').map(name).join(' & '), ...rec(v)])));
   return out.join('');
+}
+
+// ---------- records: this week on top, all-time below
+const runs = vs => { let c = 0, b = [0, null]; for (const v of vs) { c = v.won ? c + 1 : 0; if (c > b[0]) b = [c, v.m.at]; } return b; };
+export function records() {
+  const all = matches(db.results), wk = weekAgo(), {R, peak, odds} = ratings(all), before = ratings(all.filter(m => m.at < wk)).R, ms = all.filter(m => m.at >= wk);
+  if (!all.length) return '<p class="mute">No matches yet. Log the first one under Play.</p>';
+  const ps = db.players.map(p => ({id: p.id, name: esc(p.name), all: all.map(m => side(m, p.id)).filter(Boolean)})).map(p => ({...p, wk: p.all.filter(v => v.m.at >= wk)}));
+  const best = (f, min = 1, d = 0) => { const p = ps.filter(p => p.wk.length >= min).reduce((b, p) => f(p) > (b ? f(b) : 0) ? p : b, null); return p ? who(typeof d === 'function' ? d(f(p)) : f(p).toFixed(d), p.name) : '–'; };
+  const wins = vs => vs.filter(v => v.won).length, last = vs => vs.at(-1)?.m.at;
+  const week = [['Matches', ms.length], ['Most wins', best(p => wins(p.wk))], ['Best win rate', best(p => wins(p.wk) / p.wk.length, 3, v => Math.round(v * 100) + '%')],
+    ['Climber', best(p => p.wk.length ? R[p.id] - (before[p.id] ?? 1000) : 0, 1, v => '+' + Math.round(v))], ['On a run', best(p => { let c = 0; for (let i = p.all.length - 1; i >= 0 && p.all[i].won; i--) c++; return c; }, 1, v => v + ' W')],
+    ['To nil', ms.filter(m => !Math.min(...m.goals)).length]];
+  const each = f => ps.filter(p => p.all.length).map(p => ({name: p.name, ...f(p)}));
+  const upsets = all.filter(m => odds.get(m) < .5).map(m => { const w = m.goals[0] > m.goals[1] ? 0 : 1; return {name: m.teams[w].map(id => nameOf(m, id)).join(' & '), v: odds.get(m), at: m.at}; });
+  const duos = Object.values(all.flatMap(m => m.teams.filter(t => t.length === 2).map(t => ({m, t: [...t].sort(), won: m.goals[m.teams.indexOf(t)] > m.goals[1 - m.teams.indexOf(t)]})))
+    .reduce((g, x) => ((g[x.t] ||= []).push(x), g), {})).filter(v => v.length >= 5).map(v => ({name: v[0].t.map(id => nameOf(v[0].m, id)).join(' & '), v: wins(v) / v.length, at: v.at(-1).m.at}));
+  const cats = [
+    {title: 'Highest rating', sub: 'peak', list: each(p => ({v: peak[p.id]?.[0] ?? 0, at: peak[p.id]?.[1]})), fmt: Math.round},
+    {title: 'Longest win streak', sub: 'matches in a row', list: each(p => { const [v, at] = runs(p.all); return {v, at}; })},
+    {title: 'Most wins to nil', sub: 'opponents without a goal', list: each(p => { const z = p.all.filter(v => v.won && !v.ga); return {v: z.length, at: last(z)}; })},
+    {title: 'Best win rate', sub: '10+ matches', list: each(p => ({v: p.all.length >= 10 ? wins(p.all) / p.all.length : 0, at: last(p.all)})), fmt: v => Math.round(v * 100) + '%', total: 1},
+    {title: 'Biggest upset', sub: 'won with the smallest chance', list: upsets, low: true, fmt: v => Math.round(v * 100) + '%', unit: 'chance'},
+    {title: 'Best duo', sub: '5+ matches together', list: duos, fmt: v => Math.round(v * 100) + '%', total: 1},
+    {title: 'Most matches', sub: 'played', list: each(p => ({v: p.all.length, at: last(p.all)})), total: 1},
+  ];
+  return `<h3>This week</h3>${tiles(week)}<h3>All-time</h3>${recordList(cats)}`;
 }

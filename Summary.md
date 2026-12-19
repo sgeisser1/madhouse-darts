@@ -244,3 +244,10 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Darts-Stats ignorieren Kicker-Zeilen (`MODES[r.mode]`-Check).
 - Kicker-Stats: Rangliste nach Elo (Start 1000, Team = Mittel der Spieler, Tordifferenz skaliert ×0.75–1.25, immer über alle Zeit), Spieler-Kacheln (Win rate, Rating/Peak, Tore/Gegentore, Zu-Null, Streak), Form, Rating-Kurve, nach Format und Position, Partner, Gegner; bei 2 Spielern Head to head + zusammen; Best duos.
 - Tests: `test/kicker.test.mjs`, Kicker-Ablauf im Smoke-Test.
+
+## v1.48 (2026-12-19)
+- Darts/Kicker-Umschalter klein oben rechts (Icons, aktive Seite mit Namen) auf Play, Stats und Records; ersetzt die Pille „Cloud sync on/off“ (Sync-Status nur noch in Settings). Darunter wechselt das ganze Menü, die Leiste unten bleibt (Records jetzt auch für Kicker).
+- Records neu: oben *This week* (Darts: Games, Most wins, 180s, Highest visit, Best checkout, Best average; Kicker: Matches, Most wins, Best win rate, Climber = Rating-Gewinn, On a run, To nil), darunter *All-time* kompakt: pro Kategorie Gold gross, Silber/Bronze in einer Zeile, Rekorde der letzten 7 Tage mit „new“. Renderer `recordList()` in stats.js, `total`-Kategorien (laufende Zahlen) ohne Datum.
+- Kicker-Rekorde: Highest rating (Peak), Longest win streak, Most wins to nil, Best win rate (10+), Biggest upset (Sieg mit kleinster Elo-Chance), Best duo (5+), Most matches.
+- Settings in Abschnitte *General* (Design, Cloud sync), *Darts* (Players in game, Quick buttons, Voice), *Kicker* (Goals to win, vorher auf der Kicker-Play-Seite).
+- Neues Kicker-Icon: Figur an der Stange.

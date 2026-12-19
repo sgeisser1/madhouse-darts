@@ -83,14 +83,14 @@ const ICON = {
   target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>'),
   warmup: svg('<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>'),
   train: svg('<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>'),
-  kicker: svg('<path d="M3 7h18M3 17h18M8 4v16M16 4v16"/><circle cx="12" cy="12" r="2"/>'),
+  kicker: svg('<path d="M2 10h20"/><circle cx="12" cy="4.5" r="2"/><path d="M10 8h4v7l-2 6-2-6Z"/>'),   // a table football figure on its rod
 };
 const TINT = {x01: 'acc', cricket: 'good', shanghai: 'tpl', atc: 'dbl', elimination: 'bad', doubles: 'dbl', bull50: 'bad', quiz: 'tpl', numbers: 'good', warmup: 'acc', checkout: 'good', c121: 'acc', score: 'acc', bobs27: 'dbl', target: 'tpl'};
 // Two apps in one: Darts and Kicker share players, sync and settings; the switch sits on top of Play and Stats.
 const kick = () => db.settings.sport === 'kicker';
-const sports = () => `<div class="seg sport">${[['darts', ICON.dart, 'Darts'], ['kicker', ICON.kicker, 'Kicker']].map(([k, i, l]) => `<button class="${(db.settings.sport || 'darts') === k ? 'on' : ''}" data-act="sport" data-k="${k}">${i}${l}</button>`).join('')}</div>`;
-const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ...kick() ? [] : [['records', 'Records']], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}</button>`).join('')}</nav>`;
-const bar = (title, back) => `<header class="bar">${back ? `<button class="ghost" data-act="go" data-v="${back}">${ICON.back}</button>` : ''}<h2>${title}</h2></header>`;
+const sports = () => `<div class="sport">${[['darts', ICON.dart, 'Darts'], ['kicker', ICON.kicker, 'Kicker']].map(([k, i, l]) => `<button class="${(db.settings.sport || 'darts') === k ? 'on' : ''}" data-act="sport" data-k="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</div>`;
+const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['records', 'Records'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}</button>`).join('')}</nav>`;
+const bar = (title, back, sw) => `<header class="bar">${back ? `<button class="ghost" data-act="go" data-v="${back}">${ICON.back}</button>` : ''}<h2>${title}</h2>${sw ? sports() : ''}</header>`;
 
 // ---------- game screen pieces
 const chip = d => `<span class="dc m${d.n ? d.m : 0}">${label(d)}</span>`;
@@ -200,7 +200,7 @@ function pad(s, p) {
 const modeList = training => Object.entries(MODES).filter(([, m]) => !m.training === !training && !m.hidden).map(([k, m]) => `<button class="mode" style="--c:var(--${TINT[k]})" data-act="setup" data-mode="${k}"><i>${ICON[k]}</i><span><b>${m.name}</b><small>${m.desc}</small></span>${ICON.next}</button>`).join('');
 const VIEWS = {
   home() {
-    const head = `<header class="bar"><h1><em>Mad</em>house</h1><span class="pill ${cloud() ? 'live' : ''}">${cloud() ? 'Cloud sync on' : 'Cloud sync off'}</span></header><main>${sports()}`;
+    const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>`;
     if (kick()) return `${head}${db.players.length ? K.play() : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}</main>
       <footer><button class="primary" data-act="klog" ${K.ready() ? '' : 'disabled'}>${K.ready() ? `Log ${K.state.goals.join(' : ')}` : 'Pick players and score'}</button></footer>${nav('home')}`;
     return `${head}
@@ -282,20 +282,20 @@ const VIEWS = {
     }).join('')}</ul>
     </main>${nav('players')}`,
 
-  records: () => `${bar('Records')}<main><p class="mute">The best game of every player on this device, per category.</p>${records(db.players.map(p => ({id: p.id, name: esc(p.name)})), db.results)}</main>${nav('records')}`,
+  records: () => `${bar('Records', '', 1)}<main>${kick() ? K.records() : records(db.players.map(p => ({id: p.id, name: esc(p.name)})), db.results, r => MODES[r.mode] && !MODES[r.mode].training)}</main>${nav('records')}`,
 
   stats() {
-    if (!db.players.length) return `${bar('Stats')}<main><p class="mute">No players yet.</p></main>${nav('stats')}`;
+    if (!db.players.length) return `${bar('Stats', '', 1)}<main><p class="mute">No players yet.</p></main>${nav('stats')}`;
     pick.players = pick.players.filter(id => db.players.some(p => p.id === id));
     if (!pick.players.length) pick.players = [db.players[0].id];
     const since = pick.days ? new Date(Date.now() - pick.days * 864e5).toISOString() : '';
     const chips = `<div class="chips">${db.players.map((p, i) => `<button class="${pick.players.includes(p.id) ? 'on' : ''}" data-act="spl" data-id="${p.id}">${pick.players.length > 1 && pick.players.includes(p.id) ? swatch(i) : ''}${esc(p.name)}</button>`).join('')}</div>`;
     const period = `<div class="seg period">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All time']].map(([d, l]) => `<button class="${d === pick.days ? 'on' : ''}" data-act="sdays" data-d="${d}">${l}</button>`).join('')}</div>`;
-    if (kick()) return `${bar('Stats')}<main>${sports()}<h3>Players <small>pick several to compare</small></h3>${chips}${period}
+    if (kick()) return `${bar('Stats', '', 1)}<main><h3>Players <small>pick several to compare</small></h3>${chips}${period}
       ${K.stats(db.players.map((p, i) => ({i, id: p.id, name: esc(p.name)})).filter(s => pick.players.includes(s.id)), since)}</main>${nav('stats')}`;
     const of = (id, m = pick.mode) => db.results.filter(r => r.player_id === id && r.played_at >= since && MODES[r.mode] && (m === 'all' ? !MODES[r.mode].training : r.mode === m)).sort((a, b) => a.played_at < b.played_at ? -1 : 1);
     const series = db.players.map((p, i) => ({i, id: p.id, name: esc(p.name), rows: of(p.id)})).filter(s => pick.players.includes(s.id));
-    const head = `${bar('Stats')}<main>${sports()}
+    const head = `${bar('Stats', '', 1)}<main>
       <h3>Players <small>pick several to compare</small></h3>${chips}
       <div class="seg scroll">${['all', ...Object.keys(MODES).filter(m => !MODES[m].hidden)].map(m => `<button class="${m === pick.mode ? 'on' : ''}" data-act="smode" data-mode="${m}">${m === 'all' ? 'All games' : MODES[m].name}</button>`).join('')}</div>
       ${period}`;
@@ -315,15 +315,22 @@ const VIEWS = {
       </main>${nav('stats')}`;
   },
 
-  settings: () => `${bar('Settings')}<main>
-    <h3>Players in game</h3><div class="seg">${[['tiles', 'Tiles'], ['list', 'List']].map(([k, l]) => `<button class="${db.settings.layout === k ? 'on' : ''}" data-act="layout" data-k="${k}">${l}</button>`).join('')}</div>
-    <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
-    <h3>Cloud sync</h3><div class="seg">${[[true, 'On'], [false, 'Off']].map(([k, l]) => `<button class="${db.settings.sync === k ? 'on' : ''}" data-act="syncset" data-k="${k}">${l}</button>`).join('')}</div>
+  settings: () => {   // general app settings, then darts, then kicker
+    const seg = (list, on, act) => `<div class="seg">${list.map(([k, l]) => `<button class="${on === k ? 'on' : ''}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
+    return `${bar('Settings')}<main>
+    <h2 class="sec">${ICON.settings}General</h2>
+    <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
+    <h3>Cloud sync</h3>${seg([[true, 'On'], [false, 'Off']], db.settings.sync, 'syncset')}
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
-    <h3>Voice</h3><div class="seg">${[['caller', 'Darts caller'], ['narrator', 'Narrator']].map(([k, l]) => `<button class="${db.settings.caller === k ? 'on' : ''}" data-act="caller" data-k="${k}">${l}</button>`).join('')}</div>
-    <h3>Design</h3><div class="seg">${[['mono', 'Minimal'], ['classic', 'Classic']].map(([k, l]) => `<button class="${db.settings.theme === k ? 'on' : ''}" data-act="theme" data-k="${k}">${l}</button>`).join('')}</div>
+    <h2 class="sec">${ICON.dart}Darts</h2>
+    <h3>Players in game</h3>${seg([['tiles', 'Tiles'], ['list', 'List']], db.settings.layout, 'layout')}
+    <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
+    <h3>Voice</h3>${seg([['caller', 'Darts caller'], ['narrator', 'Narrator']], db.settings.caller, 'caller')}
+    <h2 class="sec">${ICON.kicker}Kicker</h2>
+    <h3>Goals to win <small>the score buttons go up to this</small></h3><div class="seg">${K.TO.map(n => `<button class="${K.kcfg().to === n ? 'on' : ''}" data-act="kto" data-n="${n}">${n}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
-    </main>${nav('settings')}`,
+    </main>${nav('settings')}`;
+  },
 };
 
 function render() {
@@ -438,7 +445,7 @@ const ACT = {
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
   combos(d) { db.settings[d.k] = !db.settings[d.k]; save('settings'); render(); },
   syncset(d) { db.settings.sync = d.k === 'true'; save('settings'); render(); if (cloud()) bg(sync().then(() => toast('Synced'))); },
-  sport(d) { db.settings.sport = d.k; save('settings'); if (view[0] === 'records') view = ['home']; render(); },
+  sport(d) { db.settings.sport = d.k; save('settings'); render(); },
   kslot(d) {
     const k = K.kcfg(), s = +d.s, set = id => { if (id && k.slots.includes(id)) k.slots[k.slots.indexOf(id)] = k.slots[s]; k.slots[s] = id; save('setup'); render(); };
     modal(`<h2>${K.TEAM[s >> 1]} · ${K.POS[s & 1]}</h2>`, [...db.players.map(p => [esc(p.name) + (k.slots.includes(p.id) && k.slots[s] !== p.id ? ' <small>swap</small>' : ''), () => set(p.id), k.slots[s] === p.id ? 'on' : '']),

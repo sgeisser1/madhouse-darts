@@ -66,7 +66,7 @@ await submit('create', {name: 'Cloudy', pass: 'secret', kind: 'cloud'});
 await submit('create', {name: 'Local', pass: '', kind: 'local'});
 act('loadp'); await submit('load', {name: 'Nobody', pass: 'wrong'});
 act('remove', {id: P[1]}); closeDlg(1);
-act('go', {v: 'settings'}); act('syncset', {k: 'false'}); has('Paused', 'sync off'); act('go', {v: 'home'}); has('Cloud sync off', 'pill'); act('go', {v: 'settings'}); act('theme', {k: 'classic'}); act('voice');
+act('go', {v: 'settings'}); act('syncset', {k: 'false'}); has('Paused', 'sync off'); act('go', {v: 'home'}); act('go', {v: 'settings'}); act('theme', {k: 'classic'}); act('voice');
 if (players().length !== 2) throw Error('player list wrong: ' + store['madhouse.players']);
 // kicker: 2 v 1, log, stats, compare, delete
 await submit('create', {name: 'Kim', pass: '', kind: 'local'});
@@ -83,6 +83,6 @@ const kres = () => JSON.parse(store['madhouse.results']).filter(r => r.mode === 
 const game = kres()[0].game_id; act('kdel', {id: game}); closeDlg(1); await new Promise(r => setTimeout(r, 5));
 if (kres().some(r => r.game_id === game) || kres().length !== 3) throw Error('kicker delete');
 act('sport', {k: 'darts'}); act('spl', {id: Q[2]}); act('smode', {mode: 'all'}); has('House table', 'darts stats without kicker'); if (app.innerHTML.includes('NaN')) throw Error('NaN in darts stats');
-act('go', {v: 'records'}); act('go', {v: 'home'}); has('Training', 'darts home');
+act('go', {v: 'records'}); has('This week', 'darts records'); act('sport', {k: 'kicker'}); has('Most matches', 'kicker records'); act('go', {v: 'settings'}); has('Goals to win', 'kicker settings'); act('sport', {k: 'darts'}); act('go', {v: 'home'}); has('Training', 'darts home');
 console.log('SMOKE OK\n' + said.join('\n') + '\ntoasts: ' + toasts.join(' | '));
 process.exit(0);
