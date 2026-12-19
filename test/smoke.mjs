@@ -83,6 +83,6 @@ const kres = () => JSON.parse(store['madhouse.results']).filter(r => r.mode === 
 const game = kres()[0].game_id; act('kdel', {id: game}); closeDlg(1); await new Promise(r => setTimeout(r, 5));
 if (kres().some(r => r.game_id === game) || kres().length !== 3) throw Error('kicker delete');
 act('sport', {k: 'darts'}); act('spl', {id: Q[2]}); act('smode', {mode: 'all'}); has('House table', 'darts stats without kicker'); if (app.innerHTML.includes('NaN')) throw Error('NaN in darts stats');
-act('go', {v: 'records'}); has('This week', 'darts records'); act('sport', {k: 'kicker'}); has('Most matches', 'kicker records'); act('go', {v: 'settings'}); has('Goals to win', 'kicker settings'); act('sport', {k: 'darts'}); act('go', {v: 'home'}); has('Training', 'darts home');
+act('go', {v: 'records'}); has('This week', 'darts records'); act('sport', {k: 'kicker'}); has('Most matches', 'kicker records'); act('go', {v: 'settings'}); has('Goals to win', 'kicker settings'); act('kswapset', {k: 'drag'}); act('go', {v: 'home'}); if (app.innerHTML.includes('class="kx"')) throw Error('swap button in drag mode'); act('go', {v: 'settings'}); act('kswapset', {k: 'button'}); act('sport', {k: 'darts'}); act('go', {v: 'home'}); has('Training', 'darts home');
 console.log('SMOKE OK\n' + said.join('\n') + '\ntoasts: ' + toasts.join(' | '));
 process.exit(0);

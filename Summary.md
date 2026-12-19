@@ -262,3 +262,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Runder Tausch-Knopf am Aussenrand zwischen Back und Front jedes Teams (`kmove`); Namen lassen sich auch per Drag & Drop auf einen anderen Platz ziehen, auch ins andere Team (Pointer-Events, `kdrag()` in app.js; der Klick nach dem Loslassen wird geschluckt).
 - Ein Tipp reicht fürs Resultat: Tore des Verlierers tippen, das andere Team bekommt automatisch die Siegzahl (falls noch leer).
 - Stats *By position*: Einzelspieler als „Solo vs 1“ bzw. „Solo vs 2“ getrennt von Back/Front.
+
+## v1.52 (2026-12-19)
+- Settings → Kicker → *Change positions*: *Swap button* (Standard) oder *Drag and drop* (`settings.kswap`). Im Drag-Modus fällt der Knopf weg, nur dann blockieren die Namensfelder das Scrollen.
+- Kicker wird eher nachträglich geloggt (fertiges Resultat), nicht live mitgezählt.

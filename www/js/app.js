@@ -335,6 +335,7 @@ const VIEWS = {
     <h3>Voice</h3>${seg([['caller', 'Darts caller'], ['narrator', 'Narrator']], db.settings.caller, 'caller')}
     <h3>Icon <small>in the Darts | Kicker switch</small></h3>${seg([['dart', DICON.dart + 'Dart'], ['target', DICON.target + 'Target']], db.settings.dicon || 'dart', 'dicon')}
     <h2 class="sec">${ICON.kicker}Kicker</h2>
+    <h3>Change positions <small>back and front, or between teams</small></h3>${seg([['button', 'Swap button'], ['drag', 'Drag and drop']], K.dnd() ? 'drag' : 'button', 'kswapset')}
     <h3>Goals to win <small>the score buttons go up to this</small></h3><div class="seg">${K.TO.map(n => `<button class="${K.kcfg().to === n ? 'on' : ''}" data-act="kto" data-n="${n}">${n}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
     <p class="mute about"><small>Dart icon from <a href="https://game-icons.net" target="_blank">game-icons.net</a> (CC BY 3.0)</small></p>
@@ -450,6 +451,7 @@ const ACT = {
   rematch() { view = ['setup', last.warm ? 'warmup' : last.g.mode]; ACT.start(); },
   voice() { db.settings.voice = !db.settings.voice; save('settings'); render(); },
   caller(d) { db.settings.caller = d.k; save('settings'); render(); },
+  kswapset(d) { db.settings.kswap = d.k; save('settings'); render(); },
   dicon(d) { db.settings.dicon = d.k; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
@@ -568,7 +570,7 @@ for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEven
 let drag = null;
 const under = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains('slot') && x !== drag.el);
 function kdrag(ev, e) {
-  if (ev === 'pointerdown') { const el = e.target.closest?.('.slot.set'); drag = el && {el, x: e.clientX, y: e.clientY}; return; }
+  if (ev === 'pointerdown') { const el = K.dnd() && e.target.closest?.('.slot.set'); drag = el && {el, x: e.clientX, y: e.clientY}; return; }
   if (!drag) return;
   if (ev === 'pointermove') {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;

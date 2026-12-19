@@ -9,6 +9,7 @@ const fx = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d) : '–';
 const sign = n => n > 0 ? '+' + n : String(n);
 export const TEAM = ['Team 1', 'Team 2'], POS = ['Back', 'Front'], TO = [5, 6, 7, 8, 10];
 export const state = {goals: [null, null]};
+export const dnd = () => db.settings.kswap === 'drag';   // positions: swap button (default) or drag and drop, Settings → Kicker
 export const kcfg = () => db.setup.kicker ||= {slots: [null, null, null, null], to: 10};
 
 // ---------- data
@@ -52,10 +53,10 @@ export function play() {
   const recent = matches(db.results).slice(-5).reverse();
   const team = t => `<div class="team t${t}"><h3>${TEAM[t]}</h3>
     <div class="pair">${[0, 1].map(j => { const s = t * 2 + j, id = k.slots[s]; return `<button class="slot ${id ? 'set' : ''}" data-act="kslot" data-s="${s}"><small>${POS[j]}</small>${id ? nameOf(null, id) : '+'}</button>`; }).join('')}
-      <button class="kx" data-act="kmove" data-a="${t * 2}" data-b="${t * 2 + 1}" aria-label="Swap back and front" ${k.slots[t * 2] || k.slots[t * 2 + 1] ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4"/></svg></button></div>
+      ${dnd() ? '' : `<button class="kx" data-act="kmove" data-a="${t * 2}" data-b="${t * 2 + 1}" aria-label="Swap back and front" ${k.slots[t * 2] || k.slots[t * 2 + 1] ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4"/></svg></button>`}</div>
     <b class="score">${g[t] ?? '–'}</b>
     <div class="goals">${Array.from({length: k.to + 1}, (_, n) => `<button class="${g[t] === n ? 'on' : ''}" data-act="kgoal" data-t="${t}" data-n="${n}">${n}</button>`).join('')}</div></div>`;
-  return `<div class="teams">${team(0)}${team(1)}</div>
+  return `<div class="teams ${dnd() ? 'dnd' : ''}">${team(0)}${team(1)}</div>
     <div class="row"><button data-act="kswap">Swap sides</button><button data-act="kshuffle" ${k.slots.filter(Boolean).length > 1 ? '' : 'disabled'}>Shuffle teams</button></div>
     ${recent.length ? `<h3>Last matches <small>tap to delete</small></h3><ul class="list kl">${recent.map(m => { const [a, b] = line(m); return `<li data-act="kdel" data-id="${m.id}"><span>${a}</span><b>${m.goals[0]} : ${m.goals[1]}</b><span>${b}</span></li>`; }).join('')}</ul>` : ''}`;
 }

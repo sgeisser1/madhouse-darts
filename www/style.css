@@ -375,5 +375,5 @@ svg.ext { fill: currentColor; stroke: none; }   /* icons from icon sets carry th
 .pair { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .kx { position: absolute; top: 50%; left: -21px; translate: 0 -50%; z-index: 1; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; background: var(--raise); color: var(--c); border-color: var(--line); }
 .t1 .kx { left: auto; right: -21px; } .kx svg { width: 18px; height: 18px; }
-.slot.set { touch-action: none; } .slot.drag { position: relative; z-index: 5; box-shadow: 0 8px 24px #000c; border-color: var(--text); pointer-events: none; }
+.dnd .slot.set { touch-action: none; } .slot.drag { position: relative; z-index: 5; box-shadow: 0 8px 24px #000c; border-color: var(--text); pointer-events: none; }
 .slot.over { border-color: var(--text); border-style: solid; background: var(--line); }
