@@ -32,7 +32,7 @@ test('kicker: ratings', () => {
 test('kicker: logged details', () => {
   const r = rows([null, 'a', 'c', 'd'], [10, 4], names, {made: 'fair', to: 10}, '2026-12-19T10:00:00Z');
   assert.deepEqual(r.map(x => [x.player_id, x.stats.pos, x.stats.color]), [['a', 'solo', 'blue'], ['c', 'back', 'red'], ['d', 'front', 'red']]);
-  assert.deepEqual(r[0].stats.slots, [null, 'a', 'c', 'd']);
+  assert.deepEqual(r[0].stats.slots, ['a', null, 'c', 'd']);   // solo: no back or front
   assert.equal(r[0].stats.made, 'fair'); assert.equal(r[0].stats.chance, .5); assert.equal(r[0].stats.rating, 1000);
   const m = matches(r)[0];
   assert.equal(m.pos, undefined); assert.equal(m.made, 'fair');   // per-player fields stay on the rows

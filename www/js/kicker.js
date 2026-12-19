@@ -56,6 +56,7 @@ export function fair(ids, R = ratings(matches(db.results)).R) {
 // team colour, ratings and chance before the match, how the teams came about (manual, random, fair), goals to win and app build.
 export function rows(slots, goals, names, {made = 'manual', to = 10} = {}, at = new Date().toISOString(), game_id = crypto.randomUUID()) {
   const teams = [slots.slice(0, 2).filter(Boolean), slots.slice(2).filter(Boolean)], f = forecast(slots);
+  slots = teams.flatMap(t => [t[0], t[1] ?? null]);   // a solo player plays both rods: always kept in the first place of the team
   const extra = {slots, made, to, build: BUILD, chance: +f.chance.toFixed(3), ratings: f.mean.map(Math.round)};
   return teams.flatMap((t, i) => t.map(id => ({game_id, player_id: id, mode: 'kicker', played_at: at, won: goals[i] > goals[1 - i],
     stats: {teams, goals, names, ...extra, team: i, color: i ? 'red' : 'blue', pos: t.length < 2 ? 'solo' : POS[slots.indexOf(id) & 1].toLowerCase(), rating: Math.round(f.r(id))}})));
