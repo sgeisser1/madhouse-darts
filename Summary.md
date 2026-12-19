@@ -251,3 +251,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Kicker-Rekorde: Highest rating (Peak), Longest win streak, Most wins to nil, Best win rate (10+), Biggest upset (Sieg mit kleinster Elo-Chance), Best duo (5+), Most matches.
 - Settings in Abschnitte *General* (Design, Cloud sync), *Darts* (Players in game, Quick buttons, Voice), *Kicker* (Goals to win, vorher auf der Kicker-Play-Seite).
 - Neues Kicker-Icon: Figur an der Stange.
+
+## v1.49 (2026-12-19)
+- Neue Icons im Darts | Kicker-Umschalter aus offenen Iconsets (eigene Zeichnungen waren zu klobig): Kicker = Fluent UI `sport-soccer-24-regular` (MIT). Darts wählbar unter Settings → Darts → Icon (`settings.dicon`): *Dart* = Hugeicons `dart` (MIT, Standard) oder *Target* = Tabler `target-arrow` (MIT). Fremd-Icons tragen `class="ext"` (eigene Füllung/Strich statt App-CSS). Quelle zum Suchen weiterer Icons: npm-Pakete `@iconify-json/<set>`.

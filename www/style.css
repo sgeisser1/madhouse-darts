@@ -370,3 +370,4 @@ h2.sec { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding
 .rc .medal { width: 22px; height: 22px; font-size: .7rem; } .rc .rest .medal { width: 16px; height: 16px; font-size: .55rem; }
 .new { font: 700 .65rem system-ui; font-style: normal; text-transform: uppercase; letter-spacing: .06em; padding: 1px 6px; border-radius: 6px; background: var(--good); color: #000; }
 .sport button.on { background: linear-gradient(180deg, var(--acc), var(--acc2)); color: var(--ink); }
+svg.ext { fill: currentColor; stroke: none; }   /* icons from icon sets carry their own fill and stroke */

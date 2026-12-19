@@ -83,12 +83,19 @@ const ICON = {
   target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>'),
   warmup: svg('<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>'),
   train: svg('<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>'),
-  kicker: svg('<path d="M2 10h20"/><circle cx="12" cy="4.5" r="2"/><path d="M10 8h4v7l-2 6-2-6Z"/>'),   // a table football figure on its rod
+  // from open icon sets: Fluent UI sport-soccer (MIT, Microsoft); the darts icons are below (Hugeicons dart, MIT · Tabler target-arrow, MIT)
+  kicker: `<svg class="ext" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10s10-4.477 10-10S17.523 2 12 2m-1.926 1.72a8.5 8.5 0 0 1 3.852 0l-1.924 1.153zm-1.83.653l3.008 1.8v2.193l-2.791 2.028l-2.044-.707l-.587-3.534a8.5 8.5 0 0 1 2.414-1.78M4.59 7.835l.358 2.157L3.52 11.42a8.450 8.450 0 0 1 1.07-3.585m-.968 5.604l2.327-2.327l2.04.705L9.07 15.15l-.97 1.575l-3.293-.194a8.5 8.5 0 0 1-1.186-3.092m2.470 4.670l1.904.112l.675 1.602a8.5 8.5 0 0 1-2.58-1.714m4.439 2.264l-1.184-2.809l.963-1.567h3.372l.912 1.581l-1.04 2.78a8.6 8.6 0 0 1-3.023.015m4.83-.563l.567-1.517l1.67.105a8.5 8.5 0 0 1-2.238 1.412m3.532-2.834l-3.024-.19l-.938-1.624l1.087-3.345l2.013-.696l2.312 2.52a8.5 8.5 0 0 1-1.45 3.335m1.598-5.391l-1.44-1.57l.362-2.178a8.450 8.450 0 0 1 1.078 3.748m-2.318-5.43l-.589 3.534l-2.04.705l-2.791-2.028V6.172l3.002-1.8a8.5 8.5 0 0 1 2.418 1.784m-8.705 5.362L12 9.676l2.535 1.842l-.968 2.98h-3.134z"/></svg>`,
 };
 const TINT = {x01: 'acc', cricket: 'good', shanghai: 'tpl', atc: 'dbl', elimination: 'bad', doubles: 'dbl', bull50: 'bad', quiz: 'tpl', numbers: 'good', warmup: 'acc', checkout: 'good', c121: 'acc', score: 'acc', bobs27: 'dbl', target: 'tpl'};
 // Two apps in one: Darts and Kicker share players, sync and settings; the switch sits on top of Play and Stats.
 const kick = () => db.settings.sport === 'kicker';
-const sports = () => `<div class="sport">${[['darts', ICON.dart, 'Darts'], ['kicker', ICON.kicker, 'Kicker']].map(([k, i, l]) => `<button class="${(db.settings.sport || 'darts') === k ? 'on' : ''}" data-act="sport" data-k="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</div>`;
+// Darts icon for the switch and Settings, chosen in Settings → Darts.
+const DICON = {
+  dart: '<svg class="ext" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19.5 4.5L22 2M2.067 19.407c-.07-.42-.105-.63-.004-.794c.102-.162.306-.224.714-.346L7 17l-1.267 4.223c-.122.408-.184.612-.346.714c-.163.101-.374.066-.794-.004l-1.45-.241c-.345-.058-.518-.087-.633-.202s-.144-.288-.201-.634zM15 6l3 3m-9.18 6.930l9.844-6.483a2.968 2.968 0 1 0-4.110-4.111L8.070 15.180c-.28.425.332 1.024.75.75M7 17l1-1"/></svg>',
+  target: '<svg class="ext" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M13 3.055A9 9 0 1 0 20.941 11"/><path d="M15 6v3h3l3-3h-3V3zm0 3l-3 3"/></g></svg>',
+};
+const dicon = () => DICON[db.settings.dicon] || DICON.dart;
+const sports = () => `<div class="sport">${[['darts', dicon(), 'Darts'], ['kicker', ICON.kicker, 'Kicker']].map(([k, i, l]) => `<button class="${(db.settings.sport || 'darts') === k ? 'on' : ''}" data-act="sport" data-k="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</div>`;
 const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['records', 'Records'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}</button>`).join('')}</nav>`;
 const bar = (title, back, sw) => `<header class="bar">${back ? `<button class="ghost" data-act="go" data-v="${back}">${ICON.back}</button>` : ''}<h2>${title}</h2>${sw ? sports() : ''}</header>`;
 
@@ -322,10 +329,11 @@ const VIEWS = {
     <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
     <h3>Cloud sync</h3>${seg([[true, 'On'], [false, 'Off']], db.settings.sync, 'syncset')}
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
-    <h2 class="sec">${ICON.dart}Darts</h2>
+    <h2 class="sec">${dicon()}Darts</h2>
     <h3>Players in game</h3>${seg([['tiles', 'Tiles'], ['list', 'List']], db.settings.layout, 'layout')}
     <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
     <h3>Voice</h3>${seg([['caller', 'Darts caller'], ['narrator', 'Narrator']], db.settings.caller, 'caller')}
+    <h3>Icon <small>in the Darts | Kicker switch</small></h3>${seg([['dart', DICON.dart + 'Dart'], ['target', DICON.target + 'Target']], db.settings.dicon || 'dart', 'dicon')}
     <h2 class="sec">${ICON.kicker}Kicker</h2>
     <h3>Goals to win <small>the score buttons go up to this</small></h3><div class="seg">${K.TO.map(n => `<button class="${K.kcfg().to === n ? 'on' : ''}" data-act="kto" data-n="${n}">${n}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
@@ -441,6 +449,7 @@ const ACT = {
   rematch() { view = ['setup', last.warm ? 'warmup' : last.g.mode]; ACT.start(); },
   voice() { db.settings.voice = !db.settings.voice; save('settings'); render(); },
   caller(d) { db.settings.caller = d.k; save('settings'); render(); },
+  dicon(d) { db.settings.dicon = d.k; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
   combos(d) { db.settings[d.k] = !db.settings[d.k]; save('settings'); render(); },
