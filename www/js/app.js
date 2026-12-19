@@ -1,6 +1,6 @@
 import {MODES, replay, checkout, shuffle, label, val, fields} from './engine.js';
 import {SETS} from './training.js';
-import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, deleteGame, appInfo} from './store.js';
+import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, deleteGame, appInfo, sendFeedback, replyFeedback, myFeedback} from './store.js';
 import * as K from './kicker.js';
 import {BUILD, SITE, STORE} from './config.js';
 import {announce, eliminated, native} from './voice.js';
@@ -62,6 +62,7 @@ const ICON = {
   settings: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>'),
   back: svg('<path d="m15 5-7 7 7 7"/>'), next: svg('<path d="m9 5 7 7-7 7"/>'),
   up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
   voice: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
   mute: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/>'),
@@ -96,7 +97,7 @@ const DICON = {
 };
 const dicon = () => DICON[db.settings.dicon] || DICON.dart;
 const sports = () => `<div class="sport">${[['darts', dicon(), 'Darts'], ['kicker', ICON.kicker, 'Kicker']].map(([k, i, l]) => `<button class="${(db.settings.sport || 'darts') === k ? 'on' : ''}" data-act="sport" data-k="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</div>`;
-const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['records', 'Records'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}</button>`).join('')}</nav>`;
+const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['records', 'Records'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}${v === 'settings' && fbNew() ? '<i class="dot"></i>' : ''}</button>`).join('')}</nav>`;
 const bar = (title, back, sw) => `<header class="bar">${back ? `<button class="ghost" data-act="go" data-v="${back}">${ICON.back}</button>` : ''}<h2>${title}</h2>${sw ? sports() : ''}</header>`;
 
 // ---------- game screen pieces
@@ -322,11 +323,27 @@ const VIEWS = {
       </main>${nav('stats')}`;
   },
 
+  feedback(id) {   // my threads, or one thread as a chat with Claude
+    const l = fb.list, day = at => new Date(at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+    if (!l) { loadFb(); return `${bar('My feedback', 'settings')}<main><p class="mute">${cloud() ? 'Loading…' : 'Cloud sync is off: switch it on to see your feedback.'}</p></main>${nav('settings')}`; }
+    const t = id && l.find(x => x.id === id);
+    if (t) {
+      localStorage.setItem('madhouse.fbseen', JSON.stringify({...fbSeen(), [t.id]: t.messages.filter(m => m.author === 'claude').length}));
+      return `${bar(FBKIND[t.kind] || 'Feedback', 'feedback')}<main><p class="mute">${FBSTATUS[t.status] || t.status}${t.player ? ' · ' + esc(t.player) : ''}</p><div class="chat">
+        <p class="me">${esc(t.text)}<small>${day(t.created_at)}</small></p>${t.messages.map(m => `<p class="${m.author === 'user' ? 'me' : 'cl'}">${esc(m.text)}<small>${m.author === 'user' ? '' : 'Claude · '}${day(m.at)}</small></p>`).join('')}</div>
+        <form data-form="fbreply" data-id="${t.id}" class="stack"><textarea name="text" rows="3" placeholder="Reply" required></textarea><p class="err"></p><button class="primary">Send</button></form></main>${nav('settings')}`;
+    }
+    return `${bar('My feedback', 'settings')}<main>${l.length ? `<ul class="list">${l.map(t => `<li data-act="fbthread" data-id="${t.id}"><span>${esc(t.text.length > 80 ? t.text.slice(0, 80) + '…' : t.text)}<small>${FBKIND[t.kind] || ''} · ${FBSTATUS[t.status] || t.status} · ${day(t.created_at)}</small></span>${unread(t) > 0 ? `<em class="tag">${unread(t)} new</em>` : ''}${ICON.next}</li>`).join('')}</ul>`
+      : '<p class="mute">Nothing sent yet. Switch on Feedback mode in Settings, then long press anywhere in the app.</p>'}</main>${nav('settings')}`;
+  },
+
   settings: () => {   // general app settings, then darts, then kicker
     const seg = (list, on, act) => `<div class="seg">${list.map(([k, l]) => `<button class="${on === k ? 'on' : ''}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
     return `${bar('Settings')}<main>
     <h2 class="sec">${ICON.settings}General</h2>
     <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
+    <h3>Feedback mode <small>long press anywhere to report a bug or an idea</small></h3>${seg([[true, 'On'], [false, 'Off']], !!db.settings.fb, 'fbset')}
+    <button data-act="go" data-v="feedback">${ICON.chat}My feedback${fbNew() ? `<em class="tag">${fbNew()} new</em>` : ''}</button>
     <h3>Cloud sync</h3>${seg([[true, 'On'], [false, 'Off']], db.settings.sync, 'syncset')}
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
     <h2 class="sec">${dicon()}Darts</h2>
@@ -452,6 +469,15 @@ const ACT = {
   voice() { db.settings.voice = !db.settings.voice; save('settings'); render(); },
   caller(d) { db.settings.caller = d.k; save('settings'); render(); },
   kswapset(d) { db.settings.kswap = d.k; save('settings'); render(); },
+  fbset(d) { db.settings.fb = d.k === 'true'; save('settings'); render(); if (db.settings.fb) { toast('Long press anywhere to give feedback'); loadFb(); } },
+  fbthread: d => go('feedback', d.id),
+  fbopen() {
+    fbClose();
+    sheet('feedback', 'Feedback', `<div class="kind">${Object.entries(FBKIND).map(([k, l], i) => `<label><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}>${l}</label>`).join('')}</div>
+      <textarea name="text" rows="5" placeholder="What happened, or what would be better?" required></textarea>
+      <select name="who">${['', ...db.players.map(p => p.name)].map(n => `<option value="${esc(n)}">${n ? 'From ' + esc(n) : 'Anonymous'}</option>`).join('')}</select>
+      <small>Pressed: ${esc(fb.ctx.view)} · ${esc(fb.ctx.el)}</small>`, 'Send');
+  },
   dicon(d) { db.settings.dicon = d.k; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
@@ -535,6 +561,8 @@ const ACT = {
 };
 
 const FORMS = {
+  async feedback(f) { await sendFeedback(f.who.value || null, f.kind.value, f.text.value, fb.ctx); toast('Thanks! Feedback sent'); fb.list = null; loadFb(); },
+  async fbreply(f) { await replyFeedback(f.dataset.id, f.text.value); fb.list = await myFeedback(); },
   async create(f) {
     const name = f.name.value.trim(), online = f.kind.value === 'cloud';
     if (taken(name)) throw Error('Name already on this device');
@@ -559,13 +587,37 @@ const FORMS = {
   },
 };
 
+// ---------- feedback: with Feedback mode on, a long press anywhere offers "Give feedback"; the form keeps where it was pressed.
+const FBKIND = {bug: 'Bug', idea: 'Idea', other: 'Other'}, FBSTATUS = {new: 'Sent', question: 'Question for you', planned: 'Planned', done: 'Done', declined: 'Not planned'};
+const fb = {list: null, pop: null, ctx: null};
+const fbSeen = () => JSON.parse(localStorage.getItem('madhouse.fbseen') || '{}');
+const unread = t => t.messages.filter(m => m.author === 'claude').length - (fbSeen()[t.id] || 0);
+const fbNew = () => (fb.list || []).reduce((a, t) => a + Math.max(0, unread(t)), 0);
+const loadFb = () => cloud() && myFeedback().then(l => { fb.list = l; render(); }).catch(e => { fb.list = []; toast(e.message); });
+function where(el) {   // a readable name for what was pressed
+  const a = el.closest?.('[data-act]'), txt = x => (x?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40), t = txt(a || el);
+  return (a ? a.dataset.act + Object.entries(a.dataset).filter(([k]) => k !== 'act').map(([k, v]) => ` ${k}=${v}`).join('') : el.tagName?.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '')) + (t ? ` "${t}"` : '');
+}
+const fbClose = () => { fb.pop?.remove(); fb.pop = null; };
+function fbPop(x, y, el) {
+  fb.ctx = {view: view.join('/'), sport: db.settings.sport || 'darts', el: where(el), x: Math.round(x), y: Math.round(y), w: innerWidth, h: innerHeight, build: BUILD, ...(view[0] === 'game' && db.game && {mode: db.game.mode})};
+  fbClose();
+  fb.pop = Object.assign(document.createElement('div'), {className: 'fbpop', innerHTML: `<button data-act="fbopen" style="left:${Math.min(x, innerWidth - 180)}px;top:${Math.max(8, y - 64)}px">${ICON.chat}Give feedback</button>`});
+  document.body.append(fb.pop);
+}
+let fbt = 0, fbAt = null;
+
 // Long press on Miss: the rest of the visit is missed too.
 let hold = 0, held = false;
 document.addEventListener('pointerdown', e => {
-  held = false; clearTimeout(hold); kdrag('pointerdown', e);
+  held = false; clearTimeout(hold); clearTimeout(fbt); kdrag('pointerdown', e);
+  if (db.settings.fb && !e.target.closest?.('.miss, dialog, input, textarea, select, .fbpop') && !(K.dnd() && e.target.closest?.('.slot.set'))) {
+    const {clientX: x, clientY: y, target} = e; fbAt = [x, y];
+    fbt = setTimeout(() => { held = true; fbPop(x, y, target); }, 700);
+  }
   if (e.target.closest?.('.miss')) hold = setTimeout(() => { held = true; throwDarts(Array.from({length: 3 - replay(db.game).turn.length}, () => ({n: 0, m: 1}))); }, 450);
 });
-for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => { (ev !== 'pointermove' || !e.target.closest?.('.miss')) && clearTimeout(hold); kdrag(ev, e); });
+for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => { (ev !== 'pointermove' || !e.target.closest?.('.miss')) && clearTimeout(hold); if (ev !== 'pointermove' || Math.hypot(e.clientX - fbAt?.[0], e.clientY - fbAt?.[1]) > 10) clearTimeout(fbt); kdrag(ev, e); });
 // Kicker: drag a name onto another slot to swap the two (also across teams).
 let drag = null;
 const under = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains('slot') && x !== drag.el);
@@ -582,10 +634,11 @@ function kdrag(ev, e) {
   if (drag.on) { held = true; const t = ev === 'pointerup' && under(e); t ? ACT.kmove({a: drag.el.dataset.s, b: t.dataset.s}) : render(); }   // held: the click after the drop is swallowed
   drag = null;
 }
-document.addEventListener('contextmenu', e => e.target.closest?.('.miss') && e.preventDefault());
+document.addEventListener('contextmenu', e => (db.settings.fb || e.target.closest?.('.miss')) && e.preventDefault());
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
-  if (held) return held = false;
+  if (held) return held = false;   // the click that ends a long press
+  if (fb.pop && !e.target.closest('.fbpop')) fbClose();
   if (el && !el.disabled) ACT[el.dataset.act](el.dataset);
 });
 document.addEventListener('submit', e => {
@@ -609,3 +662,4 @@ const checkVersion = () => cloud() && appInfo().then(a => {
 render();
 checkVersion();
 sync().then(() => view[0] === 'stats' && render()).catch(() => {});
+if (db.settings.fb) loadFb();

@@ -11,6 +11,7 @@ globalThis.document = {
 };
 globalThis.window = globalThis;
 globalThis.scrollTo = () => {};
+globalThis.innerWidth = 393; globalThis.innerHeight = 851;
 globalThis.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
 globalThis.speechSynthesis = {getVoices: () => [], cancel() {}, speak: u => said.push(`${u.text} [pitch ${u.pitch.toFixed(2)}]`)};
 
@@ -84,5 +85,11 @@ const game = kres()[0].game_id; act('kdel', {id: game}); closeDlg(1); await new 
 if (kres().some(r => r.game_id === game) || kres().length !== 3) throw Error('kicker delete');
 act('sport', {k: 'darts'}); act('spl', {id: Q[2]}); act('smode', {mode: 'all'}); has('House table', 'darts stats without kicker'); if (app.innerHTML.includes('NaN')) throw Error('NaN in darts stats');
 act('go', {v: 'records'}); has('This week', 'darts records'); act('sport', {k: 'kicker'}); has('Most matches', 'kicker records'); act('go', {v: 'settings'}); has('Goals to win', 'kicker settings'); act('kswapset', {k: 'drag'}); act('go', {v: 'home'}); if (app.innerHTML.includes('class="kx"')) throw Error('swap button in drag mode'); act('go', {v: 'settings'}); act('kswapset', {k: 'button'}); act('sport', {k: 'darts'}); act('go', {v: 'home'}); has('Training', 'darts home');
+// feedback: switch on, long press, popover, form
+act('go', {v: 'settings'}); act('fbset', {k: 'true'}); has('My feedback', 'feedback settings');
+handlers.pointerdown({clientX: 120, clientY: 300, target: {closest: () => null, tagName: 'DIV', className: 'board', textContent: 'Kim'}});
+await new Promise(r => setTimeout(r, 750));
+handlers.pointerdown({target: {closest: s => s.includes('.fbpop') ? {} : null}}); act('fbopen'); if (!dlg.innerHTML.includes('Pressed: settings · div.board &#34;Kim&#34;')) throw Error('feedback form: ' + dlg.innerHTML.slice(-200));
+act('fbset', {k: 'false'});
 console.log('SMOKE OK\n' + said.join('\n') + '\ntoasts: ' + toasts.join(' | '));
 process.exit(0);

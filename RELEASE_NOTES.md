@@ -2,6 +2,14 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 53 · v1.52
+
+**New: Feedback**
+- Settings → General → *Feedback mode*
+- Long press anywhere → *Give feedback* (bug, idea, other)
+- The spot you pressed is saved with it
+- *My feedback*: see answers and reply in a chat
+
 ## Build 52 · v1.51
 
 **New: Kicker**

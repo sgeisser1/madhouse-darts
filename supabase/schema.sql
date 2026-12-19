@@ -87,6 +87,57 @@ begin
   delete from results where game_id = p_game;
 end $$;
 
+-- Feedback (Settings → Feedback mode, long press anywhere). No login: a random id per app install (device) owns its threads.
+-- The app only goes through the functions below; Claude reads and answers with the project's secret key (tools/feedback.mjs).
+create table if not exists feedback (
+  id uuid primary key default gen_random_uuid(),
+  device uuid not null,
+  player text,
+  kind text not null,
+  text text not null,
+  context jsonb,
+  status text not null default 'new',   -- new · question · planned · done · declined
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_device_idx on feedback (device);
+create table if not exists feedback_messages (
+  id uuid primary key default gen_random_uuid(),
+  feedback_id uuid not null references feedback on delete cascade,
+  author text not null,   -- user · claude
+  text text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_messages_idx on feedback_messages (feedback_id, created_at);
+alter table feedback enable row level security;
+alter table feedback_messages enable row level security;
+revoke all on feedback, feedback_messages from anon, authenticated;
+
+create or replace function send_feedback(p_device uuid, p_player text, p_kind text, p_text text, p_context jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare i uuid;
+begin
+  if length(trim(p_text)) < 2 then raise exception 'Please write a few words'; end if;
+  insert into feedback (device, player, kind, text, context) values (p_device, left(p_player, 40), left(p_kind, 20), left(trim(p_text), 4000), p_context) returning id into i;
+  return i;
+end $$;
+
+create or replace function reply_feedback(p_device uuid, p_id uuid, p_text text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from feedback where id = p_id and device = p_device) then raise exception 'Not your feedback'; end if;
+  if length(trim(p_text)) < 1 then raise exception 'Write something first'; end if;
+  insert into feedback_messages (feedback_id, author, text) values (p_id, 'user', left(trim(p_text), 4000));
+end $$;
+
+-- All threads of one install, newest first, with their messages.
+create or replace function my_feedback(p_device uuid) returns json
+language sql security definer set search_path = public as $$
+  select coalesce(json_agg(t order by t.created_at desc), '[]') from (
+    select f.id, f.kind, f.text, f.status, f.player, f.created_at,
+      coalesce((select json_agg(json_build_object('author', m.author, 'text', m.text, 'at', m.created_at) order by m.created_at) from feedback_messages m where m.feedback_id = f.id), '[]') messages
+    from feedback f where f.device = p_device) t;
+$$;
+
 -- One row the app reads at start. min_build: older apps must update. latest_build: older apps get a hint.
 create table if not exists app_config (
   id int primary key default 1 check (id = 1),
@@ -101,4 +152,4 @@ grant select on app_config to anon, authenticated;
 drop policy if exists app_config_read on app_config;
 create policy app_config_read on app_config for select using (true);
 
-grant execute on function register_player, login_player, save_results, reset_results, delete_player, delete_game to anon, authenticated;
+grant execute on function register_player, login_player, save_results, reset_results, delete_player, delete_game, send_feedback, reply_feedback, my_feedback to anon, authenticated;

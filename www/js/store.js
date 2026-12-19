@@ -11,6 +11,8 @@ export const db = {
   settings: {voice: true, caller: 'caller', theme: 'mono', layout: 'list', sync: true, c26: true, c29: true, ...ls('settings'), ...CONFIG},   // the cloud connection is built in, not user-editable
 };
 export const save = k => ls(k, db[k]);
+let dev = ls('device');   // random id of this install: owns its feedback threads (there is no login)
+if (!dev) ls('device', dev = crypto.randomUUID());
 if (!(db.settings.v >= 3)) {   // new defaults reach existing installs too, once: cut-throat (v2, build 28), Minimal design (v3, build 31)
   if (!(db.settings.v >= 2)) { (db.setup.cfg.cricket ||= {}).variant = 'cutthroat'; save('setup'); }
   Object.assign(db.settings, {theme: 'mono', v: 3}); save('settings');
@@ -36,6 +38,9 @@ export const register = (id, name, pass) => api('rpc/register_player', {p_id: id
 export const resetCloud = p => api('rpc/reset_results', {p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the reset update first' : e.message); });
 export const deleteCloud = p => api('rpc/delete_player', {p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the delete update first' : e.message); });
 export const deleteGame = (g, p) => api('rpc/delete_game', {p_game: g, p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the delete update first' : e.message); });
+export const sendFeedback = (player, kind, text, context) => api('rpc/send_feedback', {p_device: dev, p_player: player, p_kind: kind, p_text: text, p_context: context});
+export const replyFeedback = (id, text) => api('rpc/reply_feedback', {p_device: dev, p_id: id, p_text: text});
+export const myFeedback = () => api('rpc/my_feedback', {p_device: dev});
 export const appInfo = () => api('app_config?select=min_build,latest_build,message&limit=1').then(r => r[0]);
 export const login = (name, pass) => api('rpc/login_player', {p_name: name, p_pass: pass});
 

@@ -269,3 +269,9 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## Release build 52 (2026-12-19)
 - Kicker-Branch nach `main` gebracht → Workflow baut und veröffentlicht. Neu: `RELEASE_NOTES.md` (kurz, englisch, neueste oben, Abschnitt `## Build N · v1.x`); der Workflow nimmt den Abschnitt des aktuellen Builds als Text des GitHub-Releases. Bei jedem Release ergänzen.
+
+## v1.52 / Build 53 (2026-12-19) — Feedback
+- Settings → General → *Feedback mode*: Long-Press (700 ms) irgendwo → Pille *Give feedback* → Formular (Bug/Idea/Other, Text, Absender oder Anonymous). Kontext: View + gedrücktes Element.
+- Identität: zufällige Geräte-ID pro Installation (`madhouse.device`), kein Login. *My feedback* zeigt die eigenen Threads als Chat; roter Punkt bei neuer Antwort.
+- DB: Tabellen `feedback`, `feedback_messages` (RLS, kein anon-Zugriff); RPCs `send_feedback`, `reply_feedback`, `my_feedback` prüfen die Geräte-ID.
+- Claude liest/antwortet mit `tools/feedback.mjs` (Secret-Key nur über Proxy). Feedback wird nicht blind umgesetzt: Stephan entscheidet.

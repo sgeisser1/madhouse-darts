@@ -377,3 +377,9 @@ svg.ext { fill: currentColor; stroke: none; }   /* icons from icon sets carry th
 .t1 .kx { left: auto; right: -21px; } .kx svg { width: 18px; height: 18px; }
 .dnd .slot.set { touch-action: none; } .slot.drag { position: relative; z-index: 5; box-shadow: 0 8px 24px #000c; border-color: var(--text); pointer-events: none; }
 .slot.over { border-color: var(--text); border-style: solid; background: var(--line); }
+/* feedback: popover at the long press, chat with Claude, dot on the Settings tab */
+.fbpop button { position: fixed; z-index: 50; min-height: 44px; padding: 8px 16px; border-radius: 99px; background: var(--text); color: var(--bg); border: 0; box-shadow: 0 8px 30px #000c; white-space: nowrap; }
+nav button { position: relative; } nav .dot { position: absolute; top: 8px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+dialog textarea, main textarea, dialog select { width: 100%; font: inherit; color: inherit; background: var(--raise); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; user-select: text; }
+.chat { display: flex; flex-direction: column; gap: 8px; } .chat p { max-width: 85%; padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); white-space: pre-wrap; user-select: text; }
+.chat .me { align-self: flex-end; background: var(--raise); } .chat small { display: block; margin-top: 4px; font-size: .7rem; }
