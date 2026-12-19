@@ -8,7 +8,7 @@ Newest on top. The release workflow publishes the section of the current build.
 - X01 and Cricket games count, from 1000
 - Before the game: each player's rating and chance to win
 - After the game: new rating and the change, per player
-- Also beaten players are ranked: on a finish counts, 2 left is not better than 32
+- Beaten players are ranked by darts still needed to finish (with the chosen out): 40 and 2 are equal, 60 is behind
 - Stats: rating in the house table, rating curve per player; Records: Climber of the week
 
 ## Build 54 · v1.53

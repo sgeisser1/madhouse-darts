@@ -1,19 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ahead, games, ratings, chances} from '../www/js/elo.js';
+import {ahead, games, ratings, chances, dartsToFinish} from '../www/js/elo.js';
 
 const cfg = {start: 501, out: 'double', legs: 1};
 const x = (left, co = 0) => ({co, left, pts: 501 - left, cfg});
 const row = (game, id, won, stats, at = '2026-12-01') => ({game_id: game, player_id: id, mode: 'x01', played_at: at, won, stats});
 
+test('darts still needed, by out rule', () => {
+  const t = (out, list) => list.forEach(([left, n]) => assert.equal(dartsToFinish(left, out), n, `${out} ${left}`));
+  t('double', [[2, 1], [40, 1], [50, 1], [60, 2], [3, 2], [99, 3], [170, 3], [169, 4], [159, 4], [171, 4], [301, 6], [501, 9]]);
+  t('straight', [[60, 1], [57, 1], [61, 2], [180, 3], [181, 4], [23, 2]]);
+  t('master', [[60, 1], [3, 1], [1, Infinity], [180, 3], [100, 2]]);
+});
+
 test('x01 placings behind the winner', () => {
-  assert.equal(ahead('x01', x(2), x(32)), .5);     // both on a finish: level
-  assert.equal(ahead('x01', x(32), x(200)), 1);    // on a finish beats not on one
-  assert.equal(ahead('x01', x(169), x(40)), 0);    // 169 is no finish
-  assert.equal(ahead('x01', x(250), x(290)), .5);  // less than a visit apart
-  assert.equal(ahead('x01', x(200), x(300)), 1);
+  assert.equal(ahead('x01', x(2), x(40)), .5);     // one dart each
+  assert.equal(ahead('x01', x(40), x(60)), 1);     // 60 needs two
+  assert.equal(ahead('x01', x(60), x(170)), 1);
+  assert.equal(ahead('x01', x(169), x(40)), 0);    // 169 is no three-dart finish
+  assert.equal(ahead('x01', x(300), x(301)), .5);  // six darts each
   assert.equal(ahead('x01', x(300, 1), x(2, 0)), 1);   // legs first
-  assert.equal(ahead('x01', {co: 0, pts: 401, cfg}, {co: 0, pts: 200, cfg}), 1);   // older rows: left from points
+  assert.equal(ahead('x01', {co: 0, pts: 461, cfg}, {co: 0, pts: 200, cfg}), 1);   // older rows: left from points
+  const so = {...cfg, out: 'straight'};
+  assert.equal(ahead('x01', {co: 0, left: 57, cfg: so}, {co: 0, left: 2, cfg: so}), .5);
 });
 
 test('cricket placings', () => {

@@ -1,11 +1,20 @@
 // Darts rating: Elo from 1000 over X01 and Cricket (no training, no warm-up, two or more players).
 // A game is split into duels: the winner beats everyone at full weight; the others are ranked against each other at half weight.
-// X01: more legs first; anyone on a finish (≤ 170 and checkable) is ahead of anyone who is not, and players on a finish are level
-// (2 left is no better than 32); further back, less than 60 apart (about one visit) is level too.
+// X01: more legs first, then fewer darts still needed to finish with the chosen out (40 and 2 are one dart each with double out,
+// 60 needs two); the same number of darts is level. Cricket: points, then marks.
 // Each duel moves K / (players − 1) with K = 24, doubled for a player's first 10 games so newcomers find their level fast.
 export const RATED = ['x01', 'cricket'];
-const BOGEY = [159, 162, 163, 165, 166, 168, 169];
-const onFinish = (left, out) => out === 'double' ? left > 1 && left <= 170 && !BOGEY.includes(left) : left <= 180;
+// Fewest darts to finish from every score up to 1001, per out rule (straight, double, master).
+const DARTS = [...Array.from({length: 20}, (_, i) => [i + 1, 1]), [25, 1], ...Array.from({length: 20}, (_, i) => [2 * i + 2, 2]), [50, 2], ...Array.from({length: 20}, (_, i) => [3 * i + 3, 3])];
+const need = {};
+export function dartsToFinish(left, out = 'double') {
+  if (!need[out]) {
+    const f = [0], ok = m => out === 'straight' || m === 2 || (out === 'master' && m === 3), stuck = r => out !== 'straight' && r === 1;
+    for (let n = 1; n <= 1001; n++) f[n] = Math.min(...DARTS.map(([v, m]) => v === n ? (ok(m) ? 1 : Infinity) : v < n && !stuck(n - v) ? 1 + f[n - v] : Infinity));
+    need[out] = f;
+  }
+  return need[out][left] ?? Infinity;
+}
 const leftOf = s => s.left ?? (s.cfg.legs > 1 ? null : s.cfg.start - s.pts);   // older rows: only single-leg games can be worked out
 const crick = s => s.cfg.variant === 'noscore' ? [s.marks] : [s.cfg.variant === 'standard' ? s.got : -s.got, s.marks];
 
@@ -13,10 +22,10 @@ const crick = s => s.cfg.variant === 'noscore' ? [s.marks] : [s.cfg.variant === 
 export function ahead(mode, a, b) {
   if (mode === 'cricket') { const x = crick(a), y = crick(b), d = x[0] - y[0] || (x[1] ?? 0) - (y[1] ?? 0); return d ? +(d > 0) : .5; }
   if (a.co !== b.co) return +(a.co > b.co);
-  const la = leftOf(a), lb = leftOf(b), fa = onFinish(la, a.cfg.out), fb = onFinish(lb, a.cfg.out);
+  const la = leftOf(a), lb = leftOf(b);
   if (la == null || lb == null) return .5;
-  if (fa || fb) return fa === fb ? .5 : +fa;
-  return Math.abs(la - lb) < 60 ? .5 : +(la < lb);
+  const da = dartsToFinish(la, a.cfg.out), db = dartsToFinish(lb, a.cfg.out);
+  return da === db ? .5 : +(da < db);
 }
 
 // Result rows → rated games in order: [{id, mode, at, rows}]
