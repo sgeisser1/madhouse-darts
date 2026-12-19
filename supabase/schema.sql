@@ -111,6 +111,7 @@ create index if not exists feedback_messages_idx on feedback_messages (feedback_
 alter table feedback enable row level security;
 alter table feedback_messages enable row level security;
 revoke all on feedback, feedback_messages from anon, authenticated;
+grant select, insert, update, delete on feedback, feedback_messages to service_role;
 
 create or replace function send_feedback(p_device uuid, p_player text, p_kind text, p_text text, p_context jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
