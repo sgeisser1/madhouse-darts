@@ -2,6 +2,15 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 56 · v1.55
+
+**Kicker**
+- Chance to win shown on top (blue vs red bar)
+- Each player's rating in the slot, team average in the header
+- Swap teams: round button between the scores (replaces "Swap sides")
+- New: *Random teams* or *Fair teams* (as close to 50:50 as possible)
+- More is logged per match: position, team colour, ratings and chance before, how teams were made
+
 ## Build 55 · v1.54
 
 **New: Darts rating (Elo)**

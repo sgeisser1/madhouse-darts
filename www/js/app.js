@@ -495,7 +495,7 @@ const ACT = {
   syncset(d) { db.settings.sync = d.k === 'true'; save('settings'); render(); if (cloud()) bg(sync().then(() => toast('Synced'))); },
   sport(d) { db.settings.sport = d.k; save('settings'); render(); },
   kslot(d) {
-    const k = K.kcfg(), s = +d.s, set = id => { if (id && k.slots.includes(id)) k.slots[k.slots.indexOf(id)] = k.slots[s]; k.slots[s] = id; save('setup'); render(); };
+    const k = K.kcfg(), s = +d.s, set = id => { if (id && k.slots.includes(id)) k.slots[k.slots.indexOf(id)] = k.slots[s]; k.slots[s] = id; k.made = 'manual'; save('setup'); render(); };
     modal(`<h2>${K.TEAM[s >> 1]} · ${K.POS[s & 1]}</h2>`, [...db.players.map(p => [esc(p.name) + (k.slots.includes(p.id) && k.slots[s] !== p.id ? ' <small>swap</small>' : ''), () => set(p.id), k.slots[s] === p.id ? 'on' : '']),
       ...k.slots[s] ? [['Empty', () => set(null), 'danger']] : [], ['Cancel', null, 'ghost']]);
   },
@@ -505,17 +505,18 @@ const ACT = {
     if (g[t] != null && g[t] < to && g[1 - t] == null) g[1 - t] = to;
     render();
   },
-  kmove(d) { const s = K.kcfg().slots; [s[d.a], s[d.b]] = [s[d.b], s[d.a]]; save('setup'); render(); },   // swap two slots (button or drag and drop)
+  kmove(d) { const k = K.kcfg(), s = k.slots; [s[d.a], s[d.b]] = [s[d.b], s[d.a]]; k.made = 'manual'; save('setup'); render(); },   // swap two slots (button or drag and drop)
   kto(d) { K.kcfg().to = +d.n; K.state.goals = K.state.goals.map(g => g > +d.n ? null : g); save('setup'); render(); },
   kswap() { const k = K.kcfg(); k.slots = [...k.slots.slice(2), ...k.slots.slice(0, 2)]; K.state.goals.reverse(); save('setup'); render(); },
-  kshuffle() {   // random teams and positions from whoever is in: 2 → 1 v 1, 3 → 2 v 1, 4 → 2 v 2
+  kshuffle(d) {   // teams and positions from whoever is in (2 → 1 v 1, 3 → 2 v 1, 4 → 2 v 2): random, or as close to 50:50 as it gets
     const k = K.kcfg(), ids = shuffle(k.slots.filter(Boolean));
-    k.slots = [ids[0], ids.length > 2 ? ids[1] : null, ids.length > 2 ? ids[2] : ids[1], ids[3] ?? null]; save('setup'); render();
+    k.slots = d.k === 'fair' ? K.fair(ids) : [ids[0], ids.length > 2 ? ids[1] : null, ids.length > 2 ? ids[2] : ids[1], ids[3] ?? null];
+    k.made = d.k; save('setup'); render();
   },
   klog() {
     const k = K.kcfg(), g = K.state.goals;
     if (!K.ready()) return;
-    const rows = K.rows(k.slots, [...g], Object.fromEntries(k.slots.filter(Boolean).map(id => [id, db.players.find(p => p.id === id).name])));
+    const rows = K.rows(k.slots, [...g], Object.fromEntries(k.slots.filter(Boolean).map(id => [id, db.players.find(p => p.id === id).name])), {made: k.made || 'manual', to: k.to});
     db.results.push(...rows); save('results');
     const lost = rows.filter(r => !r.won).map(r => r.stats.names[r.player_id]);
     toast(Math.min(...g) ? `Logged ${g.join(' : ')}` : `${g.join(' : ')}. Under the table, ${lost.join(' and ')}!`);

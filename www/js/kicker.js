@@ -1,6 +1,7 @@
 // Table football ("Kicker"): a finished match is logged in a few taps; the stats come from the same result rows as darts (mode 'kicker').
 // Every row carries the whole match in stats: teams [[back, front?], [...]], goals [a, b], names {id: name}, plus the row's own team.
 import {db} from './store.js';
+import {BUILD} from './config.js';
 import {form, swatch, tiles, recordList, weekAgo, who, chart} from './stats.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -15,7 +16,7 @@ export const kcfg = () => db.setup.kicker ||= {slots: [null, null, null, null], 
 // ---------- data
 export function matches(results) {
   const seen = new Map();
-  for (const r of results) if (r.mode === 'kicker' && r.stats?.teams && !seen.has(r.game_id)) { const {team, ...m} = r.stats; seen.set(r.game_id, {id: r.game_id, at: r.played_at, ...m}); }
+  for (const r of results) if (r.mode === 'kicker' && r.stats?.teams && !seen.has(r.game_id)) { const {team, pos, color, rating, ...m} = r.stats; seen.set(r.game_id, {id: r.game_id, at: r.played_at, ...m}); }
   return [...seen.values()].sort((a, b) => a.at < b.at ? -1 : 1);
 }
 // One match seen by one player.
@@ -36,10 +37,28 @@ export function ratings(ms) {
   }
   return {R, hist, peak, odds};
 }
-// The rows to save: one per player.
-export function rows(slots, goals, names, at = new Date().toISOString(), game_id = crypto.randomUUID()) {
-  const teams = [slots.slice(0, 2).filter(Boolean), slots.slice(2).filter(Boolean)];
-  return teams.flatMap((t, i) => t.map(id => ({game_id, player_id: id, mode: 'kicker', played_at: at, won: goals[i] > goals[1 - i], stats: {teams, goals, names, team: i}})));
+// Before a match: each player's rating, the teams' mean and team 1's chance to win.
+export function forecast(slots = kcfg().slots, R = ratings(matches(db.results)).R) {
+  const r = id => R[id] ?? 1000, teams = [slots.slice(0, 2).filter(Boolean), slots.slice(2).filter(Boolean)];
+  if (!teams[0].length || !teams[1].length) return null;
+  const mean = teams.map(t => t.reduce((a, id) => a + r(id), 0) / t.length);
+  return {r, mean, chance: 1 / (1 + 10 ** ((mean[1] - mean[0]) / 400))};
+}
+// Fair teams: of all ways to place whoever is in, one close to 50:50 (any within 3 points of the fairest, so it is not always the same).
+export function fair(ids, R = ratings(matches(db.results)).R) {
+  const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+  const place = p => [p[0], p.length > 2 ? p[1] : null, p.length > 2 ? p[2] : p[1], p[3] ?? null];
+  const all = perms(ids).map(place).map(sl => [sl, Math.abs(forecast(sl, R).chance - .5)]), best = Math.min(...all.map(x => x[1]));
+  const near = all.filter(x => x[1] <= best + .03);
+  return near[Math.floor(Math.random() * near.length)][0];
+}
+// The rows to save: one per player. Besides the match itself they keep what is useful later: position (back, front, solo),
+// team colour, ratings and chance before the match, how the teams came about (manual, random, fair), goals to win and app build.
+export function rows(slots, goals, names, {made = 'manual', to = 10} = {}, at = new Date().toISOString(), game_id = crypto.randomUUID()) {
+  const teams = [slots.slice(0, 2).filter(Boolean), slots.slice(2).filter(Boolean)], f = forecast(slots);
+  const extra = {slots, made, to, build: BUILD, chance: +f.chance.toFixed(3), ratings: f.mean.map(Math.round)};
+  return teams.flatMap((t, i) => t.map(id => ({game_id, player_id: id, mode: 'kicker', played_at: at, won: goals[i] > goals[1 - i],
+    stats: {teams, goals, names, ...extra, team: i, color: i ? 'red' : 'blue', pos: t.length < 2 ? 'solo' : POS[slots.indexOf(id) & 1].toLowerCase(), rating: Math.round(f.r(id))}})));
 }
 
 // ---------- logging
@@ -50,14 +69,17 @@ export const ready = (k = kcfg(), g = state.goals) => k.slots.slice(0, 2).some(B
 export function play() {
   const k = kcfg(), g = state.goals;
   k.slots = k.slots.map(id => db.players.some(p => p.id === id) ? id : null);   // removed players drop out
-  const recent = matches(db.results).slice(-5).reverse();
-  const team = t => `<div class="team t${t}"><h3>${TEAM[t]}</h3>
-    <div class="pair">${[0, 1].map(j => { const s = t * 2 + j, id = k.slots[s]; return `<button class="slot ${id ? 'set' : ''}" data-act="kslot" data-s="${s}"><small>${POS[j]}</small>${id ? nameOf(null, id) : '+'}</button>`; }).join('')}
-      ${dnd() ? '' : `<button class="kx" data-act="kmove" data-a="${t * 2}" data-b="${t * 2 + 1}" aria-label="Swap back and front" ${k.slots[t * 2] || k.slots[t * 2 + 1] ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4"/></svg></button>`}</div>
-    <b class="score">${g[t] ?? '–'}</b>
+  const recent = matches(db.results).slice(-5).reverse(), f = forecast(k.slots), pc = x => Math.round(x * 100) + '%';
+  const swap = (a, b, label, d) => `<button class="kx" data-act="kmove" data-a="${a}" data-b="${b}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></button>`;
+  const team = t => `<div class="team t${t}"><h3>${TEAM[t]}${f ? `<small>Ø ${Math.round(f.mean[t])}</small>` : ''}</h3>
+    <div class="pair">${[0, 1].map(j => { const s = t * 2 + j, id = k.slots[s]; return `<button class="slot ${id ? 'set' : ''}" data-act="kslot" data-s="${s}"><small>${POS[j]}</small>${id ? `${nameOf(null, id)}<em>${Math.round(ratings(matches(db.results)).R[id] ?? 1000)}</em>` : '+'}</button>`; }).join('')}
+      ${dnd() || !(k.slots[t * 2] || k.slots[t * 2 + 1]) ? '' : swap(t * 2, t * 2 + 1, 'Swap back and front', 'M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4')}</div>
+    <b class="score">${g[t] ?? '–'}${t ? '' : `<button class="kt" data-act="kswap" aria-label="Swap teams"><svg viewBox="0 0 24 24"><path d="M4 8h16m0 0-4-4m4 4-4 4M20 16H4m0 0 4-4m-4 4 4 4"/></svg></button>`}</b>
     <div class="goals">${Array.from({length: k.to + 1}, (_, n) => `<button class="${g[t] === n ? 'on' : ''}" data-act="kgoal" data-t="${t}" data-n="${n}">${n}</button>`).join('')}</div></div>`;
-  return `<div class="teams ${dnd() ? 'dnd' : ''}">${team(0)}${team(1)}</div>
-    <div class="row"><button data-act="kswap">Swap sides</button><button data-act="kshuffle" ${k.slots.filter(Boolean).length > 1 ? '' : 'disabled'}>Shuffle teams</button></div>
+  const n = k.slots.filter(Boolean).length;
+  return `${f ? `<div class="odds"><div><b>${pc(f.chance)}</b> to win</div><div>to win <b>${pc(1 - f.chance)}</b></div><p><i style="flex:${f.chance}"></i><i style="flex:${1 - f.chance}"></i></p></div>` : ''}
+    <div class="teams ${dnd() ? 'dnd' : ''}">${team(0)}${team(1)}</div>
+    <div class="row"><button data-act="kshuffle" data-k="random" ${n > 1 ? '' : 'disabled'}>Random teams</button><button data-act="kshuffle" data-k="fair" ${n > 1 ? '' : 'disabled'}>Fair teams</button></div>
     ${recent.length ? `<h3>Last matches <small>tap to delete</small></h3><ul class="list kl">${recent.map(m => { const [a, b] = line(m); return `<li data-act="kdel" data-id="${m.id}"><span>${a}</span><b>${m.goals[0]} : ${m.goals[1]}</b><span>${b}</span></li>`; }).join('')}</ul>` : ''}`;
 }
 export const describe = id => { const m = matches(db.results).find(x => x.id === id), [a, b] = line(m); return `${a} ${m.goals[0]} : ${m.goals[1]} ${b}`; };
