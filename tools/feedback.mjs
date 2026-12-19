@@ -11,7 +11,8 @@ const key = process.env.SUPABASE_SECRET || 'sb_secret_placeholder';
 const api = async (path, method = 'GET', body) => {
   const r = await fetch(`${CONFIG.url}/rest/v1/${path}`, {method, body: body && JSON.stringify(body), headers: {apikey: key, 'Content-Type': 'application/json', Prefer: 'return=minimal'}});
   if (!r.ok) throw Error(`${r.status} ${await r.text()}`);
-  return r.status === 204 ? null : r.json();
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
 };
 const all = () => api('feedback?select=*,feedback_messages(*)&order=created_at.desc');
 const find = async id => { const f = (await all()).filter(x => x.id.startsWith(id)); if (f.length !== 1) throw Error(`${f.length} threads match "${id}"`); return f[0]; };

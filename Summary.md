@@ -277,5 +277,5 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Claude liest/antwortet mit `tools/feedback.mjs` (Secret-Key nur über Proxy). Feedback wird nicht blind umgesetzt: Stephan entscheidet.
 
 ## Release build 53 (2026-12-19)
-- App-Release ok. **Aber:** Der Database-Workflow überspringt die Migration, weil das Repo-Secret `SUPABASE_DB_URL` fehlt (schon seit Dezember 10). Darum fehlen live `delete_game` (Build 52) und die Feedback-Tabellen/RPCs. Lösung: Secret setzen und Workflow neu starten, oder `supabase/schema.sql` im Supabase SQL Editor ausführen.
+- App-Release ok. **Behoben:** Secret `SUPABASE_DB_URL` (Session-Pooler-URI) gesetzt, Migration läuft; Passwort darf keine Sonderzeichen wie `@` enthalten (sonst bricht die URI und das Log zeigt Teile davon). Vorher: Der Database-Workflow überspringt die Migration, weil das Repo-Secret `SUPABASE_DB_URL` fehlt (schon seit Dezember 10). Darum fehlen live `delete_game` (Build 52) und die Feedback-Tabellen/RPCs. Lösung: Secret setzen und Workflow neu starten, oder `supabase/schema.sql` im Supabase SQL Editor ausführen.
 - Secret-Key (`sb_secret_…`) liegt als Network-Secret in der Claude-Umgebung; `service_role` braucht explizite Grants (neue Supabase-Projekte vergeben sie nicht automatisch).
