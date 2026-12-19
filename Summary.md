@@ -266,3 +266,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.52 (2026-12-19)
 - Settings → Kicker → *Change positions*: *Swap button* (Standard) oder *Drag and drop* (`settings.kswap`). Im Drag-Modus fällt der Knopf weg, nur dann blockieren die Namensfelder das Scrollen.
 - Kicker wird eher nachträglich geloggt (fertiges Resultat), nicht live mitgezählt.
+
+## Release build 52 (2026-12-19)
+- Kicker-Branch nach `main` gebracht → Workflow baut und veröffentlicht. Neu: `RELEASE_NOTES.md` (kurz, englisch, neueste oben, Abschnitt `## Build N · v1.x`); der Workflow nimmt den Abschnitt des aktuellen Builds als Text des GitHub-Releases. Bei jedem Release ergänzen.

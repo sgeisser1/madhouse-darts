@@ -2,7 +2,7 @@
 
 Android app (Capacitor wrapper around the plain web app in `www/`). Scoring for X01, Cricket, Shanghai, Around the Clock and Elimination, plus training drills, and a second app for logging table football (Kicker) matches with the same players. Optional cloud profiles on Supabase.
 
-- Project notes and change log: `Summary.md` (German)
+- Project notes and change log: `Summary.md` (German); short release notes per build: `RELEASE_NOTES.md`
 - Database: run `supabase/schema.sql` once in the Supabase SQL editor
 - Public pages (privacy policy, account deletion): `docs/`, served by GitHub Pages
 
