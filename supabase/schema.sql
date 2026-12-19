@@ -27,6 +27,7 @@ alter table players enable row level security;
 alter table results enable row level security;
 revoke all on players, results from anon, authenticated;
 grant select on results to anon, authenticated;
+grant select, delete on players, results to service_role;   -- maintenance with the secret key (e.g. removing test entries)
 drop policy if exists results_read on results;
 create policy results_read on results for select using (true);
 
