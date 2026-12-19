@@ -298,3 +298,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## Release build 56 (2026-12-19) + Wartung
 - Build 56 veröffentlicht. Schema: `service_role` (Secret-Key) darf `players` und `results` lesen und löschen (für Wartung wie Testdaten entfernen); per Database-Workflow vom Branch aus eingespielt, kommt mit dem nächsten Release auch auf main.
 - Test-Kicker-Matches von Jan, Simon, Elias, Philipp: in der Datenbank gab es keine Kicker-Zeilen (nur Darts) — die Matches lagen nur lokal auf dem Handy; Löschen dort in der App.
+
+## v1.56 / Build 57 (2026-12-19) — Kicker-Spielerauswahl
+- Im Auswahl-Dialog eines Platzes stehen jetzt immer gleich: eine Zeile über die ganze Breite mit *Empty* (dieser Platz) und *Empty all* (alle vier Plätze), darunter *Cancel*. Ist nichts zu leeren, sind die Knöpfe ausgegraut statt weg. `modal()` kennt dafür `[null]` als Zeilenumbruch und die Klassen `half`, `wide`, `off` (= disabled).

@@ -51,7 +51,7 @@ function flash(text, cls = '') {
   document.body.append(f); setTimeout(() => f.remove(), 1800);
 }
 function modal(html, buttons) {
-  dlg.innerHTML = `<form method="dialog">${html}<div class="row">${buttons.map(([l, , c], i) => `<button value="${i}" class="${c || ''}">${l}</button>`).join('')}</div></form>`;
+  dlg.innerHTML = `<form method="dialog">${html}<div class="row">${buttons.map(([l, , c = ''], i) => l == null ? '<i class="br"></i>' : `<button value="${i}" class="${c}" ${c.includes('off') ? 'disabled' : ''}>${l}</button>`).join('')}</div></form>`;   // [null]: line break
   dlg.onclose = () => buttons[dlg.returnValue]?.[1]?.(dlg.querySelector('input')?.value);
   dlg.returnValue = ''; dlg.open || dlg.showModal();
 }
@@ -497,7 +497,8 @@ const ACT = {
   kslot(d) {
     const k = K.kcfg(), s = +d.s, set = id => { if (id && k.slots.includes(id)) k.slots[k.slots.indexOf(id)] = k.slots[s]; k.slots[s] = id; k.made = 'manual'; save('setup'); render(); };
     modal(`<h2>${K.TEAM[s >> 1]} · ${K.POS[s & 1]}</h2>`, [...db.players.map(p => [esc(p.name) + (k.slots.includes(p.id) && k.slots[s] !== p.id ? ' <small>swap</small>' : ''), () => set(p.id), k.slots[s] === p.id ? 'on' : '']),
-      ...k.slots[s] ? [['Empty', () => set(null), 'danger']] : [], ['Cancel', null, 'ghost']]);
+      [null], ['Empty', () => set(null), 'danger half' + (k.slots[s] ? '' : ' off')], ['Empty all', () => { k.slots = [null, null, null, null]; k.made = 'manual'; save('setup'); render(); }, 'danger half' + (k.slots.some(Boolean) ? '' : ' off')],
+      [null], ['Cancel', null, 'ghost wide']]);
   },
   kgoal(d) {   // one tap is enough for the usual result: the loser's goals, the other team gets the winning score
     const g = K.state.goals, t = +d.t, n = +d.n, to = K.kcfg().to;

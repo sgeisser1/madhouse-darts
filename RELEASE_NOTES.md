@@ -2,6 +2,11 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 57 · v1.56
+
+**Kicker**
+- Player picker: *Empty* and *Empty all* always in one row at the bottom, *Cancel* below
+
 ## Build 56 · v1.55
 
 **Kicker**
