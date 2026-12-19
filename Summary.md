@@ -283,3 +283,9 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.53 / Build 54 (2026-12-19) — Neues App-Icon
 - Nach 3 Runden (A–F, G–Z, P1–P12) gewählt: **P2 mit Dart** – Kreis diagonal geteilt, oben links Dartscheibe (Ringe weiss/grün, Bull mint), unten rechts Kicker-Ball (Fluent), Dart (game-icons) kommt von oben links, Spitze knapp ausserhalb der Mitte; schwarzer Spalt um den Pfeil (Ringe setzen aus, wie Tabler „target-arrow“). Steht für Darts + Kicker in einer App.
 - Quelle `www/icons/icon.svg`; daraus Launcher-Icons (eckig, rund, adaptiver Vordergrund ×0.62 in der Safe Zone), Web-Icons und alle Splash-Screens (Logo 32 % der kürzeren Seite) neu gerendert.
+
+## v1.54 / Build 55 (2026-12-19) — Darts-Rating (Elo)
+- Neues Modul `www/js/elo.js`. Zählt X01 und Cricket (kein Training, kein Warm-up, ab 2 Spielern), rückwirkend aus allen Resultaten, Start 1000.
+- Spiel → Duelle: Sieger schlägt alle (volles Gewicht); die anderen untereinander mit halbem Gewicht. Je Duell K/(Spieler−1), K = 24, in den ersten 10 Spielen 48.
+- X01-Plätze hinter dem Sieger (Stephans Einwand: 2 Rest ist nicht besser als 32): Legs zuerst; wer auf einem Finish steht (≤ 170, keine Bogey-Zahl; straight/master ≤ 180), liegt vor allen anderen; untereinander gleichauf; ohne Finish < 60 Unterschied = gleichauf. Neu wird `left` im Resultat gespeichert; ältere Einzel-Leg-Spiele: Start − Punkte. Cricket: Punkte, dann Marks.
+- Anzeige: Setup zeigt Rating und Siegchance (10^(R/400) anteilig), Resultat zeigt neues Rating und ±, Stats: Rating-Kachel, Kurve, House table nach Rating; Records: *Climber*. Rating-Kurve (`chart`) liegt jetzt in stats.js und dient Darts und Kicker.

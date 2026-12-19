@@ -1,4 +1,5 @@
 // Aggregation over result rows ({won, stats}) and small single-series charts.
+import {games, ratings} from './elo.js';
 const fx = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d) : '–';
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
 const best = (rows, f, pick = Math.max) => { const v = rows.map(r => f(r.stats)).filter(x => x > 0); return v.length ? pick(...v) : NaN; };
@@ -135,6 +136,14 @@ const AXES = [   // [label, value from rows, full scale]
   ['100+ per game', r => r.flatMap(x => x.stats.turns).filter(t => t >= 100).length / r.length, 4],
 ];
 const sum = (rows, k) => rows.reduce((a, r) => a + (r.stats[k] || 0), 0);
+export function chart(v, what = 'matches') {   // rating after each game
+  v = v.slice(-40);
+  if (v.length < 3) return '';
+  const lo = Math.min(...v), hi = Math.max(...v), W = 300, H = 90, x = i => 4 + i * (W - 8) / (v.length - 1), y = n => H - 8 - (hi === lo ? .5 : (n - lo) / (hi - lo)) * (H - 16);
+  return `<figure class="chart"><figcaption>Rating · last ${v.length - 1} ${what} <b>${Math.round(v.at(-1))}</b></figcaption>
+    <div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Rating trend"><polyline points="${v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(' ')}"/></svg>
+    <span class="hi">${Math.round(hi)}</span><span class="lo">${Math.round(lo)}</span></div></figure>`;
+}
 export const swatch = i => `<i class="sw s${i % 6}"></i>`;
 
 // series: [{name, colour index, rows}]
@@ -258,8 +267,9 @@ export function records(players, results, game) {
   const wk = rows.filter(r => r.played_at >= weekAgo() && game(r)), x = wk.filter(r => x01(r)), turns = x.flatMap(r => r.stats.turns.map(t => [t, r]));
   const most = (list, f) => list.reduce((b, r) => f(r) > (b ? f(b) : 0) ? r : b, null), top = (list, f, d = 0) => { const r = most(list, f); return r ? who(f(r).toFixed(d), name[r.player_id]) : '–'; };
   const wins = Object.entries(wk.filter(r => r.won).reduce((a, r) => (a[r.player_id] = (a[r.player_id] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1])[0];
-  const hv = most(turns, ([t]) => t);
+  const hv = most(turns, ([t]) => t), gs = games(results), now = ratings(gs).R, was = ratings(gs.filter(g => g.at < weekAgo())).R;
+  const climb = Object.keys(now).filter(id => id in name && wk.some(r => r.player_id === id)).map(id => [id, now[id] - (was[id] ?? 1000)]).sort((a, b) => b[1] - a[1])[0];
   return `<h3>This week</h3>${tiles([['Games', new Set(wk.map(r => r.game_id)).size], ['Most wins', wins ? who(wins[1], name[wins[0]]) : '–'], ['180s', turns.filter(([t]) => t === 180).length],
-    ['Highest visit', hv ? who(hv[0], name[hv[1].player_id]) : '–'], ['Best checkout', top(x, s => s.stats.hiCo || 0)], ['Best average', top(x, r => per3(r.stats.pts, r.stats.darts) || 0, 1)]])}
+    ['Highest visit', hv ? who(hv[0], name[hv[1].player_id]) : '–'], ['Best checkout', top(x, s => s.stats.hiCo || 0)], ['Best average', top(x, r => per3(r.stats.pts, r.stats.darts) || 0, 1)], ['Climber', climb?.[1] > 0 ? who('+' + Math.round(climb[1]), name[climb[0]]) : '–']])}
     <h3>All-time</h3>${recordList(cats)}`;
 }

@@ -4,7 +4,8 @@ import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, deleteG
 import * as K from './kicker.js';
 import {BUILD, SITE, STORE} from './config.js';
 import {announce, eliminated, native} from './voice.js';
-import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare, byClose, records} from './stats.js';
+import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare, byClose, records, chart} from './stats.js';
+import * as E from './elo.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -206,6 +207,13 @@ function pad(s, p) {
 
 // ---------- views
 const modeList = training => Object.entries(MODES).filter(([, m]) => !m.training === !training && !m.hidden).map(([k, m]) => `<button class="mode" style="--c:var(--${TINT[k]})" data-act="setup" data-mode="${k}"><i>${ICON[k]}</i><span><b>${m.name}</b><small>${m.desc}</small></span>${ICON.next}</button>`).join('');
+// After a rated game: each player's new rating and the change it brought.
+function eloUpdate(g) {
+  if (!E.RATED.includes(g.mode) || g.warm) return '';
+  const {R, delta} = E.ratings(E.games(db.results)), d = delta.get(g.id);
+  if (!d) return '';
+  return `<div class="elo"><small>Rating</small>${[...g.players].sort((a, b) => d[b.id] - d[a.id]).map(p => `<span><b>${esc(p.name)}</b>${Math.round(R[p.id])}<em class="${d[p.id] >= 0 ? 'up' : 'down'}">${d[p.id] >= 0 ? '+' : '−'}${Math.abs(Math.round(d[p.id]))}</em></span>`).join('')}</div>`;
+}
 const VIEWS = {
   home() {
     const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>`;
@@ -224,6 +232,7 @@ const VIEWS = {
   setup(mode) {
     const st = db.setup, cfg = cfgOf(mode), opt = ([k, lab, vals]) => `<h3>${lab}</h3><div class="seg">${vals.map(v => `<button class="${cfg[k] === v ? 'on' : ''}" data-act="opt" data-k="${k}" data-v='${JSON.stringify(v)}'>${vlabel(v, k)}</button>`).join('')}</div>`;
     st.sel = st.sel.filter(id => db.players.some(p => p.id === id));
+    const rated = E.RATED.includes(mode) && st.sel.length > 1, {R} = rated ? E.ratings(E.games(db.results)) : {}, odds = rated ? E.chances(R, st.sel) : [];
     const more = OPTS[mode].filter(o => o[3]), free = db.players.length - st.sel.length, cf = cfg.fields || [], own = mode === 'doubles' && cfg.set === 'custom', ok = mode === 'cricket' ? cf.length === 6 : !own || cfg.custom.length > 0;
     const pickD = !own ? '' : `<h3>My set <small>tap the doubles you want · remembered for next time</small></h3>
       <div class="fields d">${SETS.all.map(n => `<button class="${cfg.custom.includes(n) ? 'on' : ''}" data-act="dset" data-n="${n}">${n === 25 ? 'Bull' : 'D' + n}</button>`).join('')}</div>`;
@@ -234,7 +243,7 @@ const VIEWS = {
       <div class="fields">${Array.from({length: 20}, (_, i) => `<button class="${cfg.top === i + 1 ? 'on' : ''}" data-act="opt" data-k="top" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>`;
     return `${bar(MODES[mode].name, MODES[mode].training ? 'training' : 'home')}<main>
       <h3>Players <small>${st.random ? 'order is drawn when the game starts' : 'throwing order, top first'}</small></h3>
-      <ul class="order">${st.sel.map((id, i) => `<li><b>${st.random ? '?' : i + 1}</b><span>${esc(db.players.find(p => p.id === id).name)}</span>
+      <ul class="order">${st.sel.map((id, i) => `<li><b>${st.random ? '?' : i + 1}</b><span>${esc(db.players.find(p => p.id === id).name)}${rated ? `<small>${Math.round(R[id] ?? 1000)} · ${Math.round(odds[i] * 100)}% to win</small>` : ''}</span>
         ${st.random ? '' : `<button class="ghost" data-act="move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>${ICON.up}</button><button class="ghost" data-act="move" data-i="${i}" data-d="1" ${i < st.sel.length - 1 ? '' : 'disabled'}>${ICON.down}</button>`}
         <button class="ghost" data-act="pick" data-id="${id}">${ICON.x}</button></li>`).join('')}</ul>
       ${db.players.length ? `<button data-act="addp" ${free ? '' : 'disabled'}>${ICON.plus}Add player</button>` : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}
@@ -272,7 +281,7 @@ const VIEWS = {
         <table class="res warm"><tr><th></th>${s.ps.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${rows.map(([k, f]) => `<tr><td>${k}</td>${s.ps.map((p, i) => f(i)).join('')}</tr>`).join('')}</table>
         <div class="stack"><button class="primary" data-act="go" data-v="home">${ICON.home}Pick a game</button><button data-act="rematch">Once more</button></div></main>`;
     }
-    if (tab !== 'stats') return `<main class="mid">${hero}<div class="stack">
+    if (tab !== 'stats') return `<main class="mid">${hero}${eloUpdate(g)}<div class="stack">
       <button class="primary" data-act="rematch">Rematch</button><button data-act="go2" data-v="result,stats">${ICON.stats}Game stats</button><button data-act="go" data-v="home">${ICON.home}Back to menu</button></div></main>`;
     const cols = s.ps.map((p, i) => agg(g.mode, [{won: i === s.winner, stats: p.st}]).slice(3).filter(([k]) => !k.startsWith('Best game')));
     return `${bar('Game stats')}<main>${hero}
@@ -309,16 +318,17 @@ const VIEWS = {
       ${period}`;
     if (series.length > 1) return `${head}${pick.mode === 'x01' ? radar(series) : ''}${compare(pick.mode === 'all' ? '' : pick.mode, series)}${pick.mode === 'cricket' ? byClose(series) : ''}${numCompare(pick.mode, series)}</main>${nav('stats')}`;
     const rows = series[0].rows, all = of(series[0].id, 'all'), streak = all.slice(-5);
+    const elo = E.ratings(E.games(db.results)), rating = id => elo.R[id] == null ? '–' : Math.round(elo.R[id]);
     const board = db.players.map(p => {
       const r = db.results.filter(x => x.player_id === p.id && x.played_at >= since && MODES[x.mode] && !MODES[x.mode].training), x = r.filter(x => x.mode === 'x01'), a = agg('x01', x);
-      return {name: p.name, n: r.length, w: r.filter(x => x.won).length, avg: x.length ? a[3][1] : '–'};
-    }).sort((a, b) => b.w / (b.n || 1) - a.w / (a.n || 1));
+      return {name: p.name, n: r.length, w: r.filter(x => x.won).length, avg: x.length ? a[3][1] : '–', r: elo.R[p.id]};
+    }).filter(b => b.n || b.r != null).sort((a, b) => (b.r ?? 0) - (a.r ?? 0) || b.w / (b.n || 1) - a.w / (a.n || 1));
     return `${head}
-      ${tiles(pick.mode === 'all' ? [...agg('', rows), ['Darts thrown', rows.reduce((a, r) => a + r.stats.darts, 0)],
+      ${tiles(pick.mode === 'all' ? [...agg('', rows), ['Darts thrown', rows.reduce((a, r) => a + r.stats.darts, 0)], ['Rating', rating(series[0].id)],
         ...Object.entries(MODES).filter(([, m]) => !m.training).map(([k, m]) => [m.name, all.filter(r => r.mode === k).length])] : agg(pick.mode, rows))}
-      ${rows.length ? `<h3>Form <small>${streak.length === 5 && !streak.some(r => r.won) ? 'five straight defeats — concerning' : 'latest on the right'}</small></h3>${form(rows)}` : ''}
-      ${pick.mode === 'all' ? `<h3>House table</h3><table class="res"><tr><th></th><th>Games</th><th>Wins</th><th>Win rate</th><th>X01 avg</th></tr>
-        ${board.map(b => `<tr><td>${esc(b.name)}</td><td>${b.n}</td><td>${b.w}</td><td>${b.n ? Math.round(b.w / b.n * 100) + '%' : '–'}</td><td>${b.avg}</td></tr>`).join('')}</table>`
+      ${rows.length ? `<h3>Form <small>${streak.length === 5 && !streak.some(r => r.won) ? 'five straight defeats — concerning' : 'latest on the right'}</small></h3>${form(rows)}` : ''}${pick.mode === 'all' ? chart(elo.hist[series[0].id] || [], 'games') : ''}
+      ${pick.mode === 'all' ? `<h3>House table <small>by rating · Elo from 1000 over X01 and Cricket</small></h3><table class="res"><tr><th></th><th>P</th><th>W</th><th>Win</th><th>Avg</th><th>Rating</th></tr>
+        ${board.map(b => `<tr><td>${esc(b.name)}</td><td>${b.n}</td><td>${b.w}</td><td>${b.n ? Math.round(b.w / b.n * 100) + '%' : '–'}</td><td>${b.avg}</td><td>${b.r == null ? '–' : Math.round(b.r)}</td></tr>`).join('')}</table>`
         : trend(pick.mode, rows) + (pick.mode === 'x01' ? radar(series) : '') + (CHARTS[pick.mode]?.(rows) || '')}
       </main>${nav('stats')}`;
   },
@@ -458,7 +468,7 @@ const ACT = {
   abort: () => modal('<h2>Quit this game?</h2><p>It will not be saved.</p>', [['Keep playing'], ['Quit game', () => { db.game = null; save('game'); go('home'); }, 'danger']]),
   finish() {
     const g = db.game, s = replay(g), at = new Date().toISOString();
-    s.ps.forEach((p, i) => db.results.push({game_id: g.id, player_id: p.id, mode: g.mode, played_at: at, won: i === s.winner, stats: {...p.st, cfg: g.cfg, vs: s.ps.map(q => q.name), ...(g.warm && {warm: true})}}));
+    s.ps.forEach((p, i) => db.results.push({game_id: g.id, player_id: p.id, mode: g.mode, played_at: at, won: i === s.winner, stats: {...p.st, ...(g.mode === 'x01' && {left: p.left}), cfg: g.cfg, vs: s.ps.map(q => q.name), ...(g.warm && {warm: true})}}));
     const warm = g.warm && [...g.warm, {id: g.id, st: s.ps.map(p => p.st)}];
     save('results');
     if (g.chain?.length) { const [[m, c], ...chain] = g.chain; begin(m, c, g.players, {chain, warm}); toast(`Next up: ${MODES[m].name}`); return sync().catch(() => {}); }

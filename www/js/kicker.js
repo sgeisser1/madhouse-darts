@@ -1,7 +1,7 @@
 // Table football ("Kicker"): a finished match is logged in a few taps; the stats come from the same result rows as darts (mode 'kicker').
 // Every row carries the whole match in stats: teams [[back, front?], [...]], goals [a, b], names {id: name}, plus the row's own team.
 import {db} from './store.js';
-import {form, swatch, tiles, recordList, weekAgo, who} from './stats.js';
+import {form, swatch, tiles, recordList, weekAgo, who, chart} from './stats.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
@@ -69,15 +69,6 @@ const rec = vs => { const w = vs.filter(v => v.won).length; return [vs.length, `
 const streak = vs => { const last = vs.at(-1)?.won; let c = 0; for (let i = vs.length - 1; i >= 0 && vs[i].won === last; i--) c++; return c ? `${c} ${last ? 'W' : 'L'}` : '–'; };
 const longest = vs => vs.reduce(([b, c], v) => v.won ? [Math.max(b, c + 1), c + 1] : [b, 0], [0, 0])[0];
 const sumUp = vs => { const S = k => vs.reduce((a, v) => a + v[k], 0); return {n: vs.length, w: vs.filter(v => v.won).length, gf: S('gf'), ga: S('ga'), zero: vs.filter(v => v.won && !v.ga).length, nil: vs.filter(v => !v.gf).length}; };
-
-function chart(v) {
-  v = v.slice(-40);
-  if (v.length < 3) return '';
-  const lo = Math.min(...v), hi = Math.max(...v), W = 300, H = 90, x = i => 4 + i * (W - 8) / (v.length - 1), y = n => H - 8 - (hi === lo ? .5 : (n - lo) / (hi - lo)) * (H - 16);
-  return `<figure class="chart"><figcaption>Rating · last ${v.length - 1} matches <b>${Math.round(v.at(-1))}</b></figcaption>
-    <div class="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Rating trend"><polyline points="${v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(' ')}"/></svg>
-    <span class="hi">${Math.round(hi)}</span><span class="lo">${Math.round(lo)}</span></div></figure>`;
-}
 
 // sel: [{i, id, name}] picked players (i = colour), since: ISO date or ''.
 export function stats(sel, since) {
