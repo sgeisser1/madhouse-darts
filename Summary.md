@@ -294,3 +294,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Entwurf 1 gewählt (Stephan), mit dem Team-Tausch zwischen den Scores: oben Siegchance als Balken Blau/Rot, Rating unter jedem Namen, Team-Schnitt „Ø“ im Kopf, runder ⇄-Knopf zwischen den Scores (`kswap`, ersetzt „Swap sides“). Unten *Random teams* und *Fair teams*.
 - Fair: alle Aufteilungen (Permutationen) durchrechnen, zufällig eine nehmen, die höchstens 3 Prozentpunkte unfairer ist als die fairste (sonst immer dieselben Paare). `K.forecast()`, `K.fair()`.
 - Logging pro Resultat-Zeile zusätzlich: `slots` (alle 4 Plätze), `pos` (back/front/solo; Solo-Spieler spielen beide Stangen, darum ohne Platz: in `slots` immer an erster Stelle des Teams), `color` (blue/red), `rating` (vorher), `ratings` (Team-Schnitte vorher), `chance` (Team 1 vorher), `made` (manual/random/fair; jede Handänderung setzt manual), `to`, `build`. Zeilenfelder (`pos`, `color`, `rating`) bleiben bei `matches()` aussen vor.
+
+## Release build 56 (2026-12-19) + Wartung
+- Build 56 veröffentlicht. Schema: `service_role` (Secret-Key) darf `players` und `results` lesen und löschen (für Wartung wie Testdaten entfernen); per Database-Workflow vom Branch aus eingespielt, kommt mit dem nächsten Release auch auf main.
+- Test-Kicker-Matches von Jan, Simon, Elias, Philipp: in der Datenbank gab es keine Kicker-Zeilen (nur Darts) — die Matches lagen nur lokal auf dem Handy; Löschen dort in der App.
