@@ -2,6 +2,11 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 54 · v1.53
+
+**New app icon**
+- Dartboard and kicker ball, split diagonally, with a dart in the bull
+
 ## Build 53 · v1.52
 
 **New: Feedback**
