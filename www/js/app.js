@@ -83,7 +83,7 @@ const ICON = {
   target: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>'),
   warmup: svg('<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>'),
   train: svg('<path d="M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10"/>'),
-  // from open icon sets: Fluent UI sport-soccer (MIT, Microsoft); the darts icons are below (Hugeicons dart, MIT · Tabler target-arrow, MIT)
+  // from open icon sets: Fluent UI sport-soccer (MIT, Microsoft); the darts icons are below (game-icons.net dart, CC BY 3.0 · Tabler target-arrow, MIT)
   kicker: `<svg class="ext" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10s10-4.477 10-10S17.523 2 12 2m-1.926 1.72a8.5 8.5 0 0 1 3.852 0l-1.924 1.153zm-1.83.653l3.008 1.8v2.193l-2.791 2.028l-2.044-.707l-.587-3.534a8.5 8.5 0 0 1 2.414-1.78M4.59 7.835l.358 2.157L3.52 11.42a8.450 8.450 0 0 1 1.07-3.585m-.968 5.604l2.327-2.327l2.04.705L9.07 15.15l-.97 1.575l-3.293-.194a8.5 8.5 0 0 1-1.186-3.092m2.470 4.670l1.904.112l.675 1.602a8.5 8.5 0 0 1-2.58-1.714m4.439 2.264l-1.184-2.809l.963-1.567h3.372l.912 1.581l-1.04 2.78a8.6 8.6 0 0 1-3.023.015m4.83-.563l.567-1.517l1.67.105a8.5 8.5 0 0 1-2.238 1.412m3.532-2.834l-3.024-.19l-.938-1.624l1.087-3.345l2.013-.696l2.312 2.52a8.5 8.5 0 0 1-1.45 3.335m1.598-5.391l-1.44-1.57l.362-2.178a8.450 8.450 0 0 1 1.078 3.748m-2.318-5.43l-.589 3.534l-2.04.705l-2.791-2.028V6.172l3.002-1.8a8.5 8.5 0 0 1 2.418 1.784m-8.705 5.362L12 9.676l2.535 1.842l-.968 2.98h-3.134z"/></svg>`,
 };
 const TINT = {x01: 'acc', cricket: 'good', shanghai: 'tpl', atc: 'dbl', elimination: 'bad', doubles: 'dbl', bull50: 'bad', quiz: 'tpl', numbers: 'good', warmup: 'acc', checkout: 'good', c121: 'acc', score: 'acc', bobs27: 'dbl', target: 'tpl'};
@@ -91,7 +91,7 @@ const TINT = {x01: 'acc', cricket: 'good', shanghai: 'tpl', atc: 'dbl', eliminat
 const kick = () => db.settings.sport === 'kicker';
 // Darts icon for the switch and Settings, chosen in Settings → Darts.
 const DICON = {
-  dart: '<svg class="ext" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19.5 4.5L22 2M2.067 19.407c-.07-.42-.105-.63-.004-.794c.102-.162.306-.224.714-.346L7 17l-1.267 4.223c-.122.408-.184.612-.346.714c-.163.101-.374.066-.794-.004l-1.45-.241c-.345-.058-.518-.087-.633-.202s-.144-.288-.201-.634zM15 6l3 3m-9.18 6.930l9.844-6.483a2.968 2.968 0 1 0-4.110-4.111L8.070 15.180c-.28.425.332 1.024.75.75M7 17l1-1"/></svg>',
+  dart: '<svg class="ext" viewBox="0 0 512 512"><path d="M134.745 22.098c-4.538-.146-9.08 1.43-14.893 7.243c-5.586 5.586-11.841 21.725-15.248 35.992c-.234.979-.444 1.907-.654 2.836l114.254 105.338c-7.180-28.538-17.555-59.985-29.848-86.750c-11.673-25.418-25.249-46.657-37.514-57.024c-6.132-5.183-11.560-7.488-16.097-7.635M92.528 82.122L82.124 92.526L243.580 267.651l24.072-24.072zm-24.357 21.826c-.929.210-1.857.420-2.836.654c-14.267 3.407-30.406 9.662-35.993 15.248c-5.813 5.813-7.390 10.355-7.244 14.893c.147 4.538 2.452 9.965 7.635 16.098c10.367 12.265 31.608 25.842 57.025 37.515c26.766 12.293 58.211 22.669 86.749 29.848L68.170 103.948zM280.899 255.790l-25.107 25.107l73.265 79.469l31.310-31.310zm92.715 85.476l-32.346 32.344l2.070 2.246c.061.058 4.419 4.224 10.585 6.280c6.208 2.069 12.710 2.880 21.902-6.313s8.380-15.694 6.310-21.902c-2.057-6.174-6.235-10.540-6.283-10.590zm20.172 41.059a46 46 0 0 1-5.233 6.226a46 46 0 0 1-6.226 5.235L489.910 489.910z"/></svg>',   // game-icons.net, CC BY 3.0 (credited in Settings)
   target: '<svg class="ext" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M13 3.055A9 9 0 1 0 20.941 11"/><path d="M15 6v3h3l3-3h-3V3zm0 3l-3 3"/></g></svg>',
 };
 const dicon = () => DICON[db.settings.dicon] || DICON.dart;
@@ -337,6 +337,7 @@ const VIEWS = {
     <h2 class="sec">${ICON.kicker}Kicker</h2>
     <h3>Goals to win <small>the score buttons go up to this</small></h3><div class="seg">${K.TO.map(n => `<button class="${K.kcfg().to === n ? 'on' : ''}" data-act="kto" data-n="${n}">${n}</button>`).join('')}</div>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
+    <p class="mute about"><small>Dart icon from <a href="https://game-icons.net" target="_blank">game-icons.net</a> (CC BY 3.0)</small></p>
     </main>${nav('settings')}`;
   },
 };

@@ -254,3 +254,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.49 (2026-12-19)
 - Neue Icons im Darts | Kicker-Umschalter aus offenen Iconsets (eigene Zeichnungen waren zu klobig): Kicker = Fluent UI `sport-soccer-24-regular` (MIT). Darts wählbar unter Settings → Darts → Icon (`settings.dicon`): *Dart* = Hugeicons `dart` (MIT, Standard) oder *Target* = Tabler `target-arrow` (MIT). Fremd-Icons tragen `class="ext"` (eigene Füllung/Strich statt App-CSS). Quelle zum Suchen weiterer Icons: npm-Pakete `@iconify-json/<set>`.
+
+## v1.50 (2026-12-19)
+- Darts-Icon *Dart* ist jetzt der gefüllte Pfeil von game-icons.net (CC BY 3.0, Hinweis unten in Settings) statt Hugeicons; *Target* (Tabler) bleibt als Alternative.
