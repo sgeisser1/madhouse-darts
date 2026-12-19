@@ -281,5 +281,5 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Secret-Key (`sb_secret_…`) liegt als Network-Secret in der Claude-Umgebung; `service_role` braucht explizite Grants (neue Supabase-Projekte vergeben sie nicht automatisch).
 
 ## v1.53 / Build 54 (2026-12-19) — Neues App-Icon
-- Nach 3 Runden (A–F, G–Z, P1–P12) gewählt: **P2 mit Dart** – Kreis diagonal geteilt, oben links Dartscheibe (Ringe weiss/grün, Bull mint), unten rechts Kicker-Ball (Fluent), Dart (game-icons) kommt von oben links und steckt im Bull. Steht für Darts + Kicker in einer App.
+- Nach 3 Runden (A–F, G–Z, P1–P12) gewählt: **P2 mit Dart** – Kreis diagonal geteilt, oben links Dartscheibe (Ringe weiss/grün, Bull mint), unten rechts Kicker-Ball (Fluent), Dart (game-icons) kommt von oben links, Spitze knapp ausserhalb der Mitte; schwarzer Spalt um den Pfeil (Ringe setzen aus, wie Tabler „target-arrow“). Steht für Darts + Kicker in einer App.
 - Quelle `www/icons/icon.svg`; daraus Launcher-Icons (eckig, rund, adaptiver Vordergrund ×0.62 in der Safe Zone), Web-Icons und alle Splash-Screens (Logo 32 % der kürzeren Seite) neu gerendert.
