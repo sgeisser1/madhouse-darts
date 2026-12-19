@@ -461,7 +461,13 @@ const ACT = {
     modal(`<h2>${K.TEAM[s >> 1]} · ${K.POS[s & 1]}</h2>`, [...db.players.map(p => [esc(p.name) + (k.slots.includes(p.id) && k.slots[s] !== p.id ? ' <small>swap</small>' : ''), () => set(p.id), k.slots[s] === p.id ? 'on' : '']),
       ...k.slots[s] ? [['Empty', () => set(null), 'danger']] : [], ['Cancel', null, 'ghost']]);
   },
-  kgoal(d) { const g = K.state.goals; g[+d.t] = g[+d.t] === +d.n ? null : +d.n; render(); },
+  kgoal(d) {   // one tap is enough for the usual result: the loser's goals, the other team gets the winning score
+    const g = K.state.goals, t = +d.t, n = +d.n, to = K.kcfg().to;
+    g[t] = g[t] === n ? null : n;
+    if (g[t] != null && g[t] < to && g[1 - t] == null) g[1 - t] = to;
+    render();
+  },
+  kmove(d) { const s = K.kcfg().slots; [s[d.a], s[d.b]] = [s[d.b], s[d.a]]; save('setup'); render(); },   // swap two slots (button or drag and drop)
   kto(d) { K.kcfg().to = +d.n; K.state.goals = K.state.goals.map(g => g > +d.n ? null : g); save('setup'); render(); },
   kswap() { const k = K.kcfg(); k.slots = [...k.slots.slice(2), ...k.slots.slice(0, 2)]; K.state.goals.reverse(); save('setup'); render(); },
   kshuffle() {   // random teams and positions from whoever is in: 2 → 1 v 1, 3 → 2 v 1, 4 → 2 v 2
@@ -554,10 +560,26 @@ const FORMS = {
 // Long press on Miss: the rest of the visit is missed too.
 let hold = 0, held = false;
 document.addEventListener('pointerdown', e => {
-  held = false; clearTimeout(hold);
+  held = false; clearTimeout(hold); kdrag('pointerdown', e);
   if (e.target.closest?.('.miss')) hold = setTimeout(() => { held = true; throwDarts(Array.from({length: 3 - replay(db.game).turn.length}, () => ({n: 0, m: 1}))); }, 450);
 });
-for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => (ev !== 'pointermove' || !e.target.closest?.('.miss')) && clearTimeout(hold));
+for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => { (ev !== 'pointermove' || !e.target.closest?.('.miss')) && clearTimeout(hold); kdrag(ev, e); });
+// Kicker: drag a name onto another slot to swap the two (also across teams).
+let drag = null;
+const under = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains('slot') && x !== drag.el);
+function kdrag(ev, e) {
+  if (ev === 'pointerdown') { const el = e.target.closest?.('.slot.set'); drag = el && {el, x: e.clientX, y: e.clientY}; return; }
+  if (!drag) return;
+  if (ev === 'pointermove') {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on && Math.hypot(dx, dy) < 10) return;
+    drag.on = true; drag.el.classList.add('drag'); drag.el.style.translate = `${dx}px ${dy}px`;
+    const t = under(e); document.querySelectorAll('.slot').forEach(x => x.classList.toggle('over', x === t));
+    return;
+  }
+  if (drag.on) { held = true; const t = ev === 'pointerup' && under(e); t ? ACT.kmove({a: drag.el.dataset.s, b: t.dataset.s}) : render(); }   // held: the click after the drop is swallowed
+  drag = null;
+}
 document.addEventListener('contextmenu', e => e.target.closest?.('.miss') && e.preventDefault());
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');

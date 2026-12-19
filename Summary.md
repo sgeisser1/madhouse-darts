@@ -257,3 +257,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.50 (2026-12-19)
 - Darts-Icon *Dart* ist jetzt der gefüllte Pfeil von game-icons.net (CC BY 3.0, Hinweis unten in Settings) statt Hugeicons; *Target* (Tabler) bleibt als Alternative.
+
+## v1.51 (2026-12-19) — Kicker einfacher loggen
+- Runder Tausch-Knopf am Aussenrand zwischen Back und Front jedes Teams (`kmove`); Namen lassen sich auch per Drag & Drop auf einen anderen Platz ziehen, auch ins andere Team (Pointer-Events, `kdrag()` in app.js; der Klick nach dem Loslassen wird geschluckt).
+- Ein Tipp reicht fürs Resultat: Tore des Verlierers tippen, das andere Team bekommt automatisch die Siegzahl (falls noch leer).
+- Stats *By position*: Einzelspieler als „Solo vs 1“ bzw. „Solo vs 2“ getrennt von Back/Front.

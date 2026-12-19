@@ -75,7 +75,7 @@ act('go', {v: 'home'}); act('sport', {k: 'kicker'}); has('Team 1', 'kicker play'
 act('kslot', {s: '0'}); closeDlg(0); act('kslot', {s: '1'}); closeDlg(1); act('kslot', {s: '2'}); closeDlg(2);
 act('kgoal', {t: '0', n: '10'}); act('kgoal', {t: '1', n: '0'}); has('Log 10 : 0', 'log ready'); act('klog');
 if (!toasts.at(-1).includes('Under the table, Kim')) throw Error('nil toast: ' + toasts.at(-1));
-act('kswap'); act('kgoal', {t: '0', n: '6'}); act('kgoal', {t: '1', n: '10'}); act('klog'); has('Last matches', 'recent');
+act('kswap'); act('kmove', {a: '0', b: '1'}); act('kgoal', {t: '0', n: '6'}); has('Log 6 : 10', 'one tap fills the winner'); act('klog'); has('Last matches', 'recent');
 act('kshuffle'); act('kto', {n: '6'}); has('data-n="6"', 'goals to win');
 act('go', {v: 'stats'}); has('Rating', 'kicker table'); act('spl', {id: Q[0]}); has('By position', 'single'); has('Partners', 'partners');
 act('spl', {id: Q[2]}); has('Head to head', 'h2h'); has('Best duos', 'duos');

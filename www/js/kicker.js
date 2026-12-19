@@ -22,7 +22,7 @@ export function side(m, id) {
   const t = m.teams.findIndex(x => x.includes(id));
   if (t < 0) return null;
   const me = m.teams[t], op = m.teams[1 - t], gf = m.goals[t], ga = m.goals[1 - t];
-  return {m, won: gf > ga, gf, ga, mates: me.filter(x => x !== id), opps: op, pos: me.length < 2 ? 'Solo' : POS[me.indexOf(id)], fmt: `${me.length} v ${op.length}`};
+  return {m, won: gf > ga, gf, ga, mates: me.filter(x => x !== id), opps: op, pos: me.length < 2 ? `Solo vs ${op.length}` : POS[me.indexOf(id)], fmt: `${me.length} v ${op.length}`};
 }
 // Elo from 1000; a team plays at the mean of its players; the margin scales the change (×0.75 at one goal up to ×1.25 at 10–0).
 // Also returns each player's peak [rating, date] and the winners' chance before each match (upsets).
@@ -51,7 +51,8 @@ export function play() {
   k.slots = k.slots.map(id => db.players.some(p => p.id === id) ? id : null);   // removed players drop out
   const recent = matches(db.results).slice(-5).reverse();
   const team = t => `<div class="team t${t}"><h3>${TEAM[t]}</h3>
-    ${[0, 1].map(j => { const s = t * 2 + j, id = k.slots[s]; return `<button class="slot ${id ? 'set' : ''}" data-act="kslot" data-s="${s}"><small>${POS[j]}</small>${id ? nameOf(null, id) : '+'}</button>`; }).join('')}
+    <div class="pair">${[0, 1].map(j => { const s = t * 2 + j, id = k.slots[s]; return `<button class="slot ${id ? 'set' : ''}" data-act="kslot" data-s="${s}"><small>${POS[j]}</small>${id ? nameOf(null, id) : '+'}</button>`; }).join('')}
+      <button class="kx" data-act="kmove" data-a="${t * 2}" data-b="${t * 2 + 1}" aria-label="Swap back and front" ${k.slots[t * 2] || k.slots[t * 2 + 1] ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4"/></svg></button></div>
     <b class="score">${g[t] ?? '–'}</b>
     <div class="goals">${Array.from({length: k.to + 1}, (_, n) => `<button class="${g[t] === n ? 'on' : ''}" data-act="kgoal" data-t="${t}" data-n="${n}">${n}</button>`).join('')}</div></div>`;
   return `<div class="teams">${team(0)}${team(1)}</div>

@@ -14,7 +14,7 @@ test('kicker: rows, matches and one player\'s view', () => {
   assert.deepEqual(m.teams, [['a', 'b'], ['c']]);
   assert.equal(m.team, undefined);
   assert.deepEqual(side(m, 'b'), {m, won: true, gf: 10, ga: 7, mates: ['a'], opps: ['c'], pos: 'Front', fmt: '2 v 1'});
-  assert.equal(side(m, 'c').pos, 'Solo');
+  assert.equal(side(m, 'c').pos, 'Solo vs 2');
   assert.equal(side(m, 'd'), null);
   assert.deepEqual(matches(log([null, 'a', 'c', null], [3, 10]))[0].teams, [['a'], ['c']]);   // front slot alone is solo
 });
