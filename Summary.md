@@ -275,3 +275,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Identität: zufällige Geräte-ID pro Installation (`madhouse.device`), kein Login. *My feedback* zeigt die eigenen Threads als Chat; roter Punkt bei neuer Antwort.
 - DB: Tabellen `feedback`, `feedback_messages` (RLS, kein anon-Zugriff); RPCs `send_feedback`, `reply_feedback`, `my_feedback` prüfen die Geräte-ID.
 - Claude liest/antwortet mit `tools/feedback.mjs` (Secret-Key nur über Proxy). Feedback wird nicht blind umgesetzt: Stephan entscheidet.
+
+## Release build 53 (2026-12-19)
+- App-Release ok. **Aber:** Der Database-Workflow überspringt die Migration, weil das Repo-Secret `SUPABASE_DB_URL` fehlt (schon seit Dezember 10). Darum fehlen live `delete_game` (Build 52) und die Feedback-Tabellen/RPCs. Lösung: Secret setzen und Workflow neu starten, oder `supabase/schema.sql` im Supabase SQL Editor ausführen.
+- Secret-Key (`sb_secret_…`) liegt als Network-Secret in der Claude-Umgebung; `service_role` braucht explizite Grants (neue Supabase-Projekte vergeben sie nicht automatisch).
