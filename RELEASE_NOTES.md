@@ -2,6 +2,12 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 60 · v1.59
+
+**Darts**
+- New: long press on Triple throws T20 at once
+- Settings → Darts → Long press: pick the field for Triple and Double, or switch each off (Double is off by default)
+
 ## Build 59 · v1.58
 
 **New**

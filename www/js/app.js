@@ -184,7 +184,7 @@ function pad(s, p) {
   const miss = (w = '', l = '0') => `<button class="miss ${w}" data-act="dart" data-n="0">${l}</button>`;
   const undo = (w = '', l = '') => `<button class="undo ${w}" data-act="undo" ${g.darts.length ? '' : 'disabled'}>${ICON.undo}${l}</button>`;
   const combo = (k, ns, w = '') => `<button class="b26 ${w}" data-act="combo" data-k="${ns}" ${sum && !s.turn.length ? '' : 'disabled'}>${k}<small>${ns.join(' · ')}</small></button>`;
-  const mods = w => [[2, 'dbl', 'Double'], [3, 'tpl', 'Triple']].map(([m, c, l]) => `<button class="${c} ${w} ${mult === m ? 'on' : ''}" data-act="mult" data-m="${m}">${l}</button>`).join('');
+  const mods = w => [[2, 'dbl', 'Double'], [3, 'tpl', 'Triple']].map(([m, c, l]) => `<button class="${c} ${w} ${mult === m ? 'on' : ''}" data-act="mult" data-m="${m}">${l}${holdN(m) ? `<small>hold ${holdName(m)}</small>` : ''}</button>`).join('');
   const turn = `<div class="turn">${[0, 1, 2].map(i => s.turn[i] ? chip(s.turn[i]) : '<span></span>').join('')}<b>${sum ? s.turn.reduce((a, d) => a + val(d), 0) : ''}</b></div>`;
   if (MODES[s.mode].quiz) {
     const q = s.cfg.qs[s.cur][p.q], e = s.ev;
@@ -366,6 +366,7 @@ const VIEWS = {
     <h3>Players in game</h3>${seg([['tiles', 'Tiles'], ['list', 'List']], db.settings.layout, 'layout')}
     <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
     <h3>Voice</h3>${seg([['caller', 'Darts caller'], ['narrator', 'Narrator']], db.settings.caller, 'caller')}
+    <h3>Long press <small>on Double or Triple throws this field at once</small></h3>${[3, 2].map(m => `<div class="seg"><button class="${holdN(m) ? '' : 'on'}" data-act="holdoff" data-m="${m}">${['Double', 'Triple'][m - 2]} off</button><button class="${holdN(m) ? 'on' : ''}" data-act="holdpick" data-m="${m}">${holdN(m) ? holdName(m) : 'Pick field'}</button></div>`).join('')}
     <h3>Vibration <small>a short buzz on every dart you enter</small></h3>${seg([['off', 'Off'], ['light', 'Light'], ['medium', 'Medium'], ['strong', 'Strong']], db.settings.haptic || 'off', 'haptic')}
     <h3>Icon <small>in the Darts | Kicker switch</small></h3>${seg([['dart', DICON.dart + 'Dart'], ['target', DICON.target + 'Target']], db.settings.dicon || 'dart', 'dicon')}
     <h2 class="sec">${ICON.kicker}Kicker</h2>
@@ -506,6 +507,11 @@ const ACT = {
   },
   dicon(d) { db.settings.dicon = d.k; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
+  holdoff(d) { db.settings['hold' + d.m] = 0; save('settings'); render(); },
+  holdpick(d) {
+    const m = +d.m, ns = [...Array.from({length: 20}, (_, i) => 20 - i), ...(m === 2 ? [25] : [])];
+    modal(`<h2>Long press ${['Double', 'Triple'][m - 2]}</h2>`, [...ns.map(n => [n === 25 ? 'Bull' : 'DT'[m - 2] + n, () => { db.settings['hold' + m] = n; save('settings'); render(); }, `n5 ${holdN(m) === n ? 'primary' : ''}`]), [null], ['Cancel', null, 'ghost wide']]);
+  },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
   haptic(d) { db.settings.haptic = d.k; save('settings'); buzz(); setTimeout(buzz, 220); render(); },   // a double buzz in the chosen strength as a test
   combos(d) { db.settings[d.k] = !db.settings[d.k]; save('settings'); render(); },
@@ -638,6 +644,9 @@ function fbPop(x, y, el) {
 }
 let fbt = 0, fbAt = null;
 
+// Long press on Double or Triple throws that field at once (Settings → Darts → Long press; default T20 only, D off).
+const holdN = m => db.settings['hold' + m] ?? (m === 3 ? 20 : 0);
+const holdName = m => holdN(m) === 25 ? 'Bull' : 'DT'[m - 2] + holdN(m);
 // Long press on Miss: the rest of the visit is missed too.
 let hold = 0, held = false;
 document.addEventListener('pointerdown', e => {
@@ -646,9 +655,11 @@ document.addEventListener('pointerdown', e => {
     const {clientX: x, clientY: y, target} = e; fbAt = [x, y];
     fbt = setTimeout(() => { held = true; fbPop(x, y, target); }, 700);
   }
+  const md = e.target.closest?.('.pad [data-act=mult]'), m = md && +md.dataset.m, n = m && holdN(m);
+  if (n && $(`.pad [data-act=dart][data-n="${n}"]:not(:disabled)`)) hold = setTimeout(() => { held = true; mult = 1; throwDarts([{n, m}]); }, 450);
   if (e.target.closest?.('.miss')) hold = setTimeout(() => { held = true; throwDarts(Array.from({length: 3 - replay(db.game).turn.length}, () => ({n: 0, m: 1}))); }, 450);
 });
-for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => { (ev !== 'pointermove' || !e.target.closest?.('.miss')) && clearTimeout(hold); if (ev !== 'pointermove' || Math.hypot(e.clientX - fbAt?.[0], e.clientY - fbAt?.[1]) > 10) clearTimeout(fbt); kdrag(ev, e); });
+for (const ev of ['pointerup', 'pointercancel', 'pointermove']) document.addEventListener(ev, e => { (ev !== 'pointermove' || !e.target.closest?.('.miss, .pad [data-act=mult]')) && clearTimeout(hold); if (ev !== 'pointermove' || Math.hypot(e.clientX - fbAt?.[0], e.clientY - fbAt?.[1]) > 10) clearTimeout(fbt); kdrag(ev, e); });
 // Kicker: drag a name onto another slot to swap the two (also across teams).
 let drag = null;
 const under = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains('slot') && x !== drag.el);
@@ -665,7 +676,7 @@ function kdrag(ev, e) {
   if (drag.on) { held = true; const t = ev === 'pointerup' && under(e); t ? ACT.kmove({a: drag.el.dataset.s, b: t.dataset.s}) : render(); }   // held: the click after the drop is swallowed
   drag = null;
 }
-document.addEventListener('contextmenu', e => (db.settings.fb || e.target.closest?.('.miss')) && e.preventDefault());
+document.addEventListener('contextmenu', e => (db.settings.fb || e.target.closest?.('.miss, .pad [data-act=mult]')) && e.preventDefault());
 // Back: Android's back gesture (swipe in from the edge) or button closes an open popup first, then goes one view back, and leaves the app from the menu.
 // In a browser a swipe from the left edge to the right closes popups the same way.
 function back(popupsOnly) {
