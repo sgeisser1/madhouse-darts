@@ -360,6 +360,7 @@ const VIEWS = {
     <h3>Players in game</h3>${seg([['tiles', 'Tiles'], ['list', 'List']], db.settings.layout, 'layout')}
     <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
     <h3>Voice</h3>${seg([['caller', 'Darts caller'], ['narrator', 'Narrator']], db.settings.caller, 'caller')}
+    <h3>Vibration <small>a short buzz on every dart you enter</small></h3>${seg([['off', 'Off'], ['light', 'Light'], ['medium', 'Medium'], ['strong', 'Strong']], db.settings.haptic || 'off', 'haptic')}
     <h3>Icon <small>in the Darts | Kicker switch</small></h3>${seg([['dart', DICON.dart + 'Dart'], ['target', DICON.target + 'Target']], db.settings.dicon || 'dart', 'dicon')}
     <h2 class="sec">${ICON.kicker}Kicker</h2>
     <h3>Change positions <small>back and front, or between teams</small></h3>${seg([['button', 'Swap button'], ['drag', 'Drag and drop']], K.dnd() ? 'drag' : 'button', 'kswapset')}
@@ -380,8 +381,12 @@ function render() {
 }
 
 // ---------- game flow
+// A short buzz on every dart entered (Settings → Darts → Vibration): the native Haptics plugin in the app, the Vibration API in a browser.
+const BUZZ = {light: ['LIGHT', 15], medium: ['MEDIUM', 30], strong: ['HEAVY', 50]};
+const buzz = (b = BUZZ[db.settings.haptic]) => b && (native ? native('Haptics', 'impact', {style: b[0]}) : navigator.vibrate?.(b[1]));
 function throwDarts(ds) {
   const g = db.game;
+  buzz();
   const deaths = s => s.ps.reduce((a, p) => a + (p.st.deaths || 0), 0);
   let s = replay(g), kill = false;   // kill: someone was eliminated by one of these darts, so it is called at once
   for (const d of ds) { const n = deaths(s); g.darts.push(d); s = replay(g); kill ||= deaths(s) > n; if (s.ev) break; }
@@ -491,6 +496,7 @@ const ACT = {
   dicon(d) { db.settings.dicon = d.k; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
+  haptic(d) { db.settings.haptic = d.k; save('settings'); buzz(); render(); },   // buzzes once so the strength can be felt
   combos(d) { db.settings[d.k] = !db.settings[d.k]; save('settings'); render(); },
   syncset(d) { db.settings.sync = d.k === 'true'; save('settings'); render(); if (cloud()) bg(sync().then(() => toast('Synced'))); },
   sport(d) { db.settings.sport = d.k; save('settings'); render(); },

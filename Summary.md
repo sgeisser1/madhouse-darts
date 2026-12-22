@@ -301,3 +301,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.56 / Build 57 (2026-12-19) — Kicker-Spielerauswahl
 - Im Auswahl-Dialog eines Platzes stehen jetzt immer gleich: eine Zeile über die ganze Breite mit *Empty* (dieser Platz) und *Empty all* (alle vier Plätze), darunter *Cancel*. Ist nichts zu leeren, sind die Knöpfe ausgegraut statt weg. `modal()` kennt dafür `[null]` als Zeilenumbruch und die Klassen `half`, `wide`, `off` (= disabled).
+
+## v1.57 / Build 58 (2026-12-22) — Vibration (Feedback von geistx)
+- Erstes App-Feedback umgesetzt (auf Stephans Auftrag): Settings → Darts → *Vibration* (Off/Light/Medium/Strong, Standard Off), kurzer Buzz bei jeder Dart-Eingabe (`throwDarts`), beim Umstellen einmal zur Probe.
+- In der App über das neue Plugin `@capacitor/haptics` (9.0.0, `impact` LIGHT/MEDIUM/HEAVY; bringt die VIBRATE-Berechtigung mit), im Browser `navigator.vibrate` (15/30/50 ms). `npx cap sync android` hat die generierten Gradle-Dateien aktualisiert.

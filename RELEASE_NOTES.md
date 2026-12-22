@@ -2,6 +2,11 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 58 · v1.57
+
+**Darts**
+- New: vibration on every dart you enter (Settings → Darts → Vibration: Off, Light, Medium, Strong)
+
 ## Build 57 · v1.56
 
 **Kicker**
