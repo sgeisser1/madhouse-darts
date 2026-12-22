@@ -2,6 +2,16 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 59 · v1.58
+
+**New**
+- Levels 1–10 for the rating (FACEIT style) in Darts and Kicker, with a popup when someone reaches a new level
+- Swipe in from the left edge closes popups; Android back closes popups first, then goes one screen back
+
+**Fixed**
+- Vibration setting: test buzz now in the chosen strength
+- Settings no longer jump back to the top after a tap
+
 ## Build 58 · v1.57
 
 **Darts**

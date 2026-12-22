@@ -208,11 +208,17 @@ function pad(s, p) {
 // ---------- views
 const modeList = training => Object.entries(MODES).filter(([, m]) => !m.training === !training && !m.hidden).map(([k, m]) => `<button class="mode" style="--c:var(--${TINT[k]})" data-act="setup" data-mode="${k}"><i>${ICON[k]}</i><span><b>${m.name}</b><small>${m.desc}</small></span>${ICON.next}</button>`).join('');
 // After a rated game: each player's new rating and the change it brought.
+// A popup for every player who reached a new level (FACEIT style), after a rated darts game or a kicker match.
+function levelUp(list, players) {
+  if (!list.length) return;
+  const name = id => esc(players.find(p => p.id === id)?.name || '');
+  modal(`<div class="lvlup">${list.map(([id, l]) => `<i class="lvl l${l}">${l}</i><h2>Level ${l}</h2><p>${name(id)} reached a new level.</p>`).join('')}</div>`, [['Nice', null, 'primary wide']]);
+}
 function eloUpdate(g) {
   if (!E.RATED.includes(g.mode) || g.warm) return '';
   const {R, delta} = E.ratings(E.games(db.results)), d = delta.get(g.id);
   if (!d) return '';
-  return `<div class="elo"><small>Rating</small>${[...g.players].sort((a, b) => d[b.id] - d[a.id]).map(p => `<span><b>${esc(p.name)}</b>${Math.round(R[p.id])}<em class="${d[p.id] >= 0 ? 'up' : 'down'}">${d[p.id] >= 0 ? '+' : '−'}${Math.abs(Math.round(d[p.id]))}</em></span>`).join('')}</div>`;
+  return `<div class="elo"><small>Rating</small>${[...g.players].sort((a, b) => d[b.id] - d[a.id]).map(p => `<span><b>${esc(p.name)}</b>${E.badge(R[p.id])}${Math.round(R[p.id])}<em class="${d[p.id] >= 0 ? 'up' : 'down'}">${d[p.id] >= 0 ? '+' : '−'}${Math.abs(Math.round(d[p.id]))}</em></span>`).join('')}</div>`;
 }
 const VIEWS = {
   home() {
@@ -243,7 +249,7 @@ const VIEWS = {
       <div class="fields">${Array.from({length: 20}, (_, i) => `<button class="${cfg.top === i + 1 ? 'on' : ''}" data-act="opt" data-k="top" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>`;
     return `${bar(MODES[mode].name, MODES[mode].training ? 'training' : 'home')}<main>
       <h3>Players <small>${st.random ? 'order is drawn when the game starts' : 'throwing order, top first'}</small></h3>
-      <ul class="order">${st.sel.map((id, i) => `<li><b>${st.random ? '?' : i + 1}</b><span>${esc(db.players.find(p => p.id === id).name)}${rated ? `<small>${Math.round(R[id] ?? 1000)} · ${Math.round(odds[i] * 100)}% to win</small>` : ''}</span>
+      <ul class="order">${st.sel.map((id, i) => `<li><b>${st.random ? '?' : i + 1}</b><span>${esc(db.players.find(p => p.id === id).name)}${rated ? `<small>${E.badge(R[id] ?? 1000)}${Math.round(R[id] ?? 1000)} · ${Math.round(odds[i] * 100)}% to win</small>` : ''}</span>
         ${st.random ? '' : `<button class="ghost" data-act="move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>${ICON.up}</button><button class="ghost" data-act="move" data-i="${i}" data-d="1" ${i < st.sel.length - 1 ? '' : 'disabled'}>${ICON.down}</button>`}
         <button class="ghost" data-act="pick" data-id="${id}">${ICON.x}</button></li>`).join('')}</ul>
       ${db.players.length ? `<button data-act="addp" ${free ? '' : 'disabled'}>${ICON.plus}Add player</button>` : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}
@@ -328,7 +334,7 @@ const VIEWS = {
         ...Object.entries(MODES).filter(([, m]) => !m.training).map(([k, m]) => [m.name, all.filter(r => r.mode === k).length])] : agg(pick.mode, rows))}
       ${rows.length ? `<h3>Form <small>${streak.length === 5 && !streak.some(r => r.won) ? 'five straight defeats — concerning' : 'latest on the right'}</small></h3>${form(rows)}` : ''}${pick.mode === 'all' ? chart(elo.hist[series[0].id] || [], 'games') : ''}
       ${pick.mode === 'all' ? `<h3>House table <small>by rating · Elo from 1000 over X01 and Cricket</small></h3><table class="res"><tr><th></th><th>P</th><th>W</th><th>Win</th><th>Avg</th><th>Rating</th></tr>
-        ${board.map(b => `<tr><td>${esc(b.name)}</td><td>${b.n}</td><td>${b.w}</td><td>${b.n ? Math.round(b.w / b.n * 100) + '%' : '–'}</td><td>${b.avg}</td><td>${b.r == null ? '–' : Math.round(b.r)}</td></tr>`).join('')}</table>`
+        ${board.map(b => `<tr><td>${esc(b.name)}</td><td>${b.n}</td><td>${b.w}</td><td>${b.n ? Math.round(b.w / b.n * 100) + '%' : '–'}</td><td>${b.avg}</td><td>${b.r == null ? '–' : E.badge(b.r) + Math.round(b.r)}</td></tr>`).join('')}</table>`
         : trend(pick.mode, rows) + (pick.mode === 'x01' ? radar(series) : '') + (CHARTS[pick.mode]?.(rows) || '')}
       </main>${nav('stats')}`;
   },
@@ -371,9 +377,13 @@ const VIEWS = {
   },
 };
 
+let shown = '';   // the view on screen: redrawing the same one keeps its scroll position
 function render() {
   document.documentElement.dataset.theme = db.settings.theme;
+  const key = view.join(), top = key === shown ? $('main')?.scrollTop : 0;
   app.innerHTML = VIEWS[view[0]](...view.slice(1));
+  shown = key;
+  if (top && $('main')) $('main').scrollTop = top;
   const on = view[0] === 'game';   // keep the screen awake while a game is on
   if (native) native('KeepAwake', on ? 'keepAwake' : 'allowSleep');
   else if (on && !lock) navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => {});
@@ -383,7 +393,7 @@ function render() {
 // ---------- game flow
 // A short buzz on every dart entered (Settings → Darts → Vibration): the native Haptics plugin in the app, the Vibration API in a browser.
 const BUZZ = {light: ['LIGHT', 15], medium: ['MEDIUM', 30], strong: ['HEAVY', 50]};
-const buzz = (b = BUZZ[db.settings.haptic]) => b && (native ? native('Haptics', 'impact', {style: b[0]}) : navigator.vibrate?.(b[1]));
+const buzz = (b = BUZZ[db.settings.haptic]) => b && (native ? window.Capacitor.nativePromise('Haptics', 'impact', {style: b[0]}).catch(() => navigator.vibrate?.(b[1])) : navigator.vibrate?.(b[1]));
 function throwDarts(ds) {
   const g = db.game;
   buzz();
@@ -478,6 +488,7 @@ const ACT = {
     save('results');
     if (g.chain?.length) { const [[m, c], ...chain] = g.chain; begin(m, c, g.players, {chain, warm}); toast(`Next up: ${MODES[m].name}`); return sync().catch(() => {}); }
     last = {g, s, warm}; db.game = null; save('game'); go('result');
+    if (E.RATED.includes(g.mode) && !g.warm) { const {R, delta} = E.ratings(E.games(db.results)), d = delta.get(g.id) || {}; levelUp(E.ups(Object.fromEntries(Object.keys(d).map(id => [id, R[id] - d[id]])), R, Object.keys(d)), g.players); }
     sync().catch(() => {});
   },
   rematch() { view = ['setup', last.warm ? 'warmup' : last.g.mode]; ACT.start(); },
@@ -496,7 +507,7 @@ const ACT = {
   dicon(d) { db.settings.dicon = d.k; save('settings'); render(); },
   theme(d) { db.settings.theme = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
-  haptic(d) { db.settings.haptic = d.k; save('settings'); buzz(); render(); },   // buzzes once so the strength can be felt
+  haptic(d) { db.settings.haptic = d.k; save('settings'); buzz(); setTimeout(buzz, 220); render(); },   // a double buzz in the chosen strength as a test
   combos(d) { db.settings[d.k] = !db.settings[d.k]; save('settings'); render(); },
   syncset(d) { db.settings.sync = d.k === 'true'; save('settings'); render(); if (cloud()) bg(sync().then(() => toast('Synced'))); },
   sport(d) { db.settings.sport = d.k; save('settings'); render(); },
@@ -524,7 +535,9 @@ const ACT = {
     const k = K.kcfg(), g = K.state.goals;
     if (!K.ready()) return;
     const rows = K.rows(k.slots, [...g], Object.fromEntries(k.slots.filter(Boolean).map(id => [id, db.players.find(p => p.id === id).name])), {made: k.made || 'manual', to: k.to});
+    const before = K.ratings(K.matches(db.results)).R;
     db.results.push(...rows); save('results');
+    levelUp(E.ups(before, K.ratings(K.matches(db.results)).R, k.slots.filter(Boolean)), db.players);
     const lost = rows.filter(r => !r.won).map(r => r.stats.names[r.player_id]);
     toast(Math.min(...g) ? `Logged ${g.join(' : ')}` : `${g.join(' : ')}. Under the table, ${lost.join(' and ')}!`);
     K.state.goals = [null, null]; render(); sync().catch(() => {});
@@ -653,6 +666,22 @@ function kdrag(ev, e) {
   drag = null;
 }
 document.addEventListener('contextmenu', e => (db.settings.fb || e.target.closest?.('.miss')) && e.preventDefault());
+// Back: Android's back gesture (swipe in from the edge) or button closes an open popup first, then goes one view back, and leaves the app from the menu.
+// In a browser a swipe from the left edge to the right closes popups the same way.
+function back(popupsOnly) {
+  if (dlg.open) return dlg.close();
+  if (fb.pop) return fbClose();
+  if (popupsOnly) return;
+  const up = $('.bar [data-act=go]');
+  if (up) return ACT.go(up.dataset);
+  if (view[0] !== 'home') return go('home');
+  window.Capacitor?.nativeCallback?.('App', 'exitApp', {});
+}
+document.addEventListener('backbutton', () => back());
+let edge = null;
+document.addEventListener('touchstart', e => { const t = e.touches[0]; edge = t.clientX < 30 ? [t.clientX, t.clientY] : null; }, {passive: true});
+document.addEventListener('touchend', e => { const t = e.changedTouches[0]; if (edge && t.clientX - edge[0] > 80 && Math.abs(t.clientY - edge[1]) < 60) back(true); edge = null; }, {passive: true});
+
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (held) return held = false;   // the click that ends a long press

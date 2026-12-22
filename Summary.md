@@ -305,3 +305,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.57 / Build 58 (2026-12-22) — Vibration (Feedback von geistx)
 - Erstes App-Feedback umgesetzt (auf Stephans Auftrag): Settings → Darts → *Vibration* (Off/Light/Medium/Strong, Standard Off), kurzer Buzz bei jeder Dart-Eingabe (`throwDarts`), beim Umstellen einmal zur Probe.
 - In der App über das neue Plugin `@capacitor/haptics` (9.0.0, `impact` LIGHT/MEDIUM/HEAVY; bringt die VIBRATE-Berechtigung mit), im Browser `navigator.vibrate` (15/30/50 ms). `npx cap sync android` hat die generierten Gradle-Dateien aktualisiert.
+
+## v1.58 / Build 59 (2026-12-22) — 3 Feedbacks von geistx
+- **Level 1–10 (FACEIT-Stil)** in `elo.js` (`level`, `badge`, `ups`): 50er-Stufen, 1000 = Level 4, ab 1300 = Level 10; Farben grau/grün/gelb/orange/rot. Badge im Darts-Setup, Ergebnis-Rating, House table, Kicker-Slots und Kicker-Tabelle. Popup `levelUp()` nach gewertetem Darts-Spiel (finish) und Kicker-Log, wenn jemand ein neues Level erreicht (nur aufwärts).
+- **Zurück/Swipe:** neues Plugin `@capacitor/app` (9.0.3) → Android-Zurück-Geste löst `backbutton` aus: schließt erst Popup/Feedback, dann Header-Zurück, sonst Home, im Menü App beenden. Im Browser Swipe vom linken Rand (<30 px, >80 px nach rechts) schließt Popups.
+- **Fixes Vibration:** Probe-Buzz doppelt in gewählter Stärke; Fallback `navigator.vibrate`, falls das Plugin fehlschlägt. `render()` behält die Scrollposition, wenn dieselbe Ansicht neu gezeichnet wird (Settings sprang nach oben).

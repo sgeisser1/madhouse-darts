@@ -2,6 +2,7 @@
 // Every row carries the whole match in stats: teams [[back, front?], [...]], goals [a, b], names {id: name}, plus the row's own team.
 import {db} from './store.js';
 import {BUILD} from './config.js';
+import {badge} from './elo.js';
 import {form, swatch, tiles, recordList, weekAgo, who, chart} from './stats.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -73,7 +74,7 @@ export function play() {
   const recent = matches(db.results).slice(-5).reverse(), f = forecast(k.slots), pc = x => Math.round(x * 100) + '%';
   const swap = (a, b, label, d) => `<button class="kx" data-act="kmove" data-a="${a}" data-b="${b}" aria-label="${label}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></button>`;
   const team = t => `<div class="team t${t}"><h3>${TEAM[t]}${f ? `<small>Ø ${Math.round(f.mean[t])}</small>` : ''}</h3>
-    <div class="pair">${[0, 1].map(j => { const s = t * 2 + j, id = k.slots[s]; return `<button class="slot ${id ? 'set' : ''}" data-act="kslot" data-s="${s}"><small>${POS[j]}</small>${id ? `${nameOf(null, id)}<em>${Math.round(ratings(matches(db.results)).R[id] ?? 1000)}</em>` : '+'}</button>`; }).join('')}
+    <div class="pair">${[0, 1].map(j => { const s = t * 2 + j, id = k.slots[s]; return `<button class="slot ${id ? 'set' : ''}" data-act="kslot" data-s="${s}"><small>${POS[j]}</small>${id ? `${nameOf(null, id)}<em>${badge(ratings(matches(db.results)).R[id] ?? 1000)}${Math.round(ratings(matches(db.results)).R[id] ?? 1000)}</em>` : '+'}</button>`; }).join('')}
       ${dnd() || !(k.slots[t * 2] || k.slots[t * 2 + 1]) ? '' : swap(t * 2, t * 2 + 1, 'Swap back and front', 'M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4')}</div>
     <b class="score">${g[t] ?? '–'}${t ? '' : `<button class="kt" data-act="kswap" aria-label="Swap teams"><svg viewBox="0 0 24 24"><path d="M4 8h16m0 0-4-4m4 4-4 4M20 16H4m0 0 4-4m-4 4 4 4"/></svg></button>`}</b>
     <div class="goals">${Array.from({length: k.to + 1}, (_, n) => `<button class="${g[t] === n ? 'on' : ''}" data-act="kgoal" data-t="${t}" data-n="${n}">${n}</button>`).join('')}</div></div>`;
@@ -100,7 +101,7 @@ export function stats(sel, since) {
   if (!all.length) return '<p class="mute">No matches yet. Log the first one under Play.</p>';
   const board = db.players.map(p => ({p, ...sumUp(of(p.id))})).filter(b => b.n).sort((a, b) => (R[b.p.id] ?? 0) - (R[a.p.id] ?? 0));
   const out = [`<h3>Table <small>by rating · Elo from 1000, wins against stronger teams count more</small></h3>`,
-    board.length ? table(['', 'P', 'W–L', 'Win', '+/-', 'Rating'], board.map(b => [esc(b.p.name), b.n, `${b.w}–${b.n - b.w}`, pct(b.w, b.n), sign(b.gf - b.ga), rating(b.p.id)])) : '<p class="mute">No matches in this period.</p>'];
+    board.length ? table(['', 'P', 'W–L', 'Win', '+/-', 'Rating'], board.map(b => [esc(b.p.name), b.n, `${b.w}–${b.n - b.w}`, pct(b.w, b.n), sign(b.gf - b.ga), badge(R[b.p.id]) + rating(b.p.id)])) : '<p class="mute">No matches in this period.</p>'];
   if (sel.length === 1) {
     const id = sel[0].id, vs = of(id), s = sumUp(vs);
     if (!vs.length) return out.join('') + `<p class="mute">${sel[0].name} has no matches in this period.</p>`;

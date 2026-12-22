@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ahead, games, ratings, chances, dartsToFinish} from '../www/js/elo.js';
+import * as E from '../www/js/elo.js';
 
 const cfg = {start: 501, out: 'double', legs: 1};
 const x = (left, co = 0) => ({co, left, pts: 501 - left, cfg});
@@ -56,4 +57,10 @@ test('chances add up to one', () => {
   assert.deepEqual(chances({}, ['a', 'b']), [.5, .5]);
   const [a, b] = chances({a: 1200, b: 1000}, ['a', 'b']);
   assert.ok(Math.abs(a - .76) < .01 && Math.abs(a + b - 1) < 1e-9);
+});
+
+test('levels: 50-point steps, start at 4, capped 1 to 10, ups only counts rises', () => {
+  assert.deepEqual([700, 899, 900, 1000, 1049, 1050, 1299, 1300, 2000].map(E.level), [1, 1, 2, 4, 4, 5, 9, 10, 10]);
+  assert.deepEqual(E.ups({a: 1040, b: 1060, c: 990}, {a: 1055, b: 1045, c: 995}, ['a', 'b', 'c', 'd']), [['a', 5]]);
+  assert.deepEqual(E.ups({}, {n: 1051}, ['n']), [['n', 5]]);
 });
