@@ -347,3 +347,6 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - `test/account.e2e.sh` spielt alles mit zwei Browsern gegen eine lokale Datenbank durch. `database.yml` führt das Schema neu in einer Transaktion aus.
 - `www/js/qr.js`: qrcode-generator 2.0.4 (MIT), wird erst beim Anzeigen geladen.
 - **23.12.2026:** Build 63 veröffentlicht, Backup direkt davor. Offen: Stephan erstellt sein Konto, dann die 19 Profile zuweisen.
+
+## v1.63 / Build 64 (noch nicht veröffentlicht)
+- Neues Konto-Passwort wird zweimal eingegeben (erstellen, ändern, Notfallcode).

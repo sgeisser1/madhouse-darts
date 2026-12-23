@@ -2,6 +2,10 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 64 · v1.63
+
+- Accounts: a new password is entered twice, so that a typo does not lock you out
+
 ## Build 63 · v1.62
 
 - New: accounts. One name and password for all the profiles you manage, under Settings → Account. By invitation only

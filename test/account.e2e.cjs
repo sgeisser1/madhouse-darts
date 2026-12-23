@@ -24,7 +24,7 @@ const sql = q => execSync(`${process.env.DB} -c "${q}"`).toString().trim();
   await one.act('newp'); await one.shot('0-new-player-no-account'); await one.fill1({name: 'Mia'}); await one.ok(); await one.waitForSelector('dialog', {state: 'hidden'});
 
   await one.tab('settings'); await one.shot('1-settings'); await one.click('main [data-v=account]'); await one.shot('1b-account'); await one.act('acnew'); await one.shot('2-create');
-  await one.fill1({name: 'Stephan', pass: 'longsecret', code: 'WRONG'}); await one.ok(); await one.text('not valid');
+  await one.fill1({name: 'Stephan', pass: 'longsecret', pass2: 'longsecert', code: 'WRONG'}); await one.ok(); await one.text('are not the same'); await one.shot('2b-typo'); await one.fill1({pass2: 'longsecret'}); await one.ok(); await one.text('not valid');
   await one.fill1({code: 'test-code'}); await one.ok(); await one.text('Your recovery code'); await one.shot('3-recovery');
   const rec = await one.textContent('.code'); await one.keyboard.press('Escape'); assert(await one.isVisible('.code'), 'the recovery code must not close by accident');
   await one.ok();
@@ -57,9 +57,9 @@ const sql = q => execSync(`${process.env.DB} -c "${q}"`).toString().trim();
   assert.equal(await two.store('account'), null); assert.deepEqual(await two.store('players'), []); assert.equal((await two.store('results')).length, 1);
 
   // recovery code on the second phone: the first one is out, the waiting result is uploaded
-  await two.tab('settings'); await two.click('main [data-v=account]'); await two.act('acin'); await two.act('aclost'); await two.fill1({name: 'stephan', code: rec, pass: 'secondsecret'}); await two.ok(); await two.text('Your recovery code'); await two.ok(); await two.waitForTimeout(600);
+  await two.tab('settings'); await two.click('main [data-v=account]'); await two.act('acin'); await two.act('aclost'); await two.fill1({name: 'stephan', code: rec, pass: 'secondsecret', pass2: 'secondsecret'}); await two.ok(); await two.text('Your recovery code'); await two.ok(); await two.waitForTimeout(600);
   assert.equal(sql('select count(*) from results'), '4'); await one.reload(); await one.waitForTimeout(500); assert.equal(await one.store('account'), null);
-  await two.act('acpass'); await two.fill1({old: 'secondsecret', pass: 'thirdsecret'}); await two.ok(); await two.text('Password changed');
+  await two.act('acpass'); await two.fill1({old: 'secondsecret', pass: 'thirdsecret', pass2: 'thirdsecret'}); await two.ok(); await two.text('Password changed');
   await two.act('acout'); await two.click('dialog button.danger'); await two.waitForTimeout(500); assert.deepEqual(await two.store('players'), []); assert.equal(sql('select count(*) from players'), '4'); await two.click('main [data-v=account]');
   await two.act('acin'); await two.fill1({name: 'Stephan', pass: 'thirdsecret'}); await two.ok(); await two.text('Signed in as Stephan'); await two.waitForTimeout(400);
   await two.act('acdel'); await two.shot('13-delete'); await two.fill1({pass: 'thirdsecret'}); await two.click('dialog button.danger'); await two.text('Account deleted'); assert.equal(sql('select count(*) from players'), '0');

@@ -732,7 +732,8 @@ const ACT = {
 };
 const moved = name => modal(`<h2>${esc(name)} is ready</h2><p>Your account and profiles are on the new phone. Do you still use this one?</p>`, [['Sign out this phone', () => bg((async () => { await sync(); await A.signOut(); go('settings'); toast('Signed out'); })()), 'primary wide'], ['Keep using both', null, 'ghost wide']]);
 const pause = ms => new Promise(r => setTimeout(r, ms));
-const newPass = () => '<input name="pass" type="password" placeholder="New password, 8+ characters" minlength="8" autocomplete="new-password" required>';
+const newPass = () => '<input name="pass" type="password" placeholder="New password, 8+ characters" minlength="8" autocomplete="new-password" required><input name="pass2" type="password" placeholder="Repeat password" autocomplete="new-password" required>';
+const same = f => { if (f.pass.value !== f.pass2.value) throw Error('The two passwords are not the same'); };
 // "Pixel 8" from the browser's own description, where it tells
 const device = () => /Android [\d.]+; (?!K\))([^;)]+?)(?: Build|\))/.exec(navigator.userAgent)?.[1] || (/Android/.test(navigator.userAgent) ? 'Android phone' : 'Browser');
 const deviceField = () => `<input name="device" value="${esc(device())}" maxlength="30">`;
@@ -757,10 +758,10 @@ const FORMS = {
     addPlayer(online ? await A.createPlayer(uuid(), name) : {id: uuid(), name});
   },
   async ppass(f) { await A.playerPassword(f.pid.value, f.pass.value); toast('Password saved'); },
-  async acnew(f) { const a = await A.registerAccount(f.name.value, f.pass.value, f.code.value, device()); return signedIn(a); },
+  async acnew(f) { same(f); const a = await A.registerAccount(f.name.value, f.pass.value, f.code.value, device()); return signedIn(a); },
   async acin(f) { return signedIn(await A.loginAccount(f.name.value, f.pass.value, device())); },
-  async aclost(f) { return signedIn(await A.recoverAccount(f.name.value, f.code.value, f.pass.value, device())); },
-  async acpass(f) { await A.changePassword(f.old.value, f.pass.value); toast('Password changed'); },
+  async aclost(f) { same(f); return signedIn(await A.recoverAccount(f.name.value, f.code.value, f.pass.value, device())); },
+  async acpass(f) { same(f); await A.changePassword(f.old.value, f.pass.value); toast('Password changed'); },
   async acrec(f) { const c = await A.newRecovery(f.pass.value); return () => showRecovery(c); },
   async acdel(f) { await A.deleteAccount(f.pass.value); view = ['settings']; toast('Account deleted'); },
   async aclinked(f) {
