@@ -42,7 +42,7 @@ const DETAIL = {
   },
   atc(rows, S) {
     const quick = best(rows.filter(r => r.won), s => s.darts, Math.min);
-    return [['Hit rate', pct(S('hits'), S('darts'))], ['Darts per number', fx(S('darts') / S('hits'), 2)], ['Best game', Number.isFinite(quick) ? quick + ' darts' : '–'], ['Darts thrown', S('darts')]];
+    return [['Hit rate', pct(S('hits'), S('darts'))], ['Darts per number', fx(S('darts') / S('hits'), 2)], ['Best game', Number.isFinite(quick) ? thrownN(quick) : '–'], ['Darts thrown', S('darts')]];
   },
   elimination(rows, S) {
     const t = rows.flatMap(r => r.stats.turns || []);
@@ -208,7 +208,7 @@ export function numCompare(mode, series) {   // table plus thin bars in the play
 const top = (rows, k) => { const v = rows.map(r => r.stats[k]).filter(x => x > 0); return v.length ? Math.max(...v) : '–'; };
 const CLOSE = [['Games', r => r.length], ['Wins', r => r.filter(x => x.won).length],
   ['Fastest win', r => { const d = best(r.filter(x => x.won), s => s.darts, Math.min); return Number.isFinite(d) ? d + ' darts' : '–'; }],
-  ['Average win', r => { const w = r.filter(x => x.won); return w.length ? fx(sum(w, 'darts') / w.length, 0) + ' darts' : '–'; }],
+  ['Average win', r => { const w = r.filter(x => x.won); return w.length ? thrownN(fx(sum(w, 'darts') / w.length, 0)) : '–'; }],
   ['Most points scored <small>standard</small>', r => top(r.filter(x => x.stats.cfg?.variant === 'standard'), 'got')],
   ['Most points dealt <small>cut-throat</small>', r => top(r, 'gave')],
   ['Most points taken <small>cut-throat</small>', r => top(r.filter(x => x.stats.cfg?.variant === 'cutthroat'), 'got')]];
@@ -262,7 +262,7 @@ export function recordList(cats) {
   const out = cats.map(({title, sub, list, low, fmt = v => v, unit = '', total}) => {   // total: a running count or rate, so no date and no "new"
     list = list.filter(e => e.v > 0 && Number.isFinite(e.v)).sort((a, b) => (low ? 1 : -1) * (a.v - b.v) || (a.at < b.at ? -1 : 1)).slice(0, 3);
     if (!list.length) return '';
-    const [g, ...rest] = list, val = e => `${fmt(e.v)}${unit ? `<small> ${unit}</small>` : ''}`;
+    const [g, ...rest] = list, val = e => unit === 'darts' ? thrownN(fmt(e.v)) : `${fmt(e.v)}${unit ? `<small> ${unit}</small>` : ''}`;
     return `<div class="rc"><small class="t">${title}${sub ? ` · ${sub}` : ''}</small><span class="gold"><i class="medal m1">1</i>${g.name}${total ? '' : g.at >= wk ? '<em class="new">new</em>' : `<small>${day(g.at)}</small>`}</span><b>${val(g)}</b>
       ${rest.length ? `<small class="rest">${rest.map((e, i) => `<i class="medal m${i + 2}">${i + 2}</i>${e.name} <b>${val(e)}</b>`).join('')}</small>` : ''}</div>`;
   }).filter(Boolean);
