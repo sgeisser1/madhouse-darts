@@ -125,12 +125,13 @@ function cards(s, f, cls = '') {
       : `<div class="card ${on} ${i === L ? 'lead' : ''}">${sticker}<span>${esc(p.name)}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
   }).join('')}</div>`;
 }
+const thrownN = n => `<span class="nd">${DICON.dart}${n}</span>`;   // number of darts, with the dart icon instead of the word
 const avg = p => p.st.darts ? (p.st.pts / p.st.darts * 3).toFixed(1) : '–';
 const MARK = ['', '<i class="m1"></i>', '<i class="m2"></i>', '<i class="m3"></i>'];
 const BOARD = {
-  x01: s => cards(s, p => [p.left, `${avg(p)} avg · ${p.st.legDarts} dart${p.st.legDarts === 1 ? '' : 's'}${s.cfg.legs > 1 ? ` · ${p.legs} leg${p.legs === 1 ? '' : 's'}` : ''}${p.open ? '' : ' · not in'}`, 1 - p.left / s.cfg.start]),
-  shanghai: s => cards(s, p => [p.score, p.st.shanghais ? 'Shanghai!' : 'points']),
-  atc: (s, top = s.cfg.top || 20, n = top + !!s.cfg.bull) => cards(s, p => [p.target > n ? 'Done' : p.target > top ? 'Bull' : p.target, `${p.st.hits} of ${p.st.darts} hit`, (p.target - 1) / n]),
+  x01: s => cards(s, p => [p.left, `${avg(p)} avg · ${thrownN(p.st.legDarts)}${s.cfg.legs > 1 ? ` · ${p.legs} leg${p.legs === 1 ? '' : 's'}` : ''}${p.open ? '' : ' · not in'}`, 1 - p.left / s.cfg.start]),
+  shanghai: s => cards(s, p => [p.score, `${p.st.shanghais ? 'Shanghai!' : 'points'} · ${thrownN(p.st.darts)}`]),
+  atc: (s, top = s.cfg.top || 20, n = top + !!s.cfg.bull) => cards(s, p => [p.target > n ? 'Done' : p.target > top ? 'Bull' : p.target, `${p.st.hits} hit · ${thrownN(p.st.darts)}`, (p.target - 1) / n]),
   doubles: s => cards(s, p => [p.i < s.cfg.targets.length ? label({n: s.cfg.targets[p.i], m: 2}) : 'Done', `${p.st.hits} hit · ${p.i} of ${s.cfg.targets.length}`, p.i / s.cfg.targets.length]),
   bull50: s => cards(s, p => [p.st.co, `out · attempt ${Math.min(p.done + 1, s.cfg.rounds)} of ${s.cfg.rounds}${p.res == null ? '' : ` · last ${p.res ? p.res + ' darts' : 'missed'}`}`, p.done / s.cfg.rounds]),
   checkout: (s, m = s.cfg) => cards(s, p => [p.done < m.rounds ? p.start : p.st.co, p.done < m.rounds ? `to finish · ${p.st.co} out · ${p.done + 1}/${m.rounds}` : `out of ${m.rounds}`, p.done / m.rounds]),
@@ -143,13 +144,13 @@ const BOARD = {
   elimination(s) {   // every opponent ahead carries a sticker: what the thrower has to score to send them back to zero
     const me = s.ps[s.cur], safe = s.cfg.puppy || 0, hot = d => checkout(d, 3 - s.turn.length, 'straight').length;   // red: the gap can be thrown exactly with the darts left
     const shown = p => s.cfg.count === 'up' ? p.score : s.cfg.target - p.score;
-    return cards(s, p => [shown(p), `${p.st.kills} kill${p.st.kills === 1 ? '' : 's'}`, p.score / s.cfg.target,
+    return cards(s, p => [shown(p), `${p.st.kills} kill${p.st.kills === 1 ? '' : 's'} · ${thrownN(p.st.darts)}`, p.score / s.cfg.target,
       p.score > me.score && p.score > safe ? `<em class="stamp ${hot(p.score - me.score) ? 'hot' : ''}">${ICON.elimination}${p.score - me.score}</em>` : '<em class="stamp off"></em>'], 'cols3');
   },
   cricket(s) {   // players down, numbers across: fits any number of players without scrolling
     const nums = fields(s.cfg), H = s.cfg.hits || 3, dead = n => s.ps.every(p => p.marks[n] === H) ? 'dead' : '', pts = s.cfg.variant !== 'noscore';
     return `<table class="cricket ${s.cfg.variant} ${s.ps.length > 4 ? 'many' : ''}" style="--n:${s.ps.length}"><tr><th></th>${nums.map(n => `<th class="${dead(n)}">${n === 25 ? 'B' : n}</th>`).join('')}${pts ? '<th>Pts</th>' : ''}</tr>
-      ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''} ${i === leader(s) ? 'lead' : ''}"><td>${esc(p.name)}<small>${ICON.dart}${p.st.darts}</small></td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}${p.got[n] ? `<small class="got">+${p.got[n]}</small>` : ''}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
+      ${s.ps.map((p, i) => `<tr class="${i === s.cur ? 'on' : ''} ${i === leader(s) ? 'lead' : ''}"><td>${esc(p.name)}<small>${thrownN(p.st.darts)}</small></td>${nums.map(n => `<td class="${dead(n)}">${MARK[p.marks[n] === H ? 3 : p.marks[n]]}${p.got[n] ? `<small class="got">+${p.got[n]}</small>` : ''}</td>`).join('')}${pts ? `<td>${p.score}</td>` : ''}</tr>`).join('')}</table>`;
   },
 };
 const routes = co => `<span class="co"><small>Checkout</small>${co.map(c => `<span class="route">${chips(c)}</span>`).join('<small>or</small>')}</span>`;
@@ -208,6 +209,24 @@ function pad(s, p) {
   }
   return `${turn}<div class="pad m${mult}">${Array.from({length: 20}, (_, i) => num(i + 1)).join('')}${quick(s => [[26, [20, 5, 1]], [29, [19, 7, 3]]].filter(([k]) => s['c' + k]), q => q.length ? miss('w4', 'Miss') + q.map(([k, ns]) => combo(k, ns, q.length > 1 ? '' : 'w3')).join('') + num(25, q.length > 1 ? '' : 'w3') : miss('w5', 'Miss') + num(25, 'w5'))}${mods('w4')}${undo()}</div>`;
 }
+
+// ---------- player card
+const SPORT = {darts: ['Darts', () => dicon()], kicker: ['Kicker', () => ICON.kicker]};
+const date = at => new Date(at).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
+// One player's rated games in one sport: {r: rating now, hist, games: [{k, at, name, sub, won, d}], newest first}
+function career(p, k) {
+  if (k === 'kicker') {
+    const ms = K.matches(db.results), {R, hist, delta} = K.ratings(ms), nm = (m, ids) => ids.map(id => esc(m.names?.[id] || '?')).join(' & ');
+    return {r: R[p.id], hist: hist[p.id] || [], games: ms.map(m => [m, K.side(m, p.id)]).filter(x => x[1]).reverse().map(([m, x]) => ({k, at: m.at, name: `${x.gf} : ${x.ga}`, sub: `${x.mates.length ? `with ${nm(m, x.mates)} ` : ''}vs ${nm(m, x.opps)}`, won: x.won, d: delta.get(m.id)[p.id]}))};
+  }
+  const gs = E.games(db.results), {R, hist, delta} = E.ratings(gs);
+  return {r: R[p.id], hist: hist[p.id] || [], games: gs.map(g => [g, g.rows.find(r => r.player_id === p.id)]).filter(x => x[1]).reverse().map(([g, r]) => ({k, at: g.at, name: MODES[g.mode].name, sub: `vs ${(r.stats.vs || []).filter(n => n !== p.name).map(esc).join(', ')}`, won: r.won, d: delta.get(g.id)[p.id]}))};
+}
+const gauge = r => `<u class="gauge l${E.level(r)}"><s style="width:${Math.round(E.progress(r)[0] * 100)}%"></s></u>`;
+const toNext = r => E.level(r) === 10 ? 'top level' : `${E.progress(r)[1]} to level ${E.level(r) + 1}`;
+const ladder = rs => `<h3>Levels</h3><div class="ladder">${Array.from({length: 10}, (_, i) => `<span class="${rs.some(r => r != null && E.level(r) === i + 1) ? 'here' : ''}"><i class="lvl l${i + 1}">${i + 1}</i>${i ? 850 + 50 * i : 0}</span>`).join('')}</div>`;
+const played = gs => gs.map(g => `<li>${SPORT[g.k][1]()}<span>${g.name}${g.won ? ' <em>won</em>' : ''}<small>${date(g.at)} · ${g.sub}</small></span><b class="${g.d >= 0 ? 'up' : 'down'}">${g.d >= 0 ? '+' : '−'}${Math.abs(Math.round(g.d))}</b></li>`).join('');
+const cardHead = p => `<h2>${esc(p.name)}<small>${p.token ? 'Cloud profile' : 'This device only'}</small></h2>`;
 
 // ---------- views
 const modeList = training => Object.entries(MODES).filter(([, m]) => !m.training === !training && !m.hidden).map(([k, m]) => `<button class="mode" style="--c:var(--${TINT[k]})" data-act="setup" data-mode="${k}"><i>${ICON[k]}</i><span><b>${m.name}</b><small>${m.desc}</small></span>${ICON.next}</button>`).join('');
@@ -303,10 +322,10 @@ const VIEWS = {
   players: () => `${bar('Players')}<main>
     <div class="row"><button class="primary" data-act="newp">${ICON.plus}Create player</button><button data-act="loadp" ${cloud() ? '' : 'disabled'}>Load player</button></div>
     ${cloud() ? '' : '<p class="mute">Cloud sync is off: new players stay on this device and results wait here until you switch it back on in Settings.</p>'}
-    <ul class="list">${db.players.map(p => {
+    <ul class="list">${(all => db.players.map(p => {
       const wait = p.token ? db.results.filter(r => r.player_id === p.id && !r.synced).length : 0;
-      return `<li data-act="pmenu" data-id="${p.id}"><span>${esc(p.name)}<small>${p.token ? 'Cloud profile' : 'This device only'}</small></span>${wait ? `<em class="tag">${wait} not synced</em>` : ''}${ICON.next}</li>`;
-    }).join('')}</ul>
+      return `<li data-act="pmenu" data-id="${p.id}"><span>${esc(p.name)}<small>${wait ? `${wait} not synced` : p.token ? 'Cloud profile' : 'This device only'}</small></span>${Object.keys(SPORT).map(k => { const r = all[k].R[p.id]; return `<div class="pill ${r == null ? 'off' : ''}">${SPORT[k][1]()}${r == null ? '<b>–</b>' : `${E.badge(r)}<b>${Math.round(r)}</b>`}</div>`; }).join('')}</li>`;
+    }).join(''))({darts: E.ratings(E.games(db.results)), kicker: K.ratings(K.matches(db.results))})}</ul>
     </main>${nav('players')}`,
 
   records: () => `${bar('Records', '', 1)}<main>${kick() ? K.records() : records(db.players.map(p => ({id: p.id, name: esc(p.name)})), db.results, r => MODES[r.mode] && !MODES[r.mode].training)}</main>${nav('records')}`,
@@ -567,7 +586,19 @@ const ACT = {
   spl(d) { const s = pick.players, i = s.indexOf(d.id); i < 0 ? s.push(d.id) : s.length > 1 && s.splice(i, 1); render(); },
   smode(d) { pick.mode = d.mode; render(); },
   sdays(d) { pick.days = +d.d; render(); },
-  pmenu(d) {
+  pmenu(d) {   // player card: both ratings, the levels, the latest games; a tap on a sport opens its details
+    const p = db.players.find(x => x.id === d.id), c = Object.keys(SPORT).map(k => [k, career(p, k)]), last = c.flatMap(x => x[1].games).sort((a, b) => a.at < b.at ? 1 : -1).slice(0, 4);
+    modal(`<div class="pcard">${cardHead(p)}<div class="two">${c.map(([k, {r, games: g}]) => `<button type="button" data-act="pcareer" data-id="${p.id}" data-k="${k}"><span>${SPORT[k][1]()}${SPORT[k][0]}</span>${r == null ? '<i class="lvl">–</i><b>–</b><small>no rated games yet</small>'
+      : `${E.badge(r)}<b>${Math.round(r)}</b>${gauge(r)}<small>${toNext(r)}</small><small>${g.length} game${g.length === 1 ? '' : 's'} · ${Math.round(g.filter(x => x.won).length / g.length * 100)}% won</small>`}</button>`).join('')}</div>
+      ${ladder(c.map(x => x[1].r))}${last.length ? `<h3>Last rated games</h3><ul class="played">${played(last)}</ul>` : ''}</div>`, [['Close', null, 'primary wide'], ['Manage profile', () => ACT.pmanage(d), 'ghost wide']]);
+  },
+  pcareer(d) {   // one sport in detail: rating curve and every rated game
+    const p = db.players.find(x => x.id === d.id), {r, hist, games: g} = career(p, d.k);
+    modal(`<div class="pcard" data-id="${p.id}">${cardHead(p)}<div class="seg">${Object.keys(SPORT).map(k => `<button type="button" class="${k === d.k ? 'on' : ''}" data-act="pcareer" data-id="${p.id}" data-k="${k}">${SPORT[k][1]()}${SPORT[k][0]}</button>`).join('')}</div>
+      ${r == null ? '<p>No rated games yet.</p>' : `<div class="big">${E.badge(r)}<div><b>${Math.round(r)}</b>${gauge(r)}<small>${toNext(r)} · peak ${Math.round(Math.max(...hist))}</small></div></div>${chart(hist, d.k === 'darts' ? 'games' : 'matches')}`}
+      ${ladder([r])}${g.length ? `<h3>Rated games <small>${g.length}</small></h3><ul class="played all">${played(g)}</ul>` : ''}</div>`, [['Back', () => ACT.pmenu(d), 'primary wide']]);
+  },
+  pmanage(d) {
     const p = db.players.find(x => x.id === d.id), n = new Set(db.results.filter(r => r.player_id === p.id).map(r => r.game_id)).size, off = p.token && !cloud();
     modal(`<h2>${esc(p.name)}</h2><p>${p.token ? 'Cloud profile' : 'This device only'} · ${n} game${n === 1 ? '' : 's'} played</p><div class="stack">
       ${p.token ? '' : `<button type="button" data-act="cloudify" data-id="${p.id}" ${cloud() ? '' : 'disabled'}>Add password</button>`}
@@ -688,6 +719,8 @@ document.addEventListener('contextmenu', e => (db.settings.fb || e.target.closes
 // Back: Android's back gesture (swipe in from the edge) or button closes an open popup first, then goes one view back, and leaves the app from the menu.
 // In a browser a swipe from the left edge to the right closes popups the same way.
 function back(popupsOnly) {
+  const sub = $('dialog[open] .pcard[data-id]');   // details of a player card: back to the card
+  if (sub) return ACT.pmenu(sub.dataset);
   if (dlg.open) return dlg.close();
   if (fb.pop) return fbClose();
   if (popupsOnly) return;

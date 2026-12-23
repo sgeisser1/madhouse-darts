@@ -72,5 +72,7 @@ export function chances(R, ids) {
 // Levels 1–10 like on FACEIT: steps of 50 rating points, a new player (1000) starts at level 4, level 10 from 1300.
 export const level = r => Math.max(1, Math.min(10, Math.floor((r - 850) / 50) + 1));
 export const badge = r => r == null ? '' : `<i class="lvl l${level(r)}">${level(r)}</i>`;
+// Where a rating stands in its level: [share of the way to the next one 0–1, points missing]
+export const progress = r => { const to = 850 + 50 * level(r); return level(r) === 10 ? [1, 0] : [Math.max(0, 1 - (to - r) / 50), Math.ceil(to - r)]; };
 // Players whose level went up between two rating tables: [[id, new level]].
 export const ups = (before, after, ids) => ids.filter(id => after[id] != null && level(after[id]) > level(before[id] ?? 1000)).map(id => [id, level(after[id])]);

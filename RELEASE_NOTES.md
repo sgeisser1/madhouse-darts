@@ -11,6 +11,12 @@ Newest on top. The release workflow publishes the section of the current build.
 - New: pick several players at once, then OK
 - Rating now counts every match: Shanghai, Around the Clock and Elimination too. All games weigh the same, so ratings have changed
 - Vibration: hint in Settings if your phone has Touch feedback switched off
+- Darts thrown per player now show with a small dart icon, also in Shanghai and Elimination
+
+**Players**
+- New: Darts and Kicker rating with level next to every name
+- New: tap a player for the player card with both ratings, all levels and the latest games; tap Darts or Kicker for the rating curve and every rated game
+- Reset, remove and delete are now under Manage profile
 
 ## Build 59 · v1.58
 

@@ -30,13 +30,13 @@ export function side(m, id) {
 // Elo from 1000; a team plays at the mean of its players; the margin scales the change (×0.75 at one goal up to ×1.25 at 10–0).
 // Also returns each player's peak [rating, date] and the winners' chance before each match (upsets).
 export function ratings(ms) {
-  const R = {}, hist = {}, peak = {}, odds = new Map(), r = id => R[id] ?? 1000, mean = t => t.reduce((a, id) => a + r(id), 0) / t.length;
+  const R = {}, hist = {}, peak = {}, odds = new Map(), delta = new Map(), r = id => R[id] ?? 1000, mean = t => t.reduce((a, id) => a + r(id), 0) / t.length;
   for (const m of ms) {
     const {teams, goals: [a, b]} = m, e = 1 / (1 + 10 ** ((mean(teams[1]) - mean(teams[0])) / 400)), d = 24 * (.75 + .5 * Math.abs(a - b) / Math.max(a, b, 1)) * ((a > b) - e);
-    odds.set(m, a > b ? e : 1 - e);
+    odds.set(m, a > b ? e : 1 - e); delta.set(m.id, Object.fromEntries(teams.flatMap((t, i) => t.map(id => [id, i ? -d : d]))));
     teams.forEach((t, i) => t.forEach(id => { R[id] = r(id) + (i ? -d : d); (hist[id] ||= [1000]).push(R[id]); if (R[id] > (peak[id]?.[0] ?? 1000)) peak[id] = [R[id], m.at]; }));
   }
-  return {R, hist, peak, odds};
+  return {R, hist, peak, odds, delta};
 }
 // Before a match: each player's rating, the teams' mean and team 1's chance to win.
 export function forecast(slots = kcfg().slots, R = ratings(matches(db.results)).R) {

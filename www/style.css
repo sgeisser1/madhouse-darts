@@ -420,3 +420,22 @@ dialog .row .n5 { flex: 1 1 calc(20% - 8px); padding-inline: 0; }
 .hint.solo:empty { visibility: hidden; }   /* keeps its place, so nothing jumps when a checkout appears */
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 55dvh; overflow-y: auto; }
 .card .now.now > b { font-size: 1.1rem; margin-top: 2px; } .cols3 .rowp.on:has(.now) > b { border: 0; }
+/* Number of darts with the dart icon */
+.nd { white-space: nowrap; } .nd svg { width: 14px; height: 14px; vertical-align: -3px; margin-right: 2px; }
+/* Players: both ratings in fixed columns */
+.pill { flex: none; width: 98px; display: flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 99px; font-variant-numeric: tabular-nums; }
+.pill svg { width: 16px; height: 16px; color: var(--mute); } .pill .lvl { flex: none; margin: 0; } .pill b { flex: 1; text-align: right; font-size: .92rem; } .pill.off { color: var(--mute); }
+.list li:has(.pill) > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .list li:has(.pill) { gap: 6px; }
+/* Player card */
+.pcard { display: flex; flex-direction: column; gap: 12px; } .pcard h2 { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; } .pcard h3 { margin: 2px 0 -4px; }
+.pcard h2 small { font: 400 .8rem system-ui; letter-spacing: 0; text-transform: none; color: var(--mute); } .pcard .lvl { margin: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .two button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding: 12px; background: none; border: 1px solid var(--line); }
+.two span { display: flex; align-items: center; gap: 6px; } .two .lvl { font-size: 1.7rem; border-width: 3px; margin: 2px 0; } .two b { font: 800 1.5rem/1 var(--display); } .two small, .big small { color: var(--mute); font: 400 .78rem system-ui; letter-spacing: 0; text-transform: none; }
+.gauge { width: 100%; height: 5px; border-radius: 9px; background: var(--line); overflow: hidden; text-decoration: none; color: #c9ccd1; } .gauge s { display: block; height: 100%; background: currentColor; }
+.gauge.l2, .gauge.l3 { color: #1ce400; } .gauge:is(.l4, .l5, .l6, .l7) { color: #ffc800; } .gauge:is(.l8, .l9) { color: #ff6309; } .gauge.l10 { color: #fe1f00; } .gauge { display: block; }
+.ladder { display: flex; justify-content: space-between; } .ladder span { display: grid; justify-items: center; gap: 4px; font: 500 .6rem system-ui; color: var(--mute); } .ladder .lvl { font-size: .8rem; opacity: .35; } .ladder .here { color: var(--text); font-weight: 700; } .ladder .here .lvl { opacity: 1; }
+.big { display: flex; align-items: center; gap: 16px; } .big > .lvl { font-size: 2.3rem; border-width: 3px; } .big div { flex: 1; display: grid; gap: 6px; } .big b { font: 800 2.1rem/1 var(--display); }
+.played { list-style: none; margin: 0; padding: 0; } .played li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); } .played li:first-child { border: 0; }
+.played svg { width: 18px; height: 18px; color: var(--mute); } .played span { flex: 1; min-width: 0; font-size: .92rem; } .played small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }
+.played em { font: 600 .75rem system-ui; color: var(--good); } .played b { font-variant-numeric: tabular-nums; } .played .up { color: var(--good); } .played .down { color: var(--bad); }
+.played.all { max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; } .pcard .chart { margin: 0; } .pcard .plot svg { height: 70px; }
