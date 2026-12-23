@@ -4,7 +4,8 @@ Newest on top. The release workflow publishes the section of the current build. 
 
 ## Build 62 · v1.61
 
-- New: inbox on the menu. A dot tells you when a new build is out, with what is new and a download button. A banner shows up only for important builds or after a week
+- New: inbox on top of the Settings, with new builds and replies to your feedback. The red dot on Settings tells you when something is waiting
+- New builds: see what is new and download from the inbox. A banner on the menu shows up only for important builds or after a week
 - New cloud profiles need an invite code. Existing profiles and players on this device only work as before
 - Safer login: ten wrong passwords lock a name for 15 minutes
 - Cricket stats: dart icon for the fastest win too

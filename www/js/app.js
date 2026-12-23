@@ -101,7 +101,7 @@ const DICON = {
 };
 const dicon = () => DICON[db.settings.dicon] || DICON.dart;
 const sports = () => `<div class="sport">${[['darts', dicon(), 'Darts'], ['kicker', ICON.kicker, 'Kicker']].map(([k, i, l]) => `<button class="${(db.settings.sport || 'darts') === k ? 'on' : ''}" data-act="sport" data-k="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</div>`;
-const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['records', 'Records'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}${v === 'settings' && fbNew() ? '<i class="dot"></i>' : ''}</button>`).join('')}</nav>`;
+const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['records', 'Records'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}${v === 'settings' && inbox().length ? '<i class="dot"></i>' : ''}</button>`).join('')}</nav>`;
 const bar = (title, back, sw) => `<header class="bar">${back ? `<button class="ghost" data-act="go" data-v="${back}">${ICON.back}</button>` : ''}<h2>${title}</h2>${sw ? sports() : ''}</header>`;
 
 // ---------- game screen pieces
@@ -245,15 +245,19 @@ function eloUpdate(g) {
   if (!d) return '';
   return `<div class="elo"><small>Rating</small>${[...g.players].sort((a, b) => d[b.id] - d[a.id]).map(p => `<span><b>${esc(p.name)}</b>${E.badge(R[p.id])}${Math.round(R[p.id])}<em class="${d[p.id] >= 0 ? 'up' : 'down'}">${d[p.id] >= 0 ? '+' : '−'}${Math.abs(Math.round(d[p.id]))}</em></span>`).join('')}</div>`;
 }
-// Inbox: things that wait for the user, each {act, icon, title, text}. The dot on the menu's inbox button means it is not empty.
-const inbox = () => { const u = U.offer(); return u ? [{act: 'update', icon: ICON.get, title: `Build ${u.build} available`, text: 'Tap to see what is new'}] : []; };
-const letter = (m, end) => `<button type="button" class="mode mail" data-act="${m.act}"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span>${end}</button>`;
+// Inbox, on top of the Settings: things that wait for the user, each {act, id, icon, title, text}. The red dot on Settings means it is not empty.
+const inbox = () => {
+  const u = U.offer();
+  return [...(u ? [{act: 'update', icon: ICON.get, title: `Build ${u.build} available`, text: 'Tap to see what is new'}] : []),
+    ...(fb.list || []).filter(t => unread(t) > 0).map(t => ({act: 'fbthread', id: t.id, icon: ICON.chat, title: 'Reply to your feedback', text: esc(t.text.length > 50 ? t.text.slice(0, 50) + '…' : t.text)}))];
+};
+const letter = (m, end) => `<button type="button" class="mode mail" data-act="${m.act}" data-id="${m.id || ''}"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span>${end}</button>`;
 const upd = () => U.loud() ? `<div class="loud">${letter(inbox()[0], '')}<button class="ghost" data-act="updx" aria-label="Close">${ICON.x}</button></div>` : '';
 const codeField = () => `<input name="code" value="${esc(db.settings.invite || '')}" placeholder="Invite code" maxlength="20" autocomplete="off" autocapitalize="characters">`;
 
 const VIEWS = {
   home() {
-    const head = `<header class="bar"><h1><em>Mad</em>house</h1><button class="ghost box ${inbox().length ? 'dot' : ''}" data-act="inbox" aria-label="Inbox">${ICON.inbox}</button>${sports()}</header><main>${upd()}`;
+    const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>${upd()}`;
     if (kick()) return `${head}${db.players.length ? K.play() : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}</main>
       <footer><button class="primary" data-act="klog" ${K.ready() ? '' : 'disabled'}>${K.ready() ? `Log ${K.state.goals.join(' : ')}` : 'Pick players and score'}</button></footer>${nav('home')}`;
     return `${head}
@@ -387,6 +391,8 @@ const VIEWS = {
   settings: () => {   // general app settings, then darts, then kicker
     const seg = (list, on, act) => `<div class="seg">${list.map(([k, l]) => `<button class="${on === k ? 'on' : ''}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
     return `${bar('Settings')}<main>
+    <h2 class="sec">${ICON.inbox}Inbox</h2>
+    ${inbox().map(m => letter(m, ICON.next)).join('') || '<small>Nothing new.</small>'}
     <h2 class="sec">${ICON.settings}General</h2>
     <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
     <h3>Feedback mode <small>long press anywhere to report a bug or an idea</small></h3>${seg([[true, 'On'], [false, 'Off']], !!db.settings.fb, 'fbset')}
@@ -497,7 +503,6 @@ const ACT = {
   importp: () => sheet('import', 'Load a group', `<p>Load several cloud profiles at once: one per line, name and password separated by a comma.</p>
     <textarea name="list" rows="8" placeholder="Name,Password" autocomplete="off" spellcheck="false" required></textarea>
     <a class="quiet" data-act="loadp">Load a single player</a>`, 'Load'),
-  inbox: () => modal(`<h2>Inbox</h2>${inbox().map(m => letter(m, ICON.next)).join('') || '<p>Nothing new.</p>'}`, [['Close', null, 'ghost wide']]),
   updx() { U.close(); render(); },
   update() {
     const u = U.offer();
@@ -782,7 +787,7 @@ const checkVersion = () => cloud() && appInfo().then(a => {
   else if (CHANNEL === 'play' && BUILD < a.latest_build) toast('A new version is waiting in the Play Store');
 }).catch(() => {});
 
-const checkUpdate = () => U.check().then(yes => yes && view[0] === 'home' && render()).catch(() => {});
+const checkUpdate = () => U.check().then(yes => yes && $('nav') && !dlg.open && render()).catch(() => {});
 document.addEventListener('visibilitychange', () => document.hidden || checkUpdate());
 
 render();
