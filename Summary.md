@@ -336,7 +336,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Für später (Wunsch Stephan): vier QR-Codes, gescannt mit der Handykamera: Gruppe beitreten (Etappe 3), eigenes Konto auf neuem Handy (Etappe 2), Profil übergeben (Etappe 3), als Gast auf fremdem Handy spielen (Etappe 3, auch ohne Gruppe; Resultat muss zu beiden). Jeder führt direkt an die richtige Stelle in der App. Für die Inbox zuerst Entwürfe zeigen.
 - **23.12.2026:** Build 62 veröffentlicht. Tägliches Backup läuft im privaten Repo `madhouse-backup`, erstes Backup geprüft (5 Tabellen). `SUPABASE_DB_URL` muss in beiden Repos die Adresse vom Session pooler sein (die direkte läuft nur über IPv6).
 
-## v1.62 / Build 63 — Etappe 2: Konten (noch nicht veröffentlicht)
+## v1.62 / Build 63 — Etappe 2: Konten
 - **Konto** (`accounts`): Name + Passwort (8+), nur mit Einladungscode; verwaltet beliebig viele Profile (`players.account_id`, höchstens 100). Settings → Account.
 - **Schlüssel pro Handy** (`devices`, nur als SHA-256 gespeichert). Abmelden eines Handys nimmt die Profile dort weg; nicht hochgeladene Resultate warten auf die nächste Anmeldung. Neues Passwort oder Notfallcode meldet alle anderen ab.
 - **QR-Code fürs neue Handy:** `docs/open.html#link=<code>` → Knopf öffnet `madhouse://link/<code>`; einmalig, 10 Minuten, altes Handy bestätigt (`link_start/claim/answer`) und wird gefragt, ob es abgemeldet werden soll. Heisst überall „Move to a new phone“.
@@ -346,3 +346,4 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Profil-Passwort bleibt bis Etappe 3 der Weg, ein Profil auf ein fremdes Handy zu laden (*Password for other phones*).
 - `test/account.e2e.sh` spielt alles mit zwei Browsern gegen eine lokale Datenbank durch. `database.yml` führt das Schema neu in einer Transaktion aus.
 - `www/js/qr.js`: qrcode-generator 2.0.4 (MIT), wird erst beim Anzeigen geladen.
+- **23.12.2026:** Build 63 veröffentlicht, Backup direkt davor. Offen: Stephan erstellt sein Konto, dann die 19 Profile zuweisen.
