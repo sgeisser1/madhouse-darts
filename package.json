@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node --test test/engine.test.mjs test/kicker.test.mjs test/elo.test.mjs test/stats.test.mjs && node test/smoke.mjs",
+    "test": "node --test test/engine.test.mjs test/kicker.test.mjs test/elo.test.mjs test/stats.test.mjs test/update.test.mjs && node test/smoke.mjs",
     "apk": "cap sync android && cd android && ./gradlew assembleRelease",
     "aab": "cap sync android && cd android && ./gradlew bundleRelease"
   },

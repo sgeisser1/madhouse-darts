@@ -41,9 +41,12 @@ jobs:
         run: |
           exec > >(tee -a "$RUNNER_TEMP/ci.log") 2>&1; echo "== Build"
           npx cap sync android
-          cd android && bash ./gradlew assembleRelease bundleRelease -q
-          cp app/build/outputs/apk/release/app-release.apk ../Madhouse.apk
-          cp app/build/outputs/bundle/release/app-release.aab ../Madhouse.aab
+          (cd android && bash ./gradlew assembleRelease -q)
+          cp android/app/build/outputs/apk/release/app-release.apk Madhouse.apk
+          sed -i "s/CHANNEL = 'apk'/CHANNEL = 'play'/" www/js/config.js && grep -q "CHANNEL = 'play'" www/js/config.js   # the store build has no update banner
+          npx cap sync android
+          (cd android && bash ./gradlew bundleRelease -q)
+          cp android/app/build/outputs/bundle/release/app-release.aab Madhouse.aab
       - name: GitHub release
         if: env.KEYSTORE_BASE64 != ''
         shell: bash

@@ -2,6 +2,13 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 62 · v1.61
+
+- New: the menu shows a banner when a new build is out, with what is new and a download button
+- New cloud profiles need an invite code. Existing profiles and players on this device only work as before
+- Safer login: ten wrong passwords lock a name for 15 minutes
+- Cricket stats: dart icon for the fastest win too
+
 ## Build 61 · v1.60
 
 - Minimal design: levels and rating bars now use the soft colours of the theme

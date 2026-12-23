@@ -325,3 +325,11 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Regel von Stephan: Release nur auf ausdrückliches „release“, eine Design-Auswahl ist keine Freigabe.
 - **X01-Stats:** „Best leg“ je Startpunktzahl (`bestLegs` in `stats.js`), nur für beendete Legs; `compare` zeigt die Zeilen aller Spieler, sortiert. Records um 170 ergänzt. Neue Tests in `test/stats.test.mjs`. (Out-Regel wird nicht getrennt.)
 - Dart-Icon statt „darts“ auch bei Best leg und in den Records; `DART`/`thrownN` liegen jetzt in `stats.js`.
+
+## v1.61 / Build 62 (2026-12-23) — Etappe 1: Absichern (noch nicht veröffentlicht)
+- Konzept (Whiteboard „Madhouse: Profile, Gruppen und Geräte“): Variante D, jedes Profil hat genau einen Betreuer; Gruppen geben Handys nur Spielrechte; Cloud nur mit Einladung; ein globales Elo je Sportart, Spiele gegen Gäste zählen sofort; 2FA freiwillig. Etappen: 1 Absichern, 2 Konten, 3 Gruppen, 4 Elo/Statistik, 5 Store-reif.
+- **Einladungscode:** Tabelle `invites`, `register_player(…, p_code)`; Codes mit `tools/invite.mjs`. Ältere Apps bekommen beim Anlegen eine Meldung, alles andere läuft weiter.
+- **Login-Sperre:** 10 Fehlversuche je Name in 15 Minuten (`login_fails`). Fehler kommt über `response.status` statt `raise`, sonst würde der Zähler zurückgerollt.
+- **Update-Banner:** `www/js/update.js`, fragt GitHub höchstens alle 6 Stunden. `CHANNEL` = `apk` oder `play`; `release.yml` baut das AAB mit `play` (kein Banner, Play-Regel).
+- **Backup:** `tools/backup.yml` gehört in ein privates Repo mit Secret `SUPABASE_DB_URL`; Artefakte 30 Tage (kein Commit, damit gelöschte Daten wirklich verschwinden).
+- `test/db.sh` testet das Schema lokal mit Postgres + PostgREST, mit `OLD=<commit>` auch als Upgrade.

@@ -2,7 +2,8 @@ import {MODES, replay, checkout, shuffle, label, val, fields} from './engine.js'
 import {SETS} from './training.js';
 import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, deleteGame, appInfo, sendFeedback, replyFeedback, myFeedback} from './store.js';
 import * as K from './kicker.js';
-import {BUILD, SITE, STORE} from './config.js';
+import {BUILD, CHANNEL, SITE, STORE} from './config.js';
+import * as U from './update.js';
 import {announce, eliminated, native} from './voice.js';
 import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare, byClose, records, chart, DART, thrownN} from './stats.js';
 import * as E from './elo.js';
@@ -64,6 +65,7 @@ const ICON = {
   back: svg('<path d="m15 5-7 7 7 7"/>'), next: svg('<path d="m9 5 7 7-7 7"/>'),
   up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
+  get: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
   voice: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
   mute: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/>'),
@@ -242,9 +244,12 @@ function eloUpdate(g) {
   if (!d) return '';
   return `<div class="elo"><small>Rating</small>${[...g.players].sort((a, b) => d[b.id] - d[a.id]).map(p => `<span><b>${esc(p.name)}</b>${E.badge(R[p.id])}${Math.round(R[p.id])}<em class="${d[p.id] >= 0 ? 'up' : 'down'}">${d[p.id] >= 0 ? '+' : '−'}${Math.abs(Math.round(d[p.id]))}</em></span>`).join('')}</div>`;
 }
+const upd = () => { const u = U.offer(); return u ? `<button class="mode upd" data-act="update"><i>${ICON.get}</i><span><b>Build ${u.build} available</b><small>Tap to see what is new</small></span>${ICON.next}</button>` : ''; };
+const codeField = () => `<input name="code" value="${esc(db.settings.invite || '')}" placeholder="Invite code" maxlength="20" autocomplete="off" autocapitalize="characters">`;
+
 const VIEWS = {
   home() {
-    const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>`;
+    const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>${upd()}`;
     if (kick()) return `${head}${db.players.length ? K.play() : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}</main>
       <footer><button class="primary" data-act="klog" ${K.ready() ? '' : 'disabled'}>${K.ready() ? `Log ${K.state.goals.join(' : ')}` : 'Pick players and score'}</button></footer>${nav('home')}`;
     return `${head}
@@ -479,8 +484,8 @@ const ACT = {
   tick(d, el) { picked = picked.includes(d.id) ? picked.filter(id => id !== d.id) : [...picked, d.id]; el.classList.toggle('on'); },   // new ones join at the end, taken over with OK
   newp: () => sheet('create', 'Create player', `<input name="name" placeholder="Name" maxlength="16" required>
     <div class="kind"><label><input type="radio" name="kind" value="cloud" ${cloud() ? 'checked' : 'disabled'}>Cloud profile</label><label><input type="radio" name="kind" value="local" ${cloud() ? '' : 'checked'}>This device only</label></div>
-    <input name="pass" type="password" placeholder="Password, 4+ characters" autocomplete="off">
-    <small class="cloudy">Stats are saved online. Load this player on any device with name and password.</small>
+    <input name="pass" type="password" placeholder="Password, 4+ characters" autocomplete="off">${codeField()}
+    <small class="cloudy">Stats are saved online. Load this player on any device with name and password. New cloud profiles are by invitation only.</small>
     <small class="localy">Stats stay on this device and are gone if the app is removed.</small>`, 'Create'),
   loadp: () => sheet('load', 'Load player', `<p>Bring a cloud profile onto this device.</p><input name="name" placeholder="Name" maxlength="16" required>
     <input name="pass" type="password" placeholder="Password" autocomplete="off" required>
@@ -488,6 +493,11 @@ const ACT = {
   importp: () => sheet('import', 'Load a group', `<p>Load several cloud profiles at once: one per line, name and password separated by a comma.</p>
     <textarea name="list" rows="8" placeholder="Name,Password" autocomplete="off" spellcheck="false" required></textarea>
     <a class="quiet" data-act="loadp">Load a single player</a>`, 'Load'),
+  update() {
+    const u = U.offer();
+    modal(`<h2>Build ${u.build} available</h2>${u.notes.length ? `<ul class="news">${u.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<p>Download, open the file, tap Install. Players and stats stay.</p>`,
+      [['Download', () => window.open(U.APK, '_system'), 'primary wide'], ['Skip this build', () => { U.skip(u.build); render(); }, 'ghost wide']]);
+  },
   closedlg: () => dlg.close(),
   go2: d => go(...d.v.split(',')),
   random() { db.setup.random = !db.setup.random; save('setup'); render(); },
@@ -630,19 +640,28 @@ const ACT = {
   },
   cloudify(d) {
     const p = db.players.find(x => x.id === d.id);
-    modal(`<h2>Password for ${esc(p.name)}</h2><p>Turns this into a cloud profile you can load on other devices.</p><input type="password" placeholder="Password, 4+ characters">`,
-      [['Cancel'], ['Save', pass => bg((async () => { addPlayer(await register(p.id, p.name, pass)); await sync(); toast('Cloud profile created'); })()), 'primary']]);
+    sheet('cloudify', `Password for ${esc(p.name)}`, `<p>Turns this into a cloud profile you can load on other devices.</p><input type="hidden" name="pid" value="${p.id}">
+      <input name="pass" type="password" placeholder="Password, 4+ characters" autocomplete="off" required>${codeField()}`, 'Save');
   },
 };
 
+const signUp = (id, name, f) => {
+  if (f.pass.value.length < 4) throw Error('Password needs 4+ characters');
+  if (!f.code.value.trim()) throw Error('A new cloud profile needs an invite code');
+  return register(id, name, f.pass.value, f.code.value);
+};
 const FORMS = {
   async feedback(f) { await sendFeedback(f.who.value || null, f.kind.value, f.text.value, fb.ctx); toast('Thanks! Feedback sent'); fb.list = null; loadFb(); },
   async fbreply(f) { await replyFeedback(f.dataset.id, f.text.value); fb.list = await myFeedback(); },
   async create(f) {
     const name = f.name.value.trim(), online = f.kind.value === 'cloud';
     if (taken(name)) throw Error('Name already on this device');
-    if (online && f.pass.value.length < 4) throw Error('Password needs 4+ characters');
-    addPlayer(online ? await register(uuid(), name, f.pass.value) : {id: uuid(), name});
+    addPlayer(online ? await signUp(uuid(), name, f) : {id: uuid(), name});
+  },
+  async cloudify(f) {
+    const p = db.players.find(x => x.id === f.pid.value);
+    addPlayer(await signUp(p.id, p.name, f)); toast('Cloud profile created');
+    sync().then(render).catch(e => toast(e.message));
   },
   async import(f) {   // loads existing profiles only: a typo must never create a new one
     const rows = f.list.value.split('\n').map(l => l.split(/[,;\t]/).map(x => x.trim())).filter(r => r[0]), missing = [];
@@ -753,11 +772,15 @@ document.addEventListener('toggle', e => { if (e.target.id === 'adv') adv = e.ta
 // A build that is too old for the database gets a blocking notice; a newer one in the store gets a hint.
 const checkVersion = () => cloud() && appInfo().then(a => {
   if (!a) return;
-  if (BUILD < a.min_build) { modal(`<h2>Update needed</h2><p>${esc(a.message || 'This version of Madhouse is too old. Please update it in the Play Store.')}</p>`, [['Open Play Store', () => { window.open(STORE, '_system'); checkVersion(); }, 'primary']]); dlg.oncancel = e => e.preventDefault(); }
-  else if (BUILD < a.latest_build) toast('A new version is waiting in the Play Store');
+  if (BUILD < a.min_build) { modal(`<h2>Update needed</h2><p>${esc(a.message || 'This version of Madhouse is too old. Please update it.')}</p>`, [['Update', () => { window.open(CHANNEL === 'play' ? STORE : U.APK, '_system'); checkVersion(); }, 'primary']]); dlg.oncancel = e => e.preventDefault(); }
+  else if (CHANNEL === 'play' && BUILD < a.latest_build) toast('A new version is waiting in the Play Store');
 }).catch(() => {});
+
+const checkUpdate = () => U.check().then(yes => yes && view[0] === 'home' && render()).catch(() => {});
+document.addEventListener('visibilitychange', () => document.hidden || checkUpdate());
 
 render();
 checkVersion();
+checkUpdate();
 sync().then(() => view[0] === 'stats' && render()).catch(() => {});
 if (db.settings.fb) loadFb();

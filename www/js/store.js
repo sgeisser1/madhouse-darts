@@ -34,7 +34,8 @@ async function api(path, body) {
   return j;
 }
 
-export const register = (id, name, pass) => api('rpc/register_player', {p_id: id, p_name: name, p_pass: pass});
+export const register = (id, name, pass, code) => api('rpc/register_player', {p_id: id, p_name: name, p_pass: pass, p_code: code.trim()})
+  .then(p => { db.settings.invite = code.trim(); save('settings'); return p; });   // a code for several players stays filled in
 export const resetCloud = p => api('rpc/reset_results', {p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the reset update first' : e.message); });
 export const deleteCloud = p => api('rpc/delete_player', {p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the delete update first' : e.message); });
 export const deleteGame = (g, p) => api('rpc/delete_game', {p_game: g, p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the delete update first' : e.message); });

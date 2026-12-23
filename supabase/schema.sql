@@ -31,12 +31,35 @@ grant select, delete on players, results to service_role;   -- maintenance with 
 drop policy if exists results_read on results;
 create policy results_read on results for select using (true);
 
-create or replace function register_player(p_id uuid, p_name text, p_pass text) returns json
+-- New cloud profiles need an invite code (tools/invite.mjs makes them). Only the secret key can read or write the codes.
+create table if not exists invites (
+  code text primary key,   -- capitals and digits only
+  note text,
+  uses int not null default 1,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+alter table invites enable row level security;
+revoke all on invites from anon, authenticated;
+grant select, insert, update, delete on invites to service_role;
+
+-- Failed logins of the last day, by name: ten within 15 minutes lock that name until they are older than that.
+create table if not exists login_fails (name text not null, at timestamptz not null default now());
+create index if not exists login_fails_idx on login_fails (name, at);
+alter table login_fails enable row level security;
+revoke all on login_fails from anon, authenticated;
+
+drop function if exists register_player(uuid, text, text);   -- until build 61: no code. Those apps now reach the function below and are told why.
+create or replace function register_player(p_id uuid, p_name text, p_pass text, p_code text default null) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare r players;
 begin
   if length(trim(p_name)) < 2 or length(p_pass) < 4 then
     raise exception 'Name needs 2+ characters, password 4+';
+  end if;
+  update invites set uses = uses - 1 where code = regexp_replace(upper(coalesce(p_code, '')), '[^A-Z0-9]', '', 'g') and uses > 0 and expires_at > now();
+  if not found then
+    raise exception '%', case when coalesce(p_code, '') = '' then 'New cloud profiles need an invite code (update the app to enter one)' else 'This invite code is not valid' end;
   end if;
   insert into players (id, name, pass_hash) values (p_id, trim(p_name), crypt(p_pass, gen_salt('bf')))
   returning * into r;
@@ -47,10 +70,24 @@ end $$;
 
 create or replace function login_player(p_name text, p_pass text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
-declare r players;
+declare r players; n text := left(lower(trim(p_name)), 60); msg text;
 begin
-  select * into r from players where lower(name) = lower(trim(p_name)) and pass_hash = crypt(p_pass, pass_hash);
-  if not found then raise exception 'Wrong name or password'; end if;
+  perform pg_advisory_xact_lock(hashtext('login ' || n));   -- tries for one name one after the other, so that the count holds
+  if (select count(*) from login_fails where name = n and at > now() - interval '15 minutes') >= 10 then
+    msg := 'Too many tries. Please wait 15 minutes';
+  else
+    select * into r from players where lower(name) = n and pass_hash = crypt(p_pass, pass_hash);
+    if not found then
+      msg := 'Wrong name or password';
+      delete from login_fails where at < now() - interval '1 day';
+      insert into login_fails (name) values (n);
+    end if;
+  end if;
+  if msg is not null then   -- no "raise": that would roll the count back. The apps see the same error as before.
+    perform set_config('response.status', '400', true);
+    return json_build_object('message', msg);
+  end if;
+  delete from login_fails where name = n;
   return json_build_object('id', r.id, 'name', r.name, 'token', r.token);
 end $$;
 

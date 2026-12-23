@@ -1,0 +1,21 @@
+# Daily backup of the Supabase database. This file belongs into a PRIVATE repository as .github/workflows/backup.yml:
+# in a public one everybody could download the backups. Needs the secret SUPABASE_DB_URL there.
+# The backups are the artifacts of each run (Actions → Backup → a run) and delete themselves after 30 days.
+# Restore into an empty database: run supabase/schema.sql, then pg_restore --data-only -d "$SUPABASE_DB_URL" madhouse.dump
+name: Backup
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - run: |
+          docker run --rm -e SUPABASE_DB_URL postgres:18 sh -c 'pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges -Fc' > madhouse.dump
+          docker run --rm -i postgres:18 pg_restore -l < madhouse.dump | grep -c 'TABLE DATA'   # fails if the file is broken or empty
+      - uses: actions/upload-artifact@v4
+        with: {name: madhouse-backup, path: madhouse.dump, retention-days: 30, if-no-files-found: error}
