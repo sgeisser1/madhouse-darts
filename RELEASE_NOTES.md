@@ -2,6 +2,10 @@
 
 Newest on top. The release workflow publishes the section of the current build.
 
+## Build 61 · v1.60
+
+- Minimal design: levels and rating bars now use the soft colours of the theme
+
 ## Build 60 · v1.59
 
 **Darts**

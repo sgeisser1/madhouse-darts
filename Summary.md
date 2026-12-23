@@ -319,3 +319,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Vibration lag an ausgeschaltetem „Touch feedback“ in Android → Hinweis in den Settings.
 - **Player-Banner** mit zwei festen Spalten (`.pill`, Darts/Kicker) und **Player Card** (`pmenu`: beide Ratings, Level-Leiter, letzte 4 Spiele). Tipp auf Darts/Kicker → `pcareer` mit Kurve und allen gewerteten Spielen (scrollbar); Zurück führt zur Card. Verwaltung (Reset/Remove/Delete) in `pmanage`. Daten aus `career(p, sport)`; `K.ratings` liefert dafür neu `delta`.
 - Anzahl Darts mit Pfeil-Icon (`thrownN`) statt Wort in X01, Shanghai, Around the Clock, Elimination, Cricket. Überall dieselben Icons wie im Umschalter (`dicon()`, `ICON.kicker`).
+
+## v1.60 / Build 61 (2026-12-23) — Dezente Level-Farben
+- Level-Badges und Fortschrittsbalken über Variablen `--l1/--l2/--l4/--l8/--l10`; Minimal nutzt weiche Töne (grün/rot vom Theme, helles Gelb/Orange) und dünnere Ringe, Classic bleibt kräftig.
+- Regel von Stephan: Release nur auf ausdrückliches „release“, eine Design-Auswahl ist keine Freigabe.
