@@ -1,9 +1,9 @@
-// Darts rating: Elo from 1000 over X01 and Cricket (no training, no warm-up, two or more players).
+// Darts rating: Elo from 1000 over every match (all modes except training and warm-up, two or more players).
 // A game is split into duels: the winner beats everyone at full weight; the others are ranked against each other at half weight.
 // X01: more legs first, then fewer darts still needed to finish with the chosen out (40 and 2 are one dart each with double out,
-// 60 needs two); the same number of darts is level. Cricket: points, then marks.
-// Each duel moves K / (players − 1) with K = 24, doubled for a player's first 10 games so newcomers find their level fast.
-export const RATED = ['x01', 'cricket'];
+// 60 needs two); the same number of darts is level. Cricket: points, then marks. Shanghai and Elimination: score. Around the Clock: number reached.
+// Each duel moves K / (players − 1) with K = 24.
+export const RATED = ['x01', 'cricket', 'shanghai', 'atc', 'elimination'];
 // Fewest darts to finish from every score up to 1001, per out rule (straight, double, master).
 const DARTS = [...Array.from({length: 20}, (_, i) => [i + 1, 1]), [25, 1], ...Array.from({length: 20}, (_, i) => [2 * i + 2, 2]), [50, 2], ...Array.from({length: 20}, (_, i) => [3 * i + 3, 3])];
 const need = {};
@@ -18,8 +18,16 @@ export function dartsToFinish(left, out = 'double') {
 const leftOf = s => s.left ?? (s.cfg.legs > 1 ? null : s.cfg.start - s.pts);   // older rows: only single-leg games can be worked out
 const crick = s => s.cfg.variant === 'noscore' ? [s.marks] : [s.cfg.variant === 'standard' ? s.got : -s.got, s.marks];
 
-// 1: a finished ahead of b, 0: behind, .5: level
+// Older rows lack the final number (Around the Clock: the last one aimed at) or score (Elimination: only known if never sent back to zero).
+const placed = {
+  shanghai: s => s.score,
+  atc: s => s.at ?? Math.max(...Object.keys(s.num || {}).map(Number)),
+  elimination: s => s.score ?? (s.deaths ? null : s.pts),
+};
+
+// 1: a finished ahead of b, 0: behind, .5: level or unknown
 export function ahead(mode, a, b) {
+  if (placed[mode]) { const x = placed[mode](a), y = placed[mode](b); return x == null || y == null || x === y ? .5 : +(x > y); }
   if (mode === 'cricket') { const x = crick(a), y = crick(b), d = x[0] - y[0] || (x[1] ?? 0) - (y[1] ?? 0); return d ? +(d > 0) : .5; }
   if (a.co !== b.co) return +(a.co > b.co);
   const la = leftOf(a), lb = leftOf(b);
@@ -36,14 +44,15 @@ export function games(results) {
 }
 
 // R: rating now, n: games, hist: rating after each game, peak: [rating, date], delta: game id → {player id: change}
+const K = 24;
 export function ratings(gs) {
-  const R = {}, n = {}, hist = {}, peak = {}, delta = new Map(), r = id => R[id] ?? 1000, k = id => (n[id] || 0) < 10 ? 48 : 24;
+  const R = {}, n = {}, hist = {}, peak = {}, delta = new Map(), r = id => R[id] ?? 1000;
   for (const g of gs) {
     const ps = g.rows, d = Object.fromEntries(ps.map(p => [p.player_id, 0])), share = 1 / (ps.length - 1);
     ps.forEach((a, i) => ps.slice(i + 1).forEach(b => {
       const s = a.won ? 1 : b.won ? 0 : ahead(g.mode, a.stats, b.stats), w = a.won || b.won ? 1 : .5, e = 1 / (1 + 10 ** ((r(b.player_id) - r(a.player_id)) / 400));
-      d[a.player_id] += k(a.player_id) * w * share * (s - e);
-      d[b.player_id] -= k(b.player_id) * w * share * (s - e);
+      d[a.player_id] += K * w * share * (s - e);
+      d[b.player_id] -= K * w * share * (s - e);
     }));
     for (const id in d) {
       R[id] = r(id) + d[id]; n[id] = (n[id] || 0) + 1; (hist[id] ||= [1000]).push(R[id]);

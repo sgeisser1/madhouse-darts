@@ -34,7 +34,7 @@ const OPTS = {
   elimination: [['target', 'Target score', [101, 201, 301, 501]], ['when', 'Eliminate', ['dart', 'visit']], ['out', 'Finish', ['straight', 'double'], 1], ['puppy', 'Puppy protection — scores up to this are safe', [0, 20, 40, 60], 1], ['count', 'Score display', ['down', 'up'], 1]],
 };
 
-let view = ['home'], mult = 1, last = null, lock = null, adv = false;
+let view = ['home'], mult = 1, picked = [], last = null, lock = null, adv = false;
 const pick = {players: [], mode: 'all', days: 0};
 let qSeen = -1, qT = 0;   // quiz: when the current question came up
 const go = (...v) => { view = v; render(); scrollTo(0, 0); };
@@ -112,11 +112,15 @@ function leader(s) {
   const k = s.ps.map(p => (LEAD[s.mode] || (p => [p.score]))(p, s)), cmp = (a, b) => a[0] - b[0] || (a[1] ?? 0) - (b[1] ?? 0), top = k.reduce((b, x, i) => cmp(x, k[b]) > 0 ? i : b, 0);
   return s.over || k.some((x, i) => i !== top && !cmp(x, k[top])) ? -1 : top;
 }
+// The darts of the visit: big in the thrower's own row (default) or on an extra line above the keypad (Settings → Thrown darts). Cricket's table has no room for them.
+const inRow = s => db.settings.throws !== 'line' && s.mode !== 'cricket' && !MODES[s.mode].quiz;
+const thrown = s => `${[0, 1, 2].map(i => s.turn[i] ? chip(s.turn[i]) : '<span></span>').join('')}${SUM.includes(s.mode) ? `<b>${s.turn.reduce((a, d) => a + val(d), 0)}</b>` : '<b></b>'}`;
+const SUM = ['x01', 'elimination', 'score'];
 function cards(s, f, cls = '') {
   const L = leader(s), n = s.ps.length, list = db.settings.layout === 'list';
   return `<div class="${list ? 'rows ' + cls : `cards n${n < 5 ? n : 3}`}" style="--n:${n}">${list && cls === 'cols3' ? `<div class="rowh"><span>Player</span><i>Last visit</i><i>To kill</i><i>${s.cfg.count === 'up' ? 'Score' : 'Left'}</i></div>` : ''}${s.ps.map((p, i) => {
     const [big, small, done, sticker = ''] = f(p), on = i === s.cur ? 'on' : '', bar = done == null ? '' : `<u style="width:${Math.round(done * 100)}%"></u>`;
-    const darts = `<div class="last ${s.mode === 'x01' ? 'sum' : ''}">${p.last && !MODES[s.mode].quiz ? (s.mode === 'x01' ? `<span>${p.last.darts.map(chip).join('')}</span><b>${p.last.bust ? 'bust' : p.last.total}</b>` : p.last.darts.map(chip).join('') + (p.last.bust ? '<small>bust</small>' : '')) : ''}</div>`;
+    const darts = on && inRow(s) ? `<div class="last now">${thrown(s)}</div>` : `<div class="last ${s.mode === 'x01' ? 'sum' : ''}">${p.last && !MODES[s.mode].quiz ? (s.mode === 'x01' ? `<span>${p.last.darts.map(chip).join('')}</span><b>${p.last.bust ? 'bust' : p.last.total}</b>` : p.last.darts.map(chip).join('') + (p.last.bust ? '<small>bust</small>' : '')) : ''}</div>`;
     return list ? `<div class="rowp ${on} ${i === L ? 'lead' : ''}"><span>${esc(p.name)}<small>${small}</small></span>${darts}${sticker}<b>${big}</b>${bar}</div>`
       : `<div class="card ${on} ${i === L ? 'lead' : ''}">${sticker}<span>${esc(p.name)}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
   }).join('')}</div>`;
@@ -179,13 +183,13 @@ const HINT = {
 // Keypads show only what the mode needs: all numbers (X01, Elimination), 15–20 + bull (Cricket), or just the target (Shanghai, Around the Clock).
 const quick = (pick, f) => f(pick(db.settings));   // the 26 and 29 buttons, each switched on in Settings
 function pad(s, p) {
-  const g = db.game, pre = ['', 'D', 'T'][mult - 1], sum = ['x01', 'elimination', 'score'].includes(s.mode);
+  const g = db.game, pre = ['', 'D', 'T'][mult - 1], sum = SUM.includes(s.mode);
   const num = (n, cls = '', ok = true) => `<button class="num ${cls}" data-act="dart" data-n="${n}" ${ok && !(n === 25 && mult === 3) ? '' : 'disabled'}>${n === 25 ? (mult === 2 ? 'Bull' : 25) : pre + n}</button>`;
   const miss = (w = '', l = '0') => `<button class="miss ${w}" data-act="dart" data-n="0">${l}</button>`;
   const undo = (w = '', l = '') => `<button class="undo ${w}" data-act="undo" ${g.darts.length ? '' : 'disabled'}>${ICON.undo}${l}</button>`;
   const combo = (k, ns, w = '') => `<button class="b26 ${w}" data-act="combo" data-k="${ns}" ${sum && !s.turn.length ? '' : 'disabled'}>${k}<small>${ns.join(' · ')}</small></button>`;
   const mods = w => [[2, 'dbl', 'Double'], [3, 'tpl', 'Triple']].map(([m, c, l]) => `<button class="${c} ${w} ${mult === m ? 'on' : ''}" data-act="mult" data-m="${m}">${l}${holdN(m) ? `<small>hold ${holdName(m)}</small>` : ''}</button>`).join('');
-  const turn = `<div class="turn">${[0, 1, 2].map(i => s.turn[i] ? chip(s.turn[i]) : '<span></span>').join('')}<b>${sum ? s.turn.reduce((a, d) => a + val(d), 0) : ''}</b></div>`;
+  const turn = inRow(s) ? '' : `<div class="turn">${thrown(s)}</div>`;
   if (MODES[s.mode].quiz) {
     const q = s.cfg.qs[s.cur][p.q], e = s.ev;
     return `<div class="quiz">${e?.ok == null ? '' : `<small class="${e.ok ? 'yes' : 'no'}">${esc(e.name)}: ${e.ok ? 'correct' : 'no — it was ' + e.right}</small>`}
@@ -239,7 +243,7 @@ const VIEWS = {
     const st = db.setup, cfg = cfgOf(mode), opt = ([k, lab, vals]) => `<h3>${lab}</h3><div class="seg">${vals.map(v => `<button class="${cfg[k] === v ? 'on' : ''}" data-act="opt" data-k="${k}" data-v='${JSON.stringify(v)}'>${vlabel(v, k)}</button>`).join('')}</div>`;
     st.sel = st.sel.filter(id => db.players.some(p => p.id === id));
     const rated = E.RATED.includes(mode) && st.sel.length > 1, {R} = rated ? E.ratings(E.games(db.results)) : {}, odds = rated ? E.chances(R, st.sel) : [];
-    const more = OPTS[mode].filter(o => o[3]), free = db.players.length - st.sel.length, cf = cfg.fields || [], own = mode === 'doubles' && cfg.set === 'custom', ok = mode === 'cricket' ? cf.length === 6 : !own || cfg.custom.length > 0;
+    const more = OPTS[mode].filter(o => o[3]), cf = cfg.fields || [], own = mode === 'doubles' && cfg.set === 'custom', ok = mode === 'cricket' ? cf.length === 6 : !own || cfg.custom.length > 0;
     const pickD = !own ? '' : `<h3>My set <small>tap the doubles you want · remembered for next time</small></h3>
       <div class="fields d">${SETS.all.map(n => `<button class="${cfg.custom.includes(n) ? 'on' : ''}" data-act="dset" data-n="${n}">${n === 25 ? 'Bull' : 'D' + n}</button>`).join('')}</div>`;
     const pickF = mode !== 'cricket' ? '' : `<h3>Numbers <small>${cf.length} of 6 picked · bull is always in</small></h3>
@@ -252,7 +256,7 @@ const VIEWS = {
       <ul class="order">${st.sel.map((id, i) => `<li><b>${st.random ? '?' : i + 1}</b><span>${esc(db.players.find(p => p.id === id).name)}${rated ? `<small>${E.badge(R[id] ?? 1000)}${Math.round(R[id] ?? 1000)} · ${Math.round(odds[i] * 100)}% to win</small>` : ''}</span>
         ${st.random ? '' : `<button class="ghost" data-act="move" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}>${ICON.up}</button><button class="ghost" data-act="move" data-i="${i}" data-d="1" ${i < st.sel.length - 1 ? '' : 'disabled'}>${ICON.down}</button>`}
         <button class="ghost" data-act="pick" data-id="${id}">${ICON.x}</button></li>`).join('')}</ul>
-      ${db.players.length ? `<button data-act="addp" ${free ? '' : 'disabled'}>${ICON.plus}Add player</button>` : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}
+      ${db.players.length ? `<button data-act="addp">${ICON.plus}Add or remove players</button>` : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}
       <label class="switch"><input type="checkbox" data-act="random" ${st.random ? 'checked' : ''}>Random throwing order</label>
       ${OPTS[mode].filter(o => !o[3]).map(opt).join('')}${pickD}
       ${more.length || pickF ? `<details id="adv" ${adv ? 'open' : ''}><summary>Advanced</summary>${more.map(opt).join('')}${pickF}${pickT}</details>` : ''}
@@ -270,7 +274,7 @@ const VIEWS = {
       <div class="board">${BOARD[g.mode](s)}</div>
       ${s.over ? `<div class="won"><small>Game shot</small><b>${esc(s.ps[s.winner].name)}</b>
           <div class="row"><button data-act="undo">Undo last dart</button><button class="primary" data-act="finish">${g.chain?.length ? 'Continue' : 'Save result'}</button></div></div>`
-        : `<div class="hint"><span class="who">${esc(p.name)}</span>${HINT[g.mode](s, p)}</div>${pad(s, p)}`}</div>`;
+        : `<div class="hint ${inRow(s) ? 'solo' : ''}">${inRow(s) ? '' : `<span class="who">${esc(p.name)}</span>`}${HINT[g.mode](s, p)}</div>${pad(s, p)}`}</div>`;
   },
 
   result(tab) {
@@ -333,7 +337,7 @@ const VIEWS = {
       ${tiles(pick.mode === 'all' ? [...agg('', rows), ['Darts thrown', rows.reduce((a, r) => a + r.stats.darts, 0)], ['Rating', rating(series[0].id)],
         ...Object.entries(MODES).filter(([, m]) => !m.training).map(([k, m]) => [m.name, all.filter(r => r.mode === k).length])] : agg(pick.mode, rows))}
       ${rows.length ? `<h3>Form <small>${streak.length === 5 && !streak.some(r => r.won) ? 'five straight defeats — concerning' : 'latest on the right'}</small></h3>${form(rows)}` : ''}${pick.mode === 'all' ? chart(elo.hist[series[0].id] || [], 'games') : ''}
-      ${pick.mode === 'all' ? `<h3>House table <small>by rating · Elo from 1000 over X01 and Cricket</small></h3><table class="res"><tr><th></th><th>P</th><th>W</th><th>Win</th><th>Avg</th><th>Rating</th></tr>
+      ${pick.mode === 'all' ? `<h3>House table <small>by rating · Elo from 1000 over all matches</small></h3><table class="res"><tr><th></th><th>P</th><th>W</th><th>Win</th><th>Avg</th><th>Rating</th></tr>
         ${board.map(b => `<tr><td>${esc(b.name)}</td><td>${b.n}</td><td>${b.w}</td><td>${b.n ? Math.round(b.w / b.n * 100) + '%' : '–'}</td><td>${b.avg}</td><td>${b.r == null ? '–' : E.badge(b.r) + Math.round(b.r)}</td></tr>`).join('')}</table>`
         : trend(pick.mode, rows) + (pick.mode === 'x01' ? radar(series) : '') + (CHARTS[pick.mode]?.(rows) || '')}
       </main>${nav('stats')}`;
@@ -364,10 +368,11 @@ const VIEWS = {
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
     <h2 class="sec">${dicon()}Darts</h2>
     <h3>Players in game</h3>${seg([['tiles', 'Tiles'], ['list', 'List']], db.settings.layout, 'layout')}
+    <h3>Thrown darts</h3>${seg([['row', 'In the player’s row'], ['line', 'Extra line']], db.settings.throws || 'row', 'throws')}
     <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
     <h3>Voice</h3>${seg([['caller', 'Darts caller'], ['narrator', 'Narrator']], db.settings.caller, 'caller')}
     <h3>Long press <small>on Double or Triple throws this field at once</small></h3>${[3, 2].map(m => `<div class="seg"><button class="${holdN(m) ? '' : 'on'}" data-act="holdoff" data-m="${m}">${['Double', 'Triple'][m - 2]} off</button><button class="${holdN(m) ? 'on' : ''}" data-act="holdpick" data-m="${m}">${holdN(m) ? holdName(m) : 'Pick field'}</button></div>`).join('')}
-    <h3>Vibration <small>a short buzz on every dart you enter</small></h3>${seg([['off', 'Off'], ['light', 'Light'], ['medium', 'Medium'], ['strong', 'Strong']], db.settings.haptic || 'off', 'haptic')}
+    <h3>Vibration <small>a short buzz on every dart you enter</small></h3>${seg([['off', 'Off'], ['light', 'Light'], ['medium', 'Medium'], ['strong', 'Strong']], db.settings.haptic || 'off', 'haptic')}${(db.settings.haptic || 'off') === 'off' ? '' : '<small>Nothing to feel? Turn on Touch feedback in your phone’s settings under Vibration and haptics.</small>'}
     <h3>Icon <small>in the Darts | Kicker switch</small></h3>${seg([['dart', DICON.dart + 'Dart'], ['target', DICON.target + 'Target']], db.settings.dicon || 'dart', 'dicon')}
     <h2 class="sec">${ICON.kicker}Kicker</h2>
     <h3>Change positions <small>back and front, or between teams</small></h3>${seg([['button', 'Swap button'], ['drag', 'Drag and drop']], K.dnd() ? 'drag' : 'button', 'kswapset')}
@@ -449,9 +454,11 @@ const ACT = {
   pick(d) { const s = db.setup.sel, i = s.indexOf(d.id); i >= 0 ? s.splice(i, 1) : s.push(d.id); save('setup'); render(); },
   move(d) { const s = db.setup.sel, i = +d.i, j = i + +d.d; [s[i], s[j]] = [s[j], s[i]]; save('setup'); render(); },
   addp() {
-    const free = db.players.filter(p => !db.setup.sel.includes(p.id));
-    modal('<h2>Add player</h2>', [...free.map(p => [esc(p.name), () => ACT.pick({id: p.id})]), ['Cancel', null, 'ghost']]);
+    picked = [...db.setup.sel];
+    modal(`<h2>Players</h2><div class="picks">${db.players.map(p => `<button type="button" class="${picked.includes(p.id) ? 'on' : ''}" data-act="tick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>`,
+      [['OK', () => { db.setup.sel = picked; save('setup'); render(); }, 'primary wide'], ['Cancel', null, 'ghost wide']]);
   },
+  tick(d, el) { picked = picked.includes(d.id) ? picked.filter(id => id !== d.id) : [...picked, d.id]; el.classList.toggle('on'); },   // new ones join at the end, taken over with OK
   newp: () => sheet('create', 'Create player', `<input name="name" placeholder="Name" maxlength="16" required>
     <div class="kind"><label><input type="radio" name="kind" value="cloud" ${cloud() ? 'checked' : 'disabled'}>Cloud profile</label><label><input type="radio" name="kind" value="local" ${cloud() ? '' : 'checked'}>This device only</label></div>
     <input name="pass" type="password" placeholder="Password, 4+ characters" autocomplete="off">
@@ -484,7 +491,7 @@ const ACT = {
   abort: () => modal('<h2>Quit this game?</h2><p>It will not be saved.</p>', [['Keep playing'], ['Quit game', () => { db.game = null; save('game'); go('home'); }, 'danger']]),
   finish() {
     const g = db.game, s = replay(g), at = new Date().toISOString();
-    s.ps.forEach((p, i) => db.results.push({game_id: g.id, player_id: p.id, mode: g.mode, played_at: at, won: i === s.winner, stats: {...p.st, ...(g.mode === 'x01' && {left: p.left}), cfg: g.cfg, vs: s.ps.map(q => q.name), ...(g.warm && {warm: true})}}));
+    s.ps.forEach((p, i) => db.results.push({game_id: g.id, player_id: p.id, mode: g.mode, played_at: at, won: i === s.winner, stats: {...p.st, ...(g.mode === 'x01' && {left: p.left}), ...(g.mode === 'atc' && {at: p.target}), ...(g.mode === 'elimination' && {score: p.score}), cfg: g.cfg, vs: s.ps.map(q => q.name), ...(g.warm && {warm: true})}}));
     const warm = g.warm && [...g.warm, {id: g.id, st: s.ps.map(p => p.st)}];
     save('results');
     if (g.chain?.length) { const [[m, c], ...chain] = g.chain; begin(m, c, g.players, {chain, warm}); toast(`Next up: ${MODES[m].name}`); return sync().catch(() => {}); }
@@ -512,6 +519,7 @@ const ACT = {
     const m = +d.m, ns = [...Array.from({length: 20}, (_, i) => 20 - i), ...(m === 2 ? [25] : [])];
     modal(`<h2>Long press ${['Double', 'Triple'][m - 2]}</h2>`, [...ns.map(n => [n === 25 ? 'Bull' : 'DT'[m - 2] + n, () => { db.settings['hold' + m] = n; save('settings'); render(); }, `n5 ${holdN(m) === n ? 'primary' : ''}`]), [null], ['Cancel', null, 'ghost wide']]);
   },
+  throws(d) { db.settings.throws = d.k; save('settings'); render(); },
   layout(d) { db.settings.layout = d.k; save('settings'); render(); },
   haptic(d) { db.settings.haptic = d.k; save('settings'); buzz(); setTimeout(buzz, 220); render(); },   // a double buzz in the chosen strength as a test
   combos(d) { db.settings[d.k] = !db.settings[d.k]; save('settings'); render(); },
@@ -697,7 +705,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (held) return held = false;   // the click that ends a long press
   if (fb.pop && !e.target.closest('.fbpop')) fbClose();
-  if (el && !el.disabled) ACT[el.dataset.act](el.dataset);
+  if (el && !el.disabled) ACT[el.dataset.act](el.dataset, el);
 });
 document.addEventListener('submit', e => {
   const f = e.target.closest('[data-form]');

@@ -409,3 +409,14 @@ dialog .row .wide.ghost { border-color: transparent; }
 .lvlup .lvl { font-size: 3rem; margin: 0 0 8px; border-width: 4px; } .lvlup h2 { margin: 0; } .lvlup p { margin: 0 0 12px; color: var(--mute); }
 dialog .row .n5 { flex: 1 1 calc(20% - 8px); padding-inline: 0; }
 .pad .dbl small, .pad .tpl small { display: block; font-size: .6rem; font-weight: 500; opacity: .6; letter-spacing: 0; text-transform: none; }
+/* The visit in the thrower's own row: three big fields and the total on a second line */
+.rowp:has(.now) { flex: 0 0 auto; max-height: none; flex-wrap: wrap; row-gap: 6px; padding-block: 8px 10px; }
+.rowp .now, .card .now { order: 9; width: 100%; height: auto; align-self: auto; display: grid; grid-template-columns: repeat(3, 1fr) 64px; gap: 6px; margin: 0; padding: 0; border: 0; background: none; }
+.cols3 .rowp .now { width: calc(100% - 12px); margin: 0; border: 0; background: none; }
+.now > span { height: 44px; display: grid; place-items: center; border: 1.5px dashed color-mix(in srgb, currentColor 30%, transparent); border-radius: 10px; }
+.now > .dc.dc.dc { font: 800 1.35rem var(--display); padding: 0; border: 0; }
+.rowp .now > b { place-self: center end; font: 800 1.6rem/1 var(--display); } .now > b:empty { display: none; } .now:has(> b:empty) { grid-template-columns: repeat(3, 1fr); }
+.card .now { grid-template-columns: repeat(3, 1fr); gap: 3px; } .card .now > span { height: 32px; border-radius: 7px; } .card .now > .dc.dc.dc { font-size: .95rem; } .card .now > b { grid-column: 1 / -1; font: 800 1.1rem/1 var(--display); }
+.hint.solo:empty { visibility: hidden; }   /* keeps its place, so nothing jumps when a checkout appears */
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 55dvh; overflow-y: auto; }
+.card .now.now > b { font-size: 1.1rem; margin-top: 2px; } .cols3 .rowp.on:has(.now) > b { border: 0; }

@@ -314,3 +314,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.59 / Build 60 (2026-12-22) — Long press auf Double/Triple
 - Langes Drücken (450 ms) auf Triple/Double wirft sofort das eingestellte Feld; Settings `hold3` (Standard 20) und `hold2` (Standard 0 = aus), wählbar 1–20, bei Double auch Bull. Auswahl über Picker-Modal (`holdpick`), „… off“ schaltet ab (`holdoff`).
 - Nur wenn das Feld auf dem Pad aktiv ist (z.B. Cricket); kurzer Tap schaltet wie bisher den Multiplikator. Pad-Button zeigt klein „hold T20“.
+- **Feedback 23.12. (noch in Build 60):** Elo zählt alle Matches (`RATED` + shanghai, atc, elimination; Training/Warm-up nicht), K fix 24 statt doppelt in den ersten 10 Spielen → alle Ratings neu gerechnet. Verlierer-Reihenfolge: Shanghai/Elimination Score, Around the Clock erreichte Zahl; neu gespeichert `at` (atc) und `score` (elimination), alte Elimination-Zeilen nach einem Kill = unentschieden.
+- Würfe gross in der eigenen Zeile (`inRow`/`thrown`, Setting `throws`: row|line, Standard row; Cricket behält die Zusatzzeile). Spielerauswahl als Mehrfachauswahl mit OK (`addp`/`tick`).
+- Vibration lag an ausgeschaltetem „Touch feedback“ in Android → Hinweis in den Settings.
+- Offen: Player-Banner und Player Card (Entwürfe gezeigt, Stephan wählt).

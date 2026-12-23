@@ -7,6 +7,10 @@ Newest on top. The release workflow publishes the section of the current build.
 **Darts**
 - New: long press on Triple throws T20 at once
 - Settings → Darts → Long press: pick the field for Triple and Double, or switch each off (Double is off by default)
+- New: your darts show big in your own row, the extra line above the keypad is gone (Settings → Thrown darts brings it back)
+- New: pick several players at once, then OK
+- Rating now counts every match: Shanghai, Around the Clock and Elimination too. All games weigh the same, so ratings have changed
+- Vibration: hint in Settings if your phone has Touch feedback switched off
 
 ## Build 59 · v1.58
 

@@ -33,13 +33,22 @@ test('cricket placings', () => {
   assert.equal(ahead('cricket', c(0, 12, 'noscore'), c(0, 12, 'noscore')), .5);
 });
 
-test('two players: newcomers move 24, later 12 between equals', () => {
+test('shanghai, around the clock and elimination placings', () => {
+  assert.equal(ahead('shanghai', {score: 40}, {score: 31}), 1);
+  assert.equal(ahead('atc', {at: 12}, {at: 15}), 0);
+  assert.equal(ahead('atc', {num: {1: [1, 1], 11: [0, 8]}}, {num: {1: [1, 1], 9: [0, 3]}}), 1);   // older rows: last number aimed at
+  assert.equal(ahead('elimination', {score: 0, deaths: 2, pts: 200}, {score: 90, pts: 90}), 0);
+  assert.equal(ahead('elimination', {pts: 120, deaths: 0}, {pts: 200, deaths: 1}), .5);            // older rows: unknown after a kill
+  assert.equal(games(['a', 'b'].map((id, i) => ({...row('g', id, !i, {score: 9}), mode: 'shanghai'}))).length, 1);
+});
+
+test('two players: equals move 12', () => {
   const rs = [];
   for (let i = 0; i < 11; i++) rs.push(row('g' + i, 'a', i % 2 === 0, x(i % 2 ? 0 : 40), `2026-12-${10 + i}`), row('g' + i, 'b', i % 2 === 1, x(i % 2 ? 40 : 0), `2026-12-${10 + i}`));
   const {R, delta, n} = ratings(games(rs));
-  assert.equal(delta.get('g0').a, 24);
+  assert.equal(delta.get('g0').a, 12);
   assert.equal(n.a, 11);
-  assert.ok(Math.abs(R.a + R.b - 2000) < 1e-9);   // same K for both: nothing is created or lost
+  assert.ok(Math.abs(R.a + R.b - 2000) < 1e-9);   // nothing is created or lost
 });
 
 test('three players: winner gains, the one on a finish beats the one far back', () => {
