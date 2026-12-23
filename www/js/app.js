@@ -65,6 +65,7 @@ const ICON = {
   back: svg('<path d="m15 5-7 7 7 7"/>'), next: svg('<path d="m9 5 7 7-7 7"/>'),
   up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
+  inbox: svg('<path d="M4 13 7 5h10l3 8v6H4ZM4 13h5a3 3 0 0 0 6 0h5"/>'),
   get: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
   voice: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
@@ -244,12 +245,15 @@ function eloUpdate(g) {
   if (!d) return '';
   return `<div class="elo"><small>Rating</small>${[...g.players].sort((a, b) => d[b.id] - d[a.id]).map(p => `<span><b>${esc(p.name)}</b>${E.badge(R[p.id])}${Math.round(R[p.id])}<em class="${d[p.id] >= 0 ? 'up' : 'down'}">${d[p.id] >= 0 ? '+' : '−'}${Math.abs(Math.round(d[p.id]))}</em></span>`).join('')}</div>`;
 }
-const upd = () => { const u = U.offer(); return u ? `<button class="mode upd" data-act="update"><i>${ICON.get}</i><span><b>Build ${u.build} available</b><small>Tap to see what is new</small></span>${ICON.next}</button>` : ''; };
+// Inbox: things that wait for the user, each {act, icon, title, text}. The dot on the menu's inbox button means it is not empty.
+const inbox = () => { const u = U.offer(); return u ? [{act: 'update', icon: ICON.get, title: `Build ${u.build} available`, text: 'Tap to see what is new'}] : []; };
+const letter = (m, end) => `<button type="button" class="mode mail" data-act="${m.act}"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span>${end}</button>`;
+const upd = () => U.loud() ? `<div class="loud">${letter(inbox()[0], '')}<button class="ghost" data-act="updx" aria-label="Close">${ICON.x}</button></div>` : '';
 const codeField = () => `<input name="code" value="${esc(db.settings.invite || '')}" placeholder="Invite code" maxlength="20" autocomplete="off" autocapitalize="characters">`;
 
 const VIEWS = {
   home() {
-    const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>${upd()}`;
+    const head = `<header class="bar"><h1><em>Mad</em>house</h1><button class="ghost box ${inbox().length ? 'dot' : ''}" data-act="inbox" aria-label="Inbox">${ICON.inbox}</button>${sports()}</header><main>${upd()}`;
     if (kick()) return `${head}${db.players.length ? K.play() : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}</main>
       <footer><button class="primary" data-act="klog" ${K.ready() ? '' : 'disabled'}>${K.ready() ? `Log ${K.state.goals.join(' : ')}` : 'Pick players and score'}</button></footer>${nav('home')}`;
     return `${head}
@@ -493,10 +497,12 @@ const ACT = {
   importp: () => sheet('import', 'Load a group', `<p>Load several cloud profiles at once: one per line, name and password separated by a comma.</p>
     <textarea name="list" rows="8" placeholder="Name,Password" autocomplete="off" spellcheck="false" required></textarea>
     <a class="quiet" data-act="loadp">Load a single player</a>`, 'Load'),
+  inbox: () => modal(`<h2>Inbox</h2>${inbox().map(m => letter(m, ICON.next)).join('') || '<p>Nothing new.</p>'}`, [['Close', null, 'ghost wide']]),
+  updx() { U.close(); render(); },
   update() {
     const u = U.offer();
     modal(`<h2>Build ${u.build} available</h2>${u.notes.length ? `<ul class="news">${u.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<p>Download, open the file, tap Install. Players and stats stay.</p>`,
-      [['Download', () => window.open(U.APK, '_system'), 'primary wide'], ['Skip this build', () => { U.skip(u.build); render(); }, 'ghost wide']]);
+      [['Download', () => window.open(U.APK, '_system'), 'primary wide'], ['Later', () => { U.close(); render(); }, 'ghost wide']]);
   },
   closedlg: () => dlg.close(),
   go2: d => go(...d.v.split(',')),

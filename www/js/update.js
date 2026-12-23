@@ -1,8 +1,9 @@
-// New version on GitHub? The APK build shows a banner on the menu; the Play Store build must not (Play only allows its own updates).
+// New version on GitHub? It waits in the inbox; the menu shows a banner only for an important build or once it has waited a week.
+// Only in the APK build: Play does not allow any other way to update.
 import {BUILD, CHANNEL, REPO} from './config.js';
 import {native} from './voice.js';
 
-const KEY = 'madhouse.update', HOURS = 6;   // GitHub allows 60 questions an hour per network, so a phone asks every 6 hours at most
+const KEY = 'madhouse.update', HOURS = 6, WAIT = 7 * 864e5;   // GitHub allows 60 questions an hour per network, so a phone asks every 6 hours at most
 export const APK = `https://github.com/${REPO}/releases/latest/download/Madhouse.apk`;
 const load = () => JSON.parse(localStorage.getItem(KEY) || '{}'), store = o => localStorage.setItem(KEY, JSON.stringify({...load(), ...o}));
 
@@ -10,15 +11,18 @@ const load = () => JSON.parse(localStorage.getItem(KEY) || '{}'), store = o => l
 export function parse(r) {
   const build = +/^build-(\d+)$/.exec(r?.tag_name)?.[1];
   if (!build || !r.assets?.some(a => a.name === 'Madhouse.apk')) return null;
-  return {build, notes: (r.body || '').split('\n').filter(l => /^- /.test(l)).map(l => l.slice(2).replace(/\*\*/g, '').trim())};
+  return {build, important: /^\*\*Important\*\*/m.test(r.body || ''), notes: (r.body || '').split('\n').filter(l => /^- /.test(l)).map(l => l.slice(2).replace(/\*\*/g, '').trim())};
 }
-export const offer = (s = load(), now = BUILD) => s.build > now && s.skip !== s.build ? s : null;   // what the banner shows
-export const skip = build => store({skip: build});
+export const offer = (s = load(), now = BUILD) => s.build > now ? s : null;   // what the inbox shows
+let closed = 0;   // the banner was closed: it is back at the next start, or after half a day if the app stays open
+export const close = () => closed = Date.now();
+export const loud = (o = offer(), now = Date.now()) => !!o && (o.important || now - o.since > WAIT) && now - closed > 432e5;
 
 export async function check() {   // true: there is something new to show
   if (!native || CHANNEL !== 'apk' || Date.now() - (load().at || 0) < HOURS * 36e5) return false;
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {headers: {Accept: 'application/vnd.github+json'}});
   if (!r.ok) return false;
-  store({at: Date.now(), ...parse(await r.json())});
+  const n = parse(await r.json());
+  store({at: Date.now(), ...n, ...(n && n.build !== load().build && {since: Date.now()})});
   return !!offer();
 }

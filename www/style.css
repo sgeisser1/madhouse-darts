@@ -443,4 +443,9 @@ dialog .row .n5 { flex: 1 1 calc(20% - 8px); padding-inline: 0; }
 .played.all { max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; } .pcard .chart { margin: 0; } .pcard .plot svg { height: 70px; }
 .tiles .nd svg { width: 20px; height: 20px; margin-right: 4px; } .res .nd svg { width: 16px; height: 16px; } :is(.tiles, .res) .nd svg { color: var(--mute); }
 .recs .nd svg { width: 1em; height: 1em; vertical-align: -.12em; margin-right: 3px; color: var(--mute); }
-.upd { --c: var(--good); } .news { margin: 0; padding-left: 18px; max-height: 40vh; overflow: auto; text-align: left; } .news li { margin: 4px 0; }
+.mail { --c: var(--good); } .loud { position: relative; } .loud .mail { width: 100%; padding-right: 52px; } .loud .ghost { position: absolute; right: 4px; top: 50%; translate: 0 -50%; padding: 12px; }
+.box { position: relative; margin-left: auto; padding: 8px; } .box.dot::after { content: ''; position: absolute; top: 6px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); }
+.news { margin: 0; padding-left: 18px; max-height: 40vh; overflow: auto; text-align: left; } .news li { margin: 4px 0; }
+@media (max-width: 400px) { .bar:has(.box) { gap: 4px; } .bar:has(.box) .sport button { padding: 0 8px; } }
+@media (max-width: 385px) { .bar:has(.box) .sport span { display: none; } }
+@media (max-width: 345px) { .bar:has(.box) h1 { font-size: 1.5rem; } }

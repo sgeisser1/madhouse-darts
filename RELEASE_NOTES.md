@@ -1,10 +1,10 @@
 # Release notes
 
-Newest on top. The release workflow publishes the section of the current build.
+Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
 ## Build 62 · v1.61
 
-- New: the menu shows a banner when a new build is out, with what is new and a download button
+- New: inbox on the menu. A dot tells you when a new build is out, with what is new and a download button. A banner shows up only for important builds or after a week
 - New cloud profiles need an invite code. Existing profiles and players on this device only work as before
 - Safer login: ten wrong passwords lock a name for 15 minutes
 - Cricket stats: dart icon for the fastest win too
