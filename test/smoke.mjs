@@ -67,7 +67,7 @@ await submit('create', {name: 'Cloudy', pass: 'secret', kind: 'cloud'});
 await submit('create', {name: 'Local', pass: '', kind: 'local'});
 act('loadp'); await submit('load', {name: 'Nobody', pass: 'wrong'});
 act('remove', {id: P[1]}); closeDlg(1);
-act('go', {v: 'settings'}); act('syncset', {k: 'false'}); has('Paused', 'sync off'); act('go', {v: 'home'}); act('go', {v: 'settings'}); act('theme', {k: 'classic'}); act('voice');
+act('go', {v: 'settings'}); has('Not signed in', 'settings menu'); act('go2', {v: 'settings,darts'}); has('Quick buttons', 'darts settings'); act('go2', {v: 'settings,inbox'}); has('Nothing new', 'inbox'); act('go2', {v: 'settings,general'}); act('syncset', {k: 'false'}); has('Paused', 'sync off'); act('go', {v: 'account'}); has('Create account', 'signed out'); act('go2', {v: 'settings,general'}); act('theme', {k: 'classic'}); act('voice');
 if (players().length !== 2) throw Error('player list wrong: ' + store['madhouse.players']);
 // kicker: 2 v 1, log, stats, compare, delete
 await submit('create', {name: 'Kim', pass: '', kind: 'local'});
@@ -84,12 +84,12 @@ const kres = () => JSON.parse(store['madhouse.results']).filter(r => r.mode === 
 const game = kres()[0].game_id; act('kdel', {id: game}); closeDlg(1); await new Promise(r => setTimeout(r, 5));
 if (kres().some(r => r.game_id === game) || kres().length !== 3) throw Error('kicker delete');
 act('sport', {k: 'darts'}); act('spl', {id: Q[2]}); act('smode', {mode: 'all'}); has('House table', 'darts stats without kicker'); if (app.innerHTML.includes('NaN')) throw Error('NaN in darts stats');
-act('go', {v: 'records'}); has('This week', 'darts records'); act('sport', {k: 'kicker'}); has('Most matches', 'kicker records'); act('go', {v: 'settings'}); has('Goals to win', 'kicker settings'); act('kswapset', {k: 'drag'}); act('go', {v: 'home'}); if (app.innerHTML.includes('class="kx"')) throw Error('swap button in drag mode'); act('go', {v: 'settings'}); act('kswapset', {k: 'button'}); act('sport', {k: 'darts'}); act('go', {v: 'home'}); has('Training', 'darts home');
+act('go', {v: 'records'}); has('This week', 'darts records'); act('sport', {k: 'kicker'}); has('Most matches', 'kicker records'); act('go2', {v: 'settings,kicker'}); has('Goals to win', 'kicker settings'); act('kswapset', {k: 'drag'}); act('go', {v: 'home'}); if (app.innerHTML.includes('class="kx"')) throw Error('swap button in drag mode'); act('go', {v: 'settings'}); act('kswapset', {k: 'button'}); act('sport', {k: 'darts'}); act('go', {v: 'home'}); has('Training', 'darts home');
 // feedback: switch on, long press, popover, form
-act('go', {v: 'settings'}); act('fbset', {k: 'true'}); has('My feedback', 'feedback settings');
+act('go', {v: 'feedback'}); act('fbset', {k: 'true'}); has('Feedback mode', 'feedback settings');
 handlers.pointerdown({clientX: 120, clientY: 300, target: {closest: () => null, tagName: 'DIV', className: 'board', textContent: 'Kim'}});
 await new Promise(r => setTimeout(r, 750));
-handlers.pointerdown({target: {closest: s => s.includes('.fbpop') ? {} : null}}); act('fbopen'); if (!dlg.innerHTML.includes('Pressed: settings · div.board &#34;Kim&#34;')) throw Error('feedback form: ' + dlg.innerHTML.slice(-200));
+handlers.pointerdown({target: {closest: s => s.includes('.fbpop') ? {} : null}}); act('fbopen'); if (!dlg.innerHTML.includes('Pressed: feedback · div.board &#34;Kim&#34;')) throw Error('feedback form: ' + dlg.innerHTML.slice(-200));
 act('fbset', {k: 'false'});
 console.log('SMOKE OK\n' + said.join('\n') + '\ntoasts: ' + toasts.join(' | '));
 process.exit(0);

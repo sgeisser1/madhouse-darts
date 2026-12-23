@@ -5,7 +5,8 @@ Newest on top. The release workflow publishes the section of the current build. 
 ## Build 63 · v1.62
 
 - New: accounts. One name and password for all the profiles you manage, under Settings → Account. By invitation only
-- New phone: scan the QR code on your old phone, tap Allow, done. All your profiles are there
+- Settings: tidied up into a short menu with one page per topic
+- New phone? Settings → Account → Move to a new phone: scan the QR code, tap Allow on the old phone, done. All your profiles are there
 - See your phones and sign out a lost one
 - Recovery code: gets you back in if you forget your password. Please keep it safe
 - Cloud profiles loaded with their own password keep working. Once an account manages a profile, only that account can reset or delete it

@@ -67,7 +67,6 @@ const ICON = {
   up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
   phone: svg('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
-  qr: svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>'),
   inbox: svg('<path d="M4 13 7 5h10l3 8v6H4ZM4 13h5a3 3 0 0 0 6 0h5"/>'),
   get: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
@@ -259,6 +258,25 @@ const upd = () => U.loud() ? `<div class="loud">${letter(inbox()[0], '')}<button
 const codeField = () => `<input name="code" value="${esc(db.settings.invite || '')}" placeholder="Invite code" maxlength="20" autocomplete="off" autocapitalize="characters">`;
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const seg = (list, on, act) => `<div class="seg">${list.map(([k, l]) => `<button class="${on === k ? 'on' : ''}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
+const SETPAGE = {
+  inbox: () => inbox().map(m => letter(m, ICON.next)).join('') || '<p class="mute">Nothing new.</p>',
+  general: () => `
+    <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
+    <h3>Cloud sync</h3>${seg([[true, 'On'], [false, 'Off']], db.settings.sync, 'syncset')}
+    <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>`,
+  darts: () => `
+    <h3>Players in game</h3>${seg([['tiles', 'Tiles'], ['list', 'List']], db.settings.layout, 'layout')}
+    <h3>Thrown darts</h3>${seg([['row', 'In the player’s row'], ['line', 'Extra line']], db.settings.throws || 'row', 'throws')}
+    <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
+    <h3>Voice</h3>${seg([['caller', 'Darts caller'], ['narrator', 'Narrator']], db.settings.caller, 'caller')}
+    <h3>Long press <small>on Double or Triple throws this field at once</small></h3>${[3, 2].map(m => `<div class="seg"><button class="${holdN(m) ? '' : 'on'}" data-act="holdoff" data-m="${m}">${['Double', 'Triple'][m - 2]} off</button><button class="${holdN(m) ? 'on' : ''}" data-act="holdpick" data-m="${m}">${holdN(m) ? holdName(m) : 'Pick field'}</button></div>`).join('')}
+    <h3>Vibration <small>a short buzz on every dart you enter</small></h3>${seg([['off', 'Off'], ['light', 'Light'], ['medium', 'Medium'], ['strong', 'Strong']], db.settings.haptic || 'off', 'haptic')}${(db.settings.haptic || 'off') === 'off' ? '' : '<small>Nothing to feel? Turn on Touch feedback in your phone’s settings under Vibration and haptics.</small>'}
+    <h3>Icon <small>in the Darts | Kicker switch</small></h3>${seg([['dart', DICON.dart + 'Dart'], ['target', DICON.target + 'Target']], db.settings.dicon || 'dart', 'dicon')}`,
+  kicker: () => `
+    <h3>Change positions <small>back and front, or between teams</small></h3>${seg([['button', 'Swap button'], ['drag', 'Drag and drop']], K.dnd() ? 'drag' : 'button', 'kswapset')}
+    <h3>Goals to win <small>the score buttons go up to this</small></h3><div class="seg">${K.TO.map(n => `<button class="${K.kcfg().to === n ? 'on' : ''}" data-act="kto" data-n="${n}">${n}</button>`).join('')}</div>`,
+};
 const VIEWS = {
   home() {
     const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>${upd()}`;
@@ -337,13 +355,15 @@ const VIEWS = {
 
   account() {
     const a = db.account, on = new Set(db.players.map(p => p.id)), off = cloud() ? '' : 'disabled';
-    if (!a) return VIEWS.settings();
+    if (!a) return `${bar('Account', 'settings')}<main><p class="mute">Manages your cloud profiles and brings them back on a new phone. New accounts are by invitation only.</p>
+      <button class="primary" data-act="acin" ${off}>Sign in</button><button data-act="acnew" ${off}>Create account</button><button data-act="aclinked" ${off}>${ICON.phone}Take over from my old phone</button>
+      ${off ? '<p class="mute">Cloud sync is off: switch it on in Settings → General.</p>' : ''}</main>${nav('settings')}`;
     return `${bar('Account', 'settings')}<main><div class="who"><b>${esc(a.name)}</b><small>manages ${plural(a.profiles.length, 'profile')}</small></div>
-      <h2 class="sec">${ICON.phone}Phones</h2><ul class="list">${a.devices.filter(v => !v.pending).map(v => `<li><span>${esc(v.name)}<small>${v.me ? 'This phone' : `Last used ${new Date(v.seen).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}`}</small></span>${v.me ? '' : `<button data-act="acdev" data-id="${v.id}" ${off}>Sign out</button>`}</li>`).join('')}</ul>
-      <button data-act="aclink" ${off}>${ICON.qr}Add a phone</button>
+      <button data-act="aclink" ${off}>${ICON.phone}Move to a new phone</button>
+      <h2 class="sec">${ICON.phone}Signed-in phones</h2><ul class="list">${a.devices.filter(v => !v.pending).map(v => `<li><span>${esc(v.name)}<small>${v.me ? 'This phone' : `Last used ${new Date(v.seen).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}`}</small></span>${v.me ? '' : `<button data-act="acdev" data-id="${v.id}" ${off}>Sign out</button>`}</li>`).join('')}</ul>
       <h2 class="sec">${ICON.players}Profiles</h2>${a.profiles.length ? `<ul class="list">${a.profiles.map(p => `<li><span>${esc(p.name)}<small>${on.has(p.id) ? 'On this phone' : 'Not on this phone'}${p.password ? ' · other phones can load it' : ''}</small></span>${on.has(p.id) ? '' : `<button data-act="acload" data-id="${p.id}" ${off}>Load</button>`}</li>`).join('')}</ul>` : '<small>None yet. Create one in Players.</small>'}
       <h2 class="sec">${ICON.lock}Security</h2><div class="stack"><button data-act="acpass" ${off}>Change password</button><button data-act="acrec" ${off}>New recovery code</button><button data-act="acout" ${off}>Sign out</button><button class="danger" data-act="acdel" ${off}>Delete account</button></div>
-      ${off ? '<p class="mute">Cloud sync is off: switch it on in Settings.</p>' : ''}</main>${nav('settings')}`;
+      ${off ? '<p class="mute">Cloud sync is off: switch it on in Settings → General.</p>' : ''}</main>${nav('settings')}`;
   },
 
   players: () => `${bar('Players')}<main>
@@ -390,8 +410,9 @@ const VIEWS = {
   },
 
   feedback(id) {   // my threads, or one thread as a chat with Claude
+    const mode = `<h3>Feedback mode <small>long press anywhere to report a bug or an idea</small></h3>${seg([[true, 'On'], [false, 'Off']], !!db.settings.fb, 'fbset')}`;
     const l = fb.list, day = at => new Date(at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
-    if (!l) { loadFb(); return `${bar('My feedback', 'settings')}<main><p class="mute">${cloud() ? 'Loading…' : 'Cloud sync is off: switch it on to see your feedback.'}</p></main>${nav('settings')}`; }
+    if (!l) { loadFb(); return `${bar('Feedback', 'settings')}<main>${mode}<p class="mute">${cloud() ? 'Loading…' : 'Cloud sync is off: switch it on to see your feedback.'}</p></main>${nav('settings')}`; }
     const t = id && l.find(x => x.id === id);
     if (t) {
       localStorage.setItem('madhouse.fbseen', JSON.stringify({...fbSeen(), [t.id]: t.messages.filter(m => m.author === 'claude').length}));
@@ -399,35 +420,22 @@ const VIEWS = {
         <p class="me">${esc(t.text)}<small>${day(t.created_at)}</small></p>${t.messages.map(m => `<p class="${m.author === 'user' ? 'me' : 'cl'}">${esc(m.text)}<small>${m.author === 'user' ? '' : 'Claude · '}${day(m.at)}</small></p>`).join('')}</div>
         <form data-form="fbreply" data-id="${t.id}" class="stack"><textarea name="text" rows="3" placeholder="Reply" required></textarea><p class="err"></p><button class="primary">Send</button></form></main>${nav('settings')}`;
     }
-    return `${bar('My feedback', 'settings')}<main>${l.length ? `<ul class="list">${l.map(t => `<li data-act="fbthread" data-id="${t.id}"><span>${esc(t.text.length > 80 ? t.text.slice(0, 80) + '…' : t.text)}<small>${FBKIND[t.kind] || ''} · ${FBSTATUS[t.status] || t.status} · ${day(t.created_at)}</small></span>${unread(t) > 0 ? `<em class="tag">${unread(t)} new</em>` : ''}${ICON.next}</li>`).join('')}</ul>`
-      : '<p class="mute">Nothing sent yet. Switch on Feedback mode in Settings, then long press anywhere in the app.</p>'}</main>${nav('settings')}`;
+    return `${bar('Feedback', 'settings')}<main>${mode}<h3>My feedback</h3>${l.length ? `<ul class="list">${l.map(t => `<li data-act="fbthread" data-id="${t.id}"><span>${esc(t.text.length > 80 ? t.text.slice(0, 80) + '…' : t.text)}<small>${FBKIND[t.kind] || ''} · ${FBSTATUS[t.status] || t.status} · ${day(t.created_at)}</small></span>${unread(t) > 0 ? `<em class="tag">${unread(t)} new</em>` : ''}${ICON.next}</li>`).join('')}</ul>`
+      : '<p class="mute">Nothing sent yet. Switch on Feedback mode, then long press anywhere in the app.</p>'}</main>${nav('settings')}`;
   },
 
-  settings: () => {   // general app settings, then darts, then kicker
-    const seg = (list, on, act) => `<div class="seg">${list.map(([k, l]) => `<button class="${on === k ? 'on' : ''}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
-    return `${bar('Settings')}<main>
-    <h2 class="sec">${ICON.inbox}Inbox</h2>
-    ${inbox().map(m => letter(m, ICON.next)).join('') || '<small>Nothing new.</small>'}
-    <h2 class="sec">${ICON.players}Account</h2>
-    ${db.account ? `<button type="button" class="mode mail" data-act="go" data-v="account"><i>${ICON.players}</i><span><b>${esc(db.account.name)}</b><small>${plural(db.account.profiles.length, 'profile')} · ${plural(db.account.devices.length, 'phone')}</small></span>${ICON.next}</button>`
-      : `<small>${cloud() ? 'Manages your cloud profiles and brings them back on a new phone. New accounts are by invitation only.' : 'Cloud sync is off.'}</small><div class="row"><button data-act="acin" ${cloud() ? '' : 'disabled'}>Sign in</button><button data-act="acnew" ${cloud() ? '' : 'disabled'}>Create account</button></div>`}
-    <h2 class="sec">${ICON.settings}General</h2>
-    <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
-    <h3>Feedback mode <small>long press anywhere to report a bug or an idea</small></h3>${seg([[true, 'On'], [false, 'Off']], !!db.settings.fb, 'fbset')}
-    <button data-act="go" data-v="feedback">${ICON.chat}My feedback${fbNew() ? `<em class="tag">${fbNew()} new</em>` : ''}</button>
-    <h3>Cloud sync</h3>${seg([[true, 'On'], [false, 'Off']], db.settings.sync, 'syncset')}
-    <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
-    <h2 class="sec">${dicon()}Darts</h2>
-    <h3>Players in game</h3>${seg([['tiles', 'Tiles'], ['list', 'List']], db.settings.layout, 'layout')}
-    <h3>Thrown darts</h3>${seg([['row', 'In the player’s row'], ['line', 'Extra line']], db.settings.throws || 'row', 'throws')}
-    <h3>Quick buttons <small>X01 and Elimination · tap to switch on or off</small></h3><div class="seg">${[[26, '20 · 5 · 1'], [29, '19 · 7 · 3']].map(([k, l]) => `<button class="${db.settings['c' + k] ? 'on' : ''}" data-act="combos" data-k="c${k}">${k} <small>${l}</small></button>`).join('')}</div>
-    <h3>Voice</h3>${seg([['caller', 'Darts caller'], ['narrator', 'Narrator']], db.settings.caller, 'caller')}
-    <h3>Long press <small>on Double or Triple throws this field at once</small></h3>${[3, 2].map(m => `<div class="seg"><button class="${holdN(m) ? '' : 'on'}" data-act="holdoff" data-m="${m}">${['Double', 'Triple'][m - 2]} off</button><button class="${holdN(m) ? 'on' : ''}" data-act="holdpick" data-m="${m}">${holdN(m) ? holdName(m) : 'Pick field'}</button></div>`).join('')}
-    <h3>Vibration <small>a short buzz on every dart you enter</small></h3>${seg([['off', 'Off'], ['light', 'Light'], ['medium', 'Medium'], ['strong', 'Strong']], db.settings.haptic || 'off', 'haptic')}${(db.settings.haptic || 'off') === 'off' ? '' : '<small>Nothing to feel? Turn on Touch feedback in your phone’s settings under Vibration and haptics.</small>'}
-    <h3>Icon <small>in the Darts | Kicker switch</small></h3>${seg([['dart', DICON.dart + 'Dart'], ['target', DICON.target + 'Target']], db.settings.dicon || 'dart', 'dicon')}
-    <h2 class="sec">${ICON.kicker}Kicker</h2>
-    <h3>Change positions <small>back and front, or between teams</small></h3>${seg([['button', 'Swap button'], ['drag', 'Drag and drop']], K.dnd() ? 'drag' : 'button', 'kswapset')}
-    <h3>Goals to win <small>the score buttons go up to this</small></h3><div class="seg">${K.TO.map(n => `<button class="${K.kcfg().to === n ? 'on' : ''}" data-act="kto" data-n="${n}">${n}</button>`).join('')}</div>
+  // The Settings menu; each line opens its own page.
+  settings(page) {
+    const n = inbox().length, a = db.account;
+    if (SETPAGE[page]) return `${bar(cap(page), 'settings')}<main>${SETPAGE[page]()}</main>${nav('settings')}`;
+    const row = (v, icon, title, text, tag = '') => `<li data-act="go2" data-v="${v}"><i>${icon}</i><span>${title}<small>${text}</small></span>${tag && `<em class="tag">${tag}</em>`}${ICON.next}</li>`;
+    return `${bar('Settings')}<main><ul class="list menu">
+    ${row('settings,inbox', ICON.inbox, 'Inbox', n ? 'New builds and replies to your feedback' : 'Nothing new', n ? `${n} new` : '')}
+    ${row('account', ICON.players, 'Account', a ? `${esc(a.name)} · ${plural(a.profiles.length, 'profile')}` : 'Not signed in')}
+    ${row('settings,general', ICON.settings, 'General', 'Design, cloud sync')}
+    ${row('settings,darts', dicon(), 'Darts', 'Game screen, quick buttons, voice, vibration')}
+    ${row('settings,kicker', ICON.kicker, 'Kicker', 'Positions, goals to win')}
+    ${row('feedback', ICON.chat, 'Feedback', 'Report a bug or an idea, read the replies')}</ul>
     <p class="mute about">Madhouse ${BUILD}${SITE ? ` · <a href="${SITE}privacy.html" target="_blank">Privacy policy</a>` : ''}</p>
     <p class="mute about"><small>Dart icon from <a href="https://game-icons.net" target="_blank">game-icons.net</a> (CC BY 3.0)</small></p>
     </main>${nav('settings')}`;
@@ -686,7 +694,6 @@ const ACT = {
     <a class="quiet" data-act="acin">I have an account</a>`, 'Create'),
   acin: () => sheet('acin', 'Sign in', `<input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>
     <input name="pass" type="password" placeholder="Password" autocomplete="current-password" required>
-    <small>Signed in on another phone? There, tap Settings → Account → Add a phone and scan the QR code, or <a data-act="aclinked">type the code</a>.</small>
     <a class="quiet" data-act="aclost">Forgot the password</a>`, 'Sign in'),
   aclost: () => sheet('aclost', 'Recover account', `<p>Your recovery code sets a new password. All other phones are signed out.</p>
     <input name="name" placeholder="Account name" maxlength="30" required><input name="code" placeholder="Recovery code" maxlength="24" autocomplete="off" autocapitalize="characters" required>${newPass()}`, 'Recover'),
@@ -705,24 +712,25 @@ const ACT = {
     const v = db.account.devices.find(x => x.id === d.id);
     modal(`<h2>Sign out ${esc(v.name)}?</h2><p>Your profiles leave that phone as soon as it is online.</p>`, [['Cancel'], ['Sign out', () => bg(A.removeDevice(v.id)), 'danger']]);
   },
-  // One more phone: show a QR code here, scan it there, say yes here.
+  // New phone: show a QR code on the old one, scan it with the new one, say yes on the old one. Then it may stay signed in or not.
   aclink: () => bg((async () => {
     const [code, {default: qr}] = await Promise.all([A.linkStart(), import('./qr.js')]), q = qr(0, 'M');
     q.addData(`${SITE}open.html#link=${code}`); q.make();
-    modal(`<div class="link"><h2>Add a phone</h2><p>Scan this with the camera of the other phone. It works once, for 5 minutes.</p><div class="qr">${q.createSvgTag({cellSize: 4, margin: 0, scalable: true})}</div><small>Or type it there: <b>${code.match(/.{4}/g).join(' ')}</b></small></div>`, [['Close', null, 'wide']]);
-    const until = Date.now() + 3e5, open = () => dlg.open && $('.link');
+    modal(`<div class="link"><h2>Move to a new phone</h2><p>Scan this with the camera of your <b>new phone</b>. It takes over your account and all your profiles. The code works once, for 10 minutes.</p><div class="qr">${q.createSvgTag({cellSize: 4, margin: 0, scalable: true})}</div><small>Or type it on the new phone: <b>${code.match(/.{4}/g).join(' ')}</b></small></div>`, [['Close', null, 'wide']]);
+    const until = Date.now() + 6e5, open = () => dlg.open && $('.link');
     while (open() && Date.now() < until) {
       await pause(2000);
       if (!open()) return;
       await A.refreshAccount().catch(() => {});
       const v = db.account?.devices.find(x => x.pending);
-      if (v && open()) return modal(`<h2>${esc(v.name)}</h2><p>wants to sign in to your account and manage all your profiles. Only allow this if you are holding that phone.</p>`, [['No', () => bg(A.linkAnswer(v.id, false))], ['Allow', () => bg(A.linkAnswer(v.id, true).then(() => A.refreshAccount()).then(() => toast(`${v.name} is signed in`))), 'primary']]);
+      if (v && open()) return modal(`<h2>${esc(v.name)}</h2><p>Is this your new phone? It gets your account and can manage all your profiles.</p>`, [['No', () => bg(A.linkAnswer(v.id, false))], ['Allow', () => bg(A.linkAnswer(v.id, true).then(() => A.refreshAccount()).then(() => moved(v.name))), 'primary']]);
     }
     if (open()) dlg.close();
   })()),
   aclinked: d => db.account ? modal(`<h2>Already signed in</h2><p>This phone uses the account ${esc(db.account.name)}. Sign out first to use another one.</p>`, [['OK']])
-    : sheet('aclinked', 'Sign in with a code', `<p>Use the account of your other phone here too.</p><input name="code" value="${esc(d?.code || '')}" placeholder="Code" maxlength="30" autocomplete="off" autocapitalize="characters" required><label class="field">Name of this phone${deviceField()}</label>`, 'Sign in'),
+    : sheet('aclinked', 'Move to this phone', `<p>${d?.code ? 'This phone takes over the account and profiles of your old phone.' : 'On your old phone, tap Settings → Account → Move to a new phone. Scan the QR code with the camera of this phone, or type the code here.'}</p><input name="code" value="${esc(d?.code || '')}" placeholder="Code" maxlength="30" autocomplete="off" autocapitalize="characters" required><label class="field">Name of this phone${deviceField()}</label>`, 'Continue'),
 };
+const moved = name => modal(`<h2>${esc(name)} is ready</h2><p>Your account and profiles are on the new phone. Do you still use this one?</p>`, [['Sign out this phone', () => bg((async () => { await sync(); await A.signOut(); go('settings'); toast('Signed out'); })()), 'primary wide'], ['Keep using both', null, 'ghost wide']]);
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const newPass = () => '<input name="pass" type="password" placeholder="New password, 8+ characters" minlength="8" autocomplete="new-password" required>';
 // "Pixel 8" from the browser's own description, where it tells
@@ -758,12 +766,12 @@ const FORMS = {
   async aclinked(f) {
     const a = await A.linkClaim(f.code.value, f.device.value);
     return async () => {
-      modal(`<div class="link"><h2>Almost there</h2><p>Tap <b>Allow</b> on your other phone to use the account <b>${esc(a.name)}</b> here.</p></div>`, [['Cancel']]);
-      for (const until = Date.now() + 3e5; Date.now() < until;) {
+      modal(`<div class="link"><h2>Almost there</h2><p>Tap <b>Allow</b> on your old phone. Then the account <b>${esc(a.name)}</b> is on this phone.</p></div>`, [['Cancel']]);
+      for (const until = Date.now() + 6e5; Date.now() < until;) {
         await pause(2000);
         if (!dlg.open || !$('.link')) return;
         try { await A.linkWait(a); } catch (e) {
-          if (/signed out/.test(e.message)) { dlg.close(); return toast('The other phone said no'); }
+          if (/signed out/.test(e.message)) { dlg.close(); return toast('The old phone said no'); }
           continue;   // still waiting, or no connection for a moment
         }
         dlg.close(); return signedIn(a)();

@@ -7,7 +7,7 @@
 // The code stands behind the #, so it is never sent to a server. Android opens the app only after a tap.
 const m = /^#link=([A-Z0-9]{20})$/.exec(location.hash);
 if (m) {
-  document.getElementById('msg').textContent = 'Sign in on this phone with the account of your other phone.';
+  document.getElementById('msg').textContent = 'Move your Madhouse account and profiles to this phone.';
   document.getElementById('open').href = `intent://link/${m[1]}#Intent;scheme=madhouse;package=app.madhouse.darts;end`;
   document.getElementById('go').hidden = false;
 }

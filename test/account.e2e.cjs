@@ -23,7 +23,7 @@ const sql = q => execSync(`${process.env.DB} -c "${q}"`).toString().trim();
   await one.tab('players'); await one.act('loadp'); await one.fill1({name: 'Roland', pass: 'play1'}); await one.ok(); await one.text('Roland loaded');
   await one.act('newp'); await one.shot('0-new-player-no-account'); await one.fill1({name: 'Mia'}); await one.ok(); await one.waitForSelector('dialog', {state: 'hidden'});
 
-  await one.tab('settings'); await one.shot('1-settings'); await one.act('acnew'); await one.shot('2-create');
+  await one.tab('settings'); await one.shot('1-settings'); await one.click('main [data-v=account]'); await one.shot('1b-account'); await one.act('acnew'); await one.shot('2-create');
   await one.fill1({name: 'Stephan', pass: 'longsecret', code: 'WRONG'}); await one.ok(); await one.text('not valid');
   await one.fill1({code: 'test-code'}); await one.ok(); await one.text('Your recovery code'); await one.shot('3-recovery');
   const rec = await one.textContent('.code'); await one.keyboard.press('Escape'); assert(await one.isVisible('.code'), 'the recovery code must not close by accident');
@@ -41,12 +41,12 @@ const sql = q => execSync(`${process.env.DB} -c "${q}"`).toString().trim();
   await one.reload(); await one.waitForTimeout(600); assert.equal(sql('select count(*) from results'), '3');
 
   // second phone by QR code
-  await one.tab('settings'); await one.shot('6-settings-signed-in'); await one.click('main [data-v=account]'); await one.act('aclink'); await one.waitForSelector('.qr svg'); await one.shot('8-qr');
+  await one.tab('settings'); await one.shot('6-settings-signed-in'); for (const v of ['general', 'darts', 'kicker']) { await one.click(`main [data-v="settings,${v}"]`); await one.shot(`6-${v}`); await one.click('.bar [data-act=go]'); } await one.click('main [data-v=feedback]'); await one.shot('6-feedback'); await one.click('.bar [data-act=go]'); await one.click('main [data-v=account]'); await one.shot('6-account'); await one.act('aclink'); await one.waitForSelector('.qr svg'); await one.shot('8-qr');
   const code = (await one.textContent('.link small b')).replace(/ /g, '');
-  await two.tab('settings'); await two.evaluate(() => 0); await two.act('acin'); await two.shot('7-sign-in'); await two.click('dialog [data-act=closedlg]');
+  await two.tab('settings'); await two.click('main [data-v=account]'); await two.act('aclinked'); await two.shot('7-type'); await two.click('dialog [data-act=closedlg]'); await two.act('acin'); await two.shot('7-sign-in'); await two.click('dialog [data-act=closedlg]');
   await two.evaluate(c => { const el = document.createElement('i'); el.dataset.act = 'aclinked'; el.dataset.code = c; el.id = 'fake'; document.querySelector('main').append(el); el.click(); }, code);   // what openLink does in the app
   await two.shot('9-new-phone'); assert.equal(await two.inputValue('dialog [name=device]'), 'SM-S921B'); await two.ok(); await two.text('Almost there'); await two.shot('10-waiting');
-  await one.text('wants to sign in'); await one.shot('11-allow'); await one.ok(); await one.text('is signed in');
+  await one.text('Is this your new phone'); await one.shot('11-allow'); await one.ok(); await one.text('is ready'); await one.shot('11b-ready'); await one.click('dialog button.ghost');
   await two.text('Signed in as Stephan'); await two.waitForTimeout(500); await two.shot('12-account');
   assert.deepEqual((await two.store('players')).map(p => p.name).sort(), ['Jan', 'Mia', 'Roland', 'Tom']); assert.equal((await two.store('results')).length, 3);
 
@@ -57,10 +57,10 @@ const sql = q => execSync(`${process.env.DB} -c "${q}"`).toString().trim();
   assert.equal(await two.store('account'), null); assert.deepEqual(await two.store('players'), []); assert.equal((await two.store('results')).length, 1);
 
   // recovery code on the second phone: the first one is out, the waiting result is uploaded
-  await two.tab('settings'); await two.act('acin'); await two.act('aclost'); await two.fill1({name: 'stephan', code: rec, pass: 'secondsecret'}); await two.ok(); await two.text('Your recovery code'); await two.ok(); await two.waitForTimeout(600);
+  await two.tab('settings'); await two.click('main [data-v=account]'); await two.act('acin'); await two.act('aclost'); await two.fill1({name: 'stephan', code: rec, pass: 'secondsecret'}); await two.ok(); await two.text('Your recovery code'); await two.ok(); await two.waitForTimeout(600);
   assert.equal(sql('select count(*) from results'), '4'); await one.reload(); await one.waitForTimeout(500); assert.equal(await one.store('account'), null);
   await two.act('acpass'); await two.fill1({old: 'secondsecret', pass: 'thirdsecret'}); await two.ok(); await two.text('Password changed');
-  await two.act('acout'); await two.click('dialog button.danger'); await two.waitForTimeout(500); assert.deepEqual(await two.store('players'), []); assert.equal(sql('select count(*) from players'), '4');
+  await two.act('acout'); await two.click('dialog button.danger'); await two.waitForTimeout(500); assert.deepEqual(await two.store('players'), []); assert.equal(sql('select count(*) from players'), '4'); await two.click('main [data-v=account]');
   await two.act('acin'); await two.fill1({name: 'Stephan', pass: 'thirdsecret'}); await two.ok(); await two.text('Signed in as Stephan'); await two.waitForTimeout(400);
   await two.act('acdel'); await two.shot('13-delete'); await two.fill1({pass: 'thirdsecret'}); await two.click('dialog button.danger'); await two.text('Account deleted'); assert.equal(sql('select count(*) from players'), '0');
   assert.deepEqual(errs, []); console.log('ACCOUNT E2E OK'); await b.close();

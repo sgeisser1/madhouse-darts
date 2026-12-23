@@ -69,7 +69,7 @@ create table if not exists devices (
   seen_at timestamptz not null default now()
 );
 create index if not exists devices_account_idx on devices (account_id);
-create table if not exists links (   -- QR code for one more phone: one per account, works once, five minutes
+create table if not exists links (   -- QR code for one more phone: one per account, works once, ten minutes
   account_id uuid primary key references accounts on delete cascade,
   code_hash text not null unique,
   expires_at timestamptz not null,
@@ -123,7 +123,7 @@ declare d devices;
 begin
   update devices set seen_at = now() where key_hash = sha(p_key) returning * into d;
   if not found then raise exception 'This phone is signed out'; end if;
-  if d.pending then raise exception 'Waiting for the OK on the other phone'; end if;
+  if d.pending then raise exception 'Waiting for the OK on the old phone'; end if;
   return d;
 end $$;
 -- May this caller change or delete the profile? The account that manages it, or the token as long as nobody does.
@@ -238,13 +238,13 @@ begin
   delete from devices where id = coalesce(p_id, d.id) and account_id = d.account_id;   -- null: this phone
 end $$;
 
--- One more phone by QR code: this phone shows the code (link_start), the new one sends it (link_claim), this phone says yes or no (link_answer).
+-- New phone by QR code: the old phone shows the code (link_start), the new one sends it (link_claim), the old one says yes or no (link_answer).
 create or replace function link_start(p_key text) returns json
 language plpgsql security definer set search_path = public as $$
 declare d devices := my_device(p_key); c text := random_code(20);
 begin
   delete from devices where account_id = d.account_id and pending;
-  insert into links (account_id, code_hash, expires_at) values (d.account_id, sha(c), now() + interval '5 minutes')
+  insert into links (account_id, code_hash, expires_at) values (d.account_id, sha(c), now() + interval '10 minutes')
     on conflict (account_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at, device_id = null;
   return json_build_object('code', c);
 end $$;
@@ -254,7 +254,7 @@ language plpgsql security definer set search_path = public as $$
 declare l links; n record;
 begin
   select * into l from links where code_hash = sha(clean(p_code)) and expires_at > now() and device_id is null for update;
-  if not found then raise exception 'This code is used up or too old. Show a new one on the other phone'; end if;
+  if not found then raise exception 'This code is used up or too old. Show a new one on the old phone'; end if;
   n := add_device(l.account_id, p_device, true);
   update links set device_id = n.id where account_id = l.account_id;
   return json_build_object('name', (select name from accounts where id = l.account_id), 'key', n.key);

@@ -339,7 +339,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.62 / Build 63 — Etappe 2: Konten (noch nicht veröffentlicht)
 - **Konto** (`accounts`): Name + Passwort (8+), nur mit Einladungscode; verwaltet beliebig viele Profile (`players.account_id`, höchstens 100). Settings → Account.
 - **Schlüssel pro Handy** (`devices`, nur als SHA-256 gespeichert). Abmelden eines Handys nimmt die Profile dort weg; nicht hochgeladene Resultate warten auf die nächste Anmeldung. Neues Passwort oder Notfallcode meldet alle anderen ab.
-- **QR-Code fürs neue Handy:** `docs/open.html#link=<code>` → Knopf öffnet `madhouse://link/<code>`; einmalig, 5 Minuten, altes Handy bestätigt (`link_start/claim/answer`).
+- **QR-Code fürs neue Handy:** `docs/open.html#link=<code>` → Knopf öffnet `madhouse://link/<code>`; einmalig, 10 Minuten, altes Handy bestätigt (`link_start/claim/answer`) und wird gefragt, ob es abgemeldet werden soll. Heisst überall „Move to a new phone“.
+- **Settings als Menü** mit Unterseiten (`SETPAGE`): Inbox, Account, General, Darts, Kicker, Feedback.
 - **Alte Apps und andere Handys:** Der Token eines verwalteten Profils darf nur noch spielen (Resultate speichern, Match löschen). Reset und Löschen macht nur das Konto. Profile ohne Konto verhalten sich wie bisher.
 - **Heutige Profile zuweisen:** nach dem Release `tools/accounts.mjs assign <Konto> all`.
 - Profil-Passwort bleibt bis Etappe 3 der Weg, ein Profil auf ein fremdes Handy zu laden (*Password for other phones*).
