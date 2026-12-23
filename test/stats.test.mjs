@@ -6,7 +6,7 @@ const {bestLegs, compare} = await import('../www/js/stats.js');
 const row = (start, bestLeg) => ({won: !!bestLeg, stats: {bestLeg, cfg: {start}, turns: [60], pts: 60, darts: 3, f9p: 60, f9d: 3, dblAtt: 0, co: 0, hiCo: 0}});
 
 test('best leg per start score, unfinished ones left out', () => {
-  assert.deepEqual(bestLegs([row(501, 24), row(201, 10), row(501, 19), row(301, 0)]), [['Best leg 201', '10 darts'], ['Best leg 501', '19 darts']]);
+  assert.deepEqual(bestLegs([row(501, 24), row(201, 10), row(501, 19), row(301, 0)]), [['Best leg 201', '10<span class="u"> darts</span>'], ['Best leg 501', '19<span class="u"> darts</span>']]);
 });
 
 test('comparison lists every start score any player finished, in order', () => {

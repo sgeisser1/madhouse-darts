@@ -441,3 +441,4 @@ dialog .row .n5 { flex: 1 1 calc(20% - 8px); padding-inline: 0; }
 .played svg { width: 18px; height: 18px; color: var(--mute); } .played span { flex: 1; min-width: 0; font-size: .92rem; } .played small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); }
 .played em { font: 600 .75rem system-ui; color: var(--good); } .played b { font-variant-numeric: tabular-nums; } .played .up { color: var(--good); } .played .down { color: var(--bad); }
 .played.all { max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; } .pcard .chart { margin: 0; } .pcard .plot svg { height: 70px; }
+.u { font: 400 .8rem system-ui; color: var(--mute); }   /* unit behind a number */

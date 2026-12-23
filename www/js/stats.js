@@ -65,7 +65,7 @@ const sums = rows => k => rows.reduce((a, r) => a + (r.stats[k] || 0), 0);
 export function bestLegs(rows) {
   const by = {};
   for (const {stats: {bestLeg: n, cfg}} of rows) if (n && cfg) by[cfg.start] = Math.min(by[cfg.start] ?? Infinity, n);
-  return Object.entries(by).map(([start, n]) => [`Best leg ${start}`, n + ' darts']);
+  return Object.entries(by).map(([start, n]) => [`Best leg ${start}`, `${n}<span class="u"> darts</span>`]);
 }
 
 export function agg(mode, rows) {
