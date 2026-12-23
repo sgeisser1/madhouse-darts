@@ -14,7 +14,9 @@ jobs:
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
-      - run: |
+      - shell: bash
+        run: |
+          [ -n "$SUPABASE_DB_URL" ] || { echo '::error::Secret SUPABASE_DB_URL is missing: Settings → Secrets and variables → Actions'; exit 1; }
           docker run --rm -e SUPABASE_DB_URL postgres:18 sh -c 'pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges -Fc' > madhouse.dump
           docker run --rm -i postgres:18 pg_restore -l < madhouse.dump | grep -c 'TABLE DATA'   # fails if the file is broken or empty
       - uses: actions/upload-artifact@v4
