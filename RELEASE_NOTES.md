@@ -2,6 +2,14 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 63 · v1.62
+
+- New: accounts. One name and password for all the profiles you manage, under Settings → Account. By invitation only
+- New phone: scan the QR code on your old phone, tap Allow, done. All your profiles are there
+- See your phones and sign out a lost one
+- Recovery code: gets you back in if you forget your password. Please keep it safe
+- Cloud profiles loaded with their own password keep working. Once an account manages a profile, only that account can reset or delete it
+
 ## Build 62 · v1.61
 
 - New: inbox on top of the Settings, with new builds and replies to your feedback. The red dot on Settings tells you when something is waiting

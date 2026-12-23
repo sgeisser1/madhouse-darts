@@ -1,7 +1,11 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Madhouse Darts – Delete your profile</title><link rel="stylesheet" href="style.css">
-<h1>Delete your Madhouse profile</h1>
-<p>This deletes your cloud profile, its password and every game result and statistic stored for it. It cannot be undone. Private backups still hold the data for up to 30 days, then nothing is left.</p>
-<p class="mute">You can do the same in the app: Players → tap your name → Delete cloud profile.</p>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Madhouse Darts – Delete your account or profile</title><link rel="stylesheet" href="style.css">
+<h1>Delete your Madhouse account or profile</h1>
+<p>This deletes everything stored for it: the password, and every game result and statistic. It cannot be undone. Private backups still hold the data for up to 30 days, then nothing is left.</p>
+<p class="mute">You can do the same in the app: Settings → Account → Delete account, or for one profile Players → tap the name → Manage profile → Delete cloud profile.</p>
+<h2>Account with all its profiles</h2>
+<form id="a"><input name="name" placeholder="Account name" required><input name="pass" type="password" placeholder="Password" required><button>Delete my account for good</button></form>
+<h2>One profile without an account</h2>
+<p class="mute">Is your profile managed by someone's account? Then ask that person, or write to sgeisser.apps@gmail.com.</p>
 <form id="f"><input name="name" placeholder="Player name" required><input name="pass" type="password" placeholder="Password" required><button>Delete my profile for good</button></form>
 <p id="msg"></p>
 <script type="module">
@@ -12,6 +16,15 @@ const rpc = async (fn, body) => {
   const j = await r.json().catch(() => null);
   if (!r.ok) throw Error(j?.message || 'Something went wrong');
   return j;
+};
+a.onsubmit = async e => {
+  e.preventDefault();
+  if (!confirm(`Delete the account "${a.name.value.trim()}", all profiles it manages and all their results?`)) return;
+  try {
+    const x = await rpc('login_account', {p_name: a.name.value, p_pass: a.pass.value, p_device: 'Deletion page'});
+    await rpc('delete_account', {p_key: x.key, p_pass: a.pass.value});
+    a.remove(); msg.textContent = `The account "${x.name}" and all its profiles are deleted.`;
+  } catch (x) { msg.textContent = x.message; }
 };
 f.onsubmit = async e => {
   e.preventDefault();

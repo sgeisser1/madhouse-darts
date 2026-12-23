@@ -4,7 +4,8 @@ import {CONFIG} from './config.js';
 const ls = (k, v) => v === undefined ? JSON.parse(localStorage.getItem('madhouse.' + k) || 'null') : localStorage.setItem('madhouse.' + k, JSON.stringify(v));
 
 export const db = {
-  players: ls('players') || [],   // {id, name, token?}  token = cloud profile
+  players: ls('players') || [],   // {id, name, token?, mine?}  mine = managed by this phone's account, token = loaded with its password to play, neither = this device only
+  account: ls('account'),         // {name, key, profiles, devices} while this phone is signed in
   results: ls('results') || [],   // one row per player per finished game
   game: ls('game'),               // game in progress
   setup: {sel: [], random: true, cfg: {}, ...ls('setup')},
@@ -30,15 +31,55 @@ async function api(path, body) {
     body: body && JSON.stringify(body),
   }).catch(() => { throw Error('No connection to the cloud — check the internet'); });
   const j = await r.json().catch(() => null);
-  if (!r.ok) throw Error(j?.message || r.statusText || 'Cloud error');
+  if (!r.ok) {
+    if (body?.p_key && body.p_key === db.account?.key && /signed out/.test(j?.message)) dropAccount();   // signed out on another phone
+    throw Error(j?.message || r.statusText || 'Cloud error');
+  }
   return j;
 }
 
-export const register = (id, name, pass, code) => api('rpc/register_player', {p_id: id, p_name: name, p_pass: pass, p_code: code.trim()})
-  .then(p => { db.settings.invite = code.trim(); save('settings'); return p; });   // a code for several players stays filled in
-export const resetCloud = p => api('rpc/reset_results', {p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the reset update first' : e.message); });
-export const deleteCloud = p => api('rpc/delete_player', {p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the delete update first' : e.message); });
-export const deleteGame = (g, p) => api('rpc/delete_game', {p_game: g, p_id: p.id, p_token: p.token}).catch(e => { throw Error(/find the function/.test(e.message) ? 'The database needs the delete update first' : e.message); });
+export const isCloud = p => !!(p.token || p.mine);
+const key = () => db.account?.key, proof = p => p.mine ? {p_key: key()} : {p_token: p.token};   // what allows this phone to write for a player
+export const resetCloud = p => api('rpc/reset_results', {p_id: p.id, ...proof(p)});
+export const deleteCloud = p => api('rpc/delete_player', {p_id: p.id, ...proof(p)});
+export const deleteGame = (g, p) => api('rpc/delete_game', {p_game: g, p_id: p.id, ...proof(p)});
+
+// ---------- account: name + password for the profiles you manage. Each phone has its own key.
+const signIn = a => { db.account = {name: a.name, key: a.key, profiles: [], devices: []}; save('account'); return refreshAccount(true).then(() => a); };
+export const registerAccount = (name, pass, code, device) => api('rpc/register_account', {p_name: name, p_pass: pass, p_code: code, p_device: device}).then(signIn);
+export const loginAccount = (name, pass, device) => api('rpc/login_account', {p_name: name, p_pass: pass, p_device: device}).then(signIn);
+export const recoverAccount = (name, code, pass, device) => api('rpc/recover_account', {p_name: name, p_recovery: code, p_pass: pass, p_device: device}).then(signIn);
+export const changePassword = (old, pass) => api('rpc/change_password', {p_key: key(), p_old: old, p_new: pass}).then(() => refreshAccount());
+export const newRecovery = pass => api('rpc/new_recovery', {p_key: key(), p_pass: pass}).then(r => r.recovery);
+export const deleteAccount = pass => api('rpc/delete_account', {p_key: key(), p_pass: pass}).then(() => dropAccount(true));
+export const signOut = () => api('rpc/remove_device', {p_key: key(), p_id: null}).then(() => dropAccount());
+export const removeDevice = id => api('rpc/remove_device', {p_key: key(), p_id: id}).then(() => refreshAccount());
+export const linkStart = () => api('rpc/link_start', {p_key: key()}).then(r => r.code);
+export const linkClaim = (code, device) => api('rpc/link_claim', {p_code: code, p_device: device});
+export const linkAnswer = (id, ok) => api('rpc/link_answer', {p_key: key(), p_id: id, p_ok: ok});
+export const linkWait = a => api('rpc/account_info', {p_key: a.key}).then(() => signIn(a));   // throws "Waiting …" until the other phone said yes
+export const createPlayer = (id, name) => api('rpc/create_player', {p_key: key(), p_id: id, p_name: name}).then(p => { refreshAccount().catch(() => {}); return {...p, mine: true}; });
+export const playerPassword = (id, pass) => api('rpc/set_player_password', {p_key: key(), p_id: id, p_pass: pass}).then(() => refreshAccount());
+
+// Who is managed by the account? all: also load the profiles that are not on this phone yet.
+export async function refreshAccount(all) {
+  if (!db.account) return;
+  const k = key(), a = await api('rpc/account_info', {p_key: k});
+  if (key() !== k) return;
+  Object.assign(db.account, a); save('account');
+  const mine = Object.fromEntries(a.profiles.map(p => [p.id, p.name]));
+  db.players = db.players.filter(p => !p.mine || mine[p.id]).map(p => mine[p.id] ? {id: p.id, name: mine[p.id], mine: true} : p);
+  if (all) for (const p of a.profiles) db.players.some(x => x.id === p.id) || db.players.push({id: p.id, name: p.name, mine: true});
+  save('players');
+}
+// This phone is no longer signed in: the managed profiles leave it. Results that were not uploaded yet wait for the next sign-in.
+function dropAccount(forGood) {
+  const gone = new Set(db.players.filter(p => p.mine).map(p => p.id));
+  db.account = null; db.players = db.players.filter(p => !gone.has(p.id)); db.setup.sel = db.setup.sel.filter(id => !gone.has(id));
+  db.results = db.results.filter(r => !gone.has(r.player_id) || !forGood && !r.synced);
+  ['account', 'players', 'setup', 'results'].forEach(save);
+}
+
 export const sendFeedback = (player, kind, text, context) => api('rpc/send_feedback', {p_device: dev, p_player: player, p_kind: kind, p_text: text, p_context: context});
 export const replyFeedback = (id, text) => api('rpc/reply_feedback', {p_device: dev, p_id: id, p_text: text});
 export const myFeedback = () => api('rpc/my_feedback', {p_device: dev});
@@ -47,11 +88,11 @@ export const login = (name, pass) => api('rpc/login_player', {p_name: name, p_pa
 
 export async function sync() {
   if (!cloud()) return;
-  const tok = Object.fromEntries(db.players.filter(p => p.token).map(p => [p.id, p.token])), ids = Object.keys(tok);
+  const tok = Object.fromEntries(db.players.filter(isCloud).map(p => [p.id, p.token || 'mine'])), ids = Object.keys(tok);
   if (!ids.length) return;
   const out = db.results.filter(r => !r.synced && tok[r.player_id]);
   if (out.length) {
-    await api('rpc/save_results', {p_rows: out.map(({synced, ...r}) => ({...r, token: tok[r.player_id]}))});
+    await api('rpc/save_results', {p_rows: out.map(({synced, ...r}) => ({...r, ...(tok[r.player_id] !== 'mine' && {token: tok[r.player_id]})})), ...(key() && {p_key: key()})});
     out.forEach(r => r.synced = true);
     save('results');
   }

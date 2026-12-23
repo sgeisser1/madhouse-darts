@@ -445,3 +445,6 @@ dialog .row .n5 { flex: 1 1 calc(20% - 8px); padding-inline: 0; }
 .recs .nd svg { width: 1em; height: 1em; vertical-align: -.12em; margin-right: 3px; color: var(--mute); }
 .mail { --c: var(--good); } .loud { position: relative; } .loud .mail { width: 100%; padding-right: 52px; } .loud .ghost { position: absolute; right: 4px; top: 50%; translate: 0 -50%; padding: 12px; }
 .news { margin: 0; padding-left: 18px; max-height: 40vh; overflow: auto; text-align: left; } .news li { margin: 4px 0; }
+.link { text-align: center; } .qr { width: min(240px, 60vw); margin: 14px auto; padding: 14px; background: #fff; border-radius: 14px; } .qr svg { display: block; width: 100%; height: auto; }
+.code { margin: 14px 0; padding: 14px 6px; text-align: center; font: 700 1.25rem ui-monospace, monospace; letter-spacing: .04em; background: var(--raise); border: 1px solid var(--line); border-radius: 12px; user-select: text; }
+.who { padding: 4px 0 2px; } .who b { display: block; font-size: 1.5rem; } .who small { color: var(--mute); } dialog .field { display: grid; gap: 6px; color: var(--mute); } dialog small a { color: var(--text); text-decoration: underline; }

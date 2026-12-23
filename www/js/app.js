@@ -1,6 +1,7 @@
 import {MODES, replay, checkout, shuffle, label, val, fields} from './engine.js';
 import {SETS} from './training.js';
-import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, deleteGame, appInfo, sendFeedback, replyFeedback, myFeedback} from './store.js';
+import {db, save, sync, login, cloud, isCloud, resetCloud, deleteCloud, deleteGame, appInfo, sendFeedback, replyFeedback, myFeedback} from './store.js';
+import * as A from './store.js';
 import * as K from './kicker.js';
 import {BUILD, CHANNEL, SITE, STORE} from './config.js';
 import * as U from './update.js';
@@ -54,7 +55,7 @@ function flash(text, cls = '') {
 function modal(html, buttons) {
   dlg.innerHTML = `<form method="dialog">${html}<div class="row">${buttons.map(([l, , c = ''], i) => l == null ? '<i class="br"></i>' : `<button value="${i}" class="${c}" ${c.includes('off') ? 'disabled' : ''}>${l}</button>`).join('')}</div></form>`;   // [null]: line break
   dlg.onclose = () => buttons[dlg.returnValue]?.[1]?.(dlg.querySelector('input')?.value);
-  dlg.returnValue = ''; dlg.open || dlg.showModal();
+  dlg.returnValue = ''; dlg.oncancel = null; dlg.open || dlg.showModal();
 }
 const svg = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
 const ICON = {
@@ -65,6 +66,8 @@ const ICON = {
   back: svg('<path d="m15 5-7 7 7 7"/>'), next: svg('<path d="m9 5 7 7-7 7"/>'),
   up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
+  phone: svg('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  qr: svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>'),
   inbox: svg('<path d="M4 13 7 5h10l3 8v6H4ZM4 13h5a3 3 0 0 0 6 0h5"/>'),
   get: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
@@ -228,7 +231,7 @@ const gauge = r => `<u class="gauge l${E.level(r)}"><s style="width:${Math.round
 const toNext = r => E.level(r) === 10 ? 'top level' : `${E.progress(r)[1]} to level ${E.level(r) + 1}`;
 const ladder = rs => `<h3>Levels</h3><div class="ladder">${Array.from({length: 10}, (_, i) => `<span class="${rs.some(r => r != null && E.level(r) === i + 1) ? 'here' : ''}"><i class="lvl l${i + 1}">${i + 1}</i>${i ? 850 + 50 * i : 0}</span>`).join('')}</div>`;
 const played = gs => gs.map(g => `<li>${SPORT[g.k][1]()}<span>${g.name}${g.won ? ' <em>won</em>' : ''}<small>${date(g.at)} · ${g.sub}</small></span><b class="${g.d >= 0 ? 'up' : 'down'}">${g.d >= 0 ? '+' : '−'}${Math.abs(Math.round(g.d))}</b></li>`).join('');
-const cardHead = p => `<h2>${esc(p.name)}<small>${p.token ? 'Cloud profile' : 'This device only'}</small></h2>`;
+const cardHead = p => `<h2>${esc(p.name)}<small>${isCloud(p) ? 'Cloud profile' : 'This device only'}</small></h2>`;
 
 // ---------- views
 const modeList = training => Object.entries(MODES).filter(([, m]) => !m.training === !training && !m.hidden).map(([k, m]) => `<button class="mode" style="--c:var(--${TINT[k]})" data-act="setup" data-mode="${k}"><i>${ICON[k]}</i><span><b>${m.name}</b><small>${m.desc}</small></span>${ICON.next}</button>`).join('');
@@ -255,6 +258,7 @@ const letter = (m, end) => `<button type="button" class="mode mail" data-act="${
 const upd = () => U.loud() ? `<div class="loud">${letter(inbox()[0], '')}<button class="ghost" data-act="updx" aria-label="Close">${ICON.x}</button></div>` : '';
 const codeField = () => `<input name="code" value="${esc(db.settings.invite || '')}" placeholder="Invite code" maxlength="20" autocomplete="off" autocapitalize="characters">`;
 
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const VIEWS = {
   home() {
     const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>${upd()}`;
@@ -331,12 +335,23 @@ const VIEWS = {
       <footer class="row"><button data-act="go" data-v="home">Menu</button><button class="primary" data-act="rematch">Rematch</button></footer>`;
   },
 
+  account() {
+    const a = db.account, on = new Set(db.players.map(p => p.id)), off = cloud() ? '' : 'disabled';
+    if (!a) return VIEWS.settings();
+    return `${bar('Account', 'settings')}<main><div class="who"><b>${esc(a.name)}</b><small>manages ${plural(a.profiles.length, 'profile')}</small></div>
+      <h2 class="sec">${ICON.phone}Phones</h2><ul class="list">${a.devices.filter(v => !v.pending).map(v => `<li><span>${esc(v.name)}<small>${v.me ? 'This phone' : `Last used ${new Date(v.seen).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}`}</small></span>${v.me ? '' : `<button data-act="acdev" data-id="${v.id}" ${off}>Sign out</button>`}</li>`).join('')}</ul>
+      <button data-act="aclink" ${off}>${ICON.qr}Add a phone</button>
+      <h2 class="sec">${ICON.players}Profiles</h2>${a.profiles.length ? `<ul class="list">${a.profiles.map(p => `<li><span>${esc(p.name)}<small>${on.has(p.id) ? 'On this phone' : 'Not on this phone'}${p.password ? ' · other phones can load it' : ''}</small></span>${on.has(p.id) ? '' : `<button data-act="acload" data-id="${p.id}" ${off}>Load</button>`}</li>`).join('')}</ul>` : '<small>None yet. Create one in Players.</small>'}
+      <h2 class="sec">${ICON.lock}Security</h2><div class="stack"><button data-act="acpass" ${off}>Change password</button><button data-act="acrec" ${off}>New recovery code</button><button data-act="acout" ${off}>Sign out</button><button class="danger" data-act="acdel" ${off}>Delete account</button></div>
+      ${off ? '<p class="mute">Cloud sync is off: switch it on in Settings.</p>' : ''}</main>${nav('settings')}`;
+  },
+
   players: () => `${bar('Players')}<main>
     <div class="row"><button class="primary" data-act="newp">${ICON.plus}Create player</button><button data-act="loadp" ${cloud() ? '' : 'disabled'}>Load player</button></div>
     ${cloud() ? '' : '<p class="mute">Cloud sync is off: new players stay on this device and results wait here until you switch it back on in Settings.</p>'}
     <ul class="list">${(all => db.players.map(p => {
-      const wait = p.token ? db.results.filter(r => r.player_id === p.id && !r.synced).length : 0;
-      return `<li data-act="pmenu" data-id="${p.id}"><span>${esc(p.name)}<small>${wait ? `${wait} not synced` : p.token ? 'Cloud profile' : 'This device only'}</small></span>${Object.keys(SPORT).map(k => { const r = all[k].R[p.id]; return `<div class="pill ${r == null ? 'off' : ''}">${SPORT[k][1]()}${r == null ? '<b>–</b>' : `${E.badge(r)}<b>${Math.round(r)}</b>`}</div>`; }).join('')}</li>`;
+      const wait = isCloud(p) ? db.results.filter(r => r.player_id === p.id && !r.synced).length : 0;
+      return `<li data-act="pmenu" data-id="${p.id}"><span>${esc(p.name)}<small>${wait ? `${wait} not synced` : isCloud(p) ? 'Cloud profile' : 'This device only'}</small></span>${Object.keys(SPORT).map(k => { const r = all[k].R[p.id]; return `<div class="pill ${r == null ? 'off' : ''}">${SPORT[k][1]()}${r == null ? '<b>–</b>' : `${E.badge(r)}<b>${Math.round(r)}</b>`}</div>`; }).join('')}</li>`;
     }).join(''))({darts: E.ratings(E.games(db.results)), kicker: K.ratings(K.matches(db.results))})}</ul>
     </main>${nav('players')}`,
 
@@ -393,6 +408,9 @@ const VIEWS = {
     return `${bar('Settings')}<main>
     <h2 class="sec">${ICON.inbox}Inbox</h2>
     ${inbox().map(m => letter(m, ICON.next)).join('') || '<small>Nothing new.</small>'}
+    <h2 class="sec">${ICON.players}Account</h2>
+    ${db.account ? `<button type="button" class="mode mail" data-act="go" data-v="account"><i>${ICON.players}</i><span><b>${esc(db.account.name)}</b><small>${plural(db.account.profiles.length, 'profile')} · ${plural(db.account.devices.length, 'phone')}</small></span>${ICON.next}</button>`
+      : `<small>${cloud() ? 'Manages your cloud profiles and brings them back on a new phone. New accounts are by invitation only.' : 'Cloud sync is off.'}</small><div class="row"><button data-act="acin" ${cloud() ? '' : 'disabled'}>Sign in</button><button data-act="acnew" ${cloud() ? '' : 'disabled'}>Create account</button></div>`}
     <h2 class="sec">${ICON.settings}General</h2>
     <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
     <h3>Feedback mode <small>long press anywhere to report a bug or an idea</small></h3>${seg([[true, 'On'], [false, 'Off']], !!db.settings.fb, 'fbset')}
@@ -474,9 +492,9 @@ function addPlayer(p) {
 }
 const taken = name => db.players.some(p => p.name.toLowerCase() === name.toLowerCase());
 // Pop-up with a form; errors show inside it and it only closes once the action worked.
-function sheet(form, title, body, go) {
-  dlg.onclose = null;
-  dlg.innerHTML = `<form data-form="${form}"><h2>${title}</h2>${body}<p class="err"></p><div class="row"><button type="button" data-act="closedlg">Cancel</button><button class="primary">${go}</button></div></form>`;
+function sheet(form, title, body, go, cls = 'primary') {
+  dlg.onclose = dlg.oncancel = null;
+  dlg.innerHTML = `<form data-form="${form}"><h2>${title}</h2>${body}<p class="err"></p><div class="row"><button type="button" data-act="closedlg">Cancel</button><button class="${cls}">${go}</button></div></form>`;
   dlg.open || dlg.showModal();
 }
 const bg = p => p.then(render).catch(e => toast(e.message));
@@ -493,9 +511,8 @@ const ACT = {
   },
   tick(d, el) { picked = picked.includes(d.id) ? picked.filter(id => id !== d.id) : [...picked, d.id]; el.classList.toggle('on'); },   // new ones join at the end, taken over with OK
   newp: () => sheet('create', 'Create player', `<input name="name" placeholder="Name" maxlength="16" required>
-    <div class="kind"><label><input type="radio" name="kind" value="cloud" ${cloud() ? 'checked' : 'disabled'}>Cloud profile</label><label><input type="radio" name="kind" value="local" ${cloud() ? '' : 'checked'}>This device only</label></div>
-    <input name="pass" type="password" placeholder="Password, 4+ characters" autocomplete="off">${codeField()}
-    <small class="cloudy">Stats are saved online. Load this player on any device with name and password. New cloud profiles are by invitation only.</small>
+    <div class="kind"><label><input type="radio" name="kind" value="cloud" ${cloud() && db.account ? 'checked' : 'disabled'}>Cloud profile</label><label><input type="radio" name="kind" value="local" ${cloud() && db.account ? '' : 'checked'}>This device only</label></div>
+    <small class="cloudy">Stats are saved online and belong to your account.</small>${db.account || !cloud() ? '' : '<small>Cloud profiles need an <a data-act="acnew">account</a>. By invitation only.</small>'}
     <small class="localy">Stats stay on this device and are gone if the app is removed.</small>`, 'Create'),
   loadp: () => sheet('load', 'Load player', `<p>Bring a cloud profile onto this device.</p><input name="name" placeholder="Name" maxlength="16" required>
     <input name="pass" type="password" placeholder="Password" autocomplete="off" required>
@@ -597,7 +614,7 @@ const ACT = {
   },
   kdel(d) {
     modal(`<h2>Delete this match?</h2><p>${K.describe(d.id)}</p>`, [['Cancel'], ['Delete', () => bg((async () => {
-      const rows = db.results.filter(r => r.game_id === d.id), p = rows.filter(r => r.synced).map(r => db.players.find(x => x.id === r.player_id && x.token))[0];
+      const rows = db.results.filter(r => r.game_id === d.id), p = rows.filter(r => r.synced).map(r => db.players.find(x => x.id === r.player_id && isCloud(x)))[0];
       if (p) await deleteGame(d.id, p);   // gone on every device at the next sync
       db.results = db.results.filter(r => r.game_id !== d.id); save('results'); toast('Match deleted');
     })()), 'danger']]);
@@ -619,24 +636,25 @@ const ACT = {
       ${ladder([r])}${g.length ? `<h3>Rated games <small>${g.length}</small></h3><ul class="played all">${played(g)}</ul>` : ''}</div>`, [['Back', () => ACT.pmenu(d), 'primary wide']]);
   },
   pmanage(d) {
-    const p = db.players.find(x => x.id === d.id), n = new Set(db.results.filter(r => r.player_id === p.id).map(r => r.game_id)).size, off = p.token && !cloud();
-    modal(`<h2>${esc(p.name)}</h2><p>${p.token ? 'Cloud profile' : 'This device only'} · ${n} game${n === 1 ? '' : 's'} played</p><div class="stack">
-      ${p.token ? '' : `<button type="button" data-act="cloudify" data-id="${p.id}" ${cloud() ? '' : 'disabled'}>Add password</button>`}
+    const p = db.players.find(x => x.id === d.id), n = new Set(db.results.filter(r => r.player_id === p.id).map(r => r.game_id)).size, off = isCloud(p) && !cloud();
+    modal(`<h2>${esc(p.name)}</h2><p>${isCloud(p) ? 'Cloud profile' : 'This device only'} · ${n} game${n === 1 ? '' : 's'} played</p><div class="stack">
+      ${isCloud(p) ? '' : `<button type="button" data-act="cloudify" data-id="${p.id}" ${cloud() ? '' : 'disabled'}>Save to the cloud</button>`}
+      ${p.mine ? `<button type="button" data-act="ppass" data-id="${p.id}" ${off ? 'disabled' : ''}>Password for other phones</button>` : ''}
       <button type="button" data-act="resetp" data-id="${p.id}" ${n && !off ? '' : 'disabled'}>Reset statistics</button>
       <button type="button" data-act="remove" data-id="${p.id}">Remove from this device</button>
-      ${p.token ? `<button type="button" class="danger" data-act="deletep" data-id="${p.id}" ${off ? 'disabled' : ''}>Delete cloud profile</button>` : ''}</div>
+      ${isCloud(p) ? `<button type="button" class="danger" data-act="deletep" data-id="${p.id}" ${off ? 'disabled' : ''}>Delete cloud profile</button>` : ''}</div>
       ${off ? '<p class="mute">Cloud sync is off: switch it on to reset a cloud profile.</p>' : ''}`, [['Close']]);
   },
   resetp(d) {
     const p = db.players.find(x => x.id === d.id);
-    modal(`<h2>Reset ${esc(p.name)}?</h2><p>Every result and statistic of this player is deleted${p.token ? ', on all devices' : ''}. This cannot be undone.</p>`, [['Cancel'], ['Reset', () => bg((async () => {
-      if (p.token) await resetCloud(p);
+    modal(`<h2>Reset ${esc(p.name)}?</h2><p>Every result and statistic of this player is deleted${isCloud(p) ? ', on all devices' : ''}. This cannot be undone.</p>`, [['Cancel'], ['Reset', () => bg((async () => {
+      if (isCloud(p)) await resetCloud(p);
       db.results = db.results.filter(r => r.player_id !== p.id); save('results'); render(); toast('Statistics reset');
     })()), 'danger']]);
   },
   deletep(d) {
     const p = db.players.find(x => x.id === d.id);
-    modal(`<h2>Delete ${esc(p.name)}?</h2><p>The cloud profile, its password and every result are deleted for good, on all devices. The name becomes free again.</p>`, [['Cancel'], ['Delete', () => bg((async () => {
+    modal(`<h2>Delete ${esc(p.name)}?</h2><p>The cloud profile and every result are deleted for good, on all devices. The name becomes free again.</p>`, [['Cancel'], ['Delete', () => bg((async () => {
       await deleteCloud(p);
       db.players = db.players.filter(x => x !== p); db.results = db.results.filter(r => r.player_id !== p.id); db.setup.sel = db.setup.sel.filter(id => id !== p.id);
       save('players'); save('results'); save('setup'); toast('Profile deleted');
@@ -644,35 +662,114 @@ const ACT = {
   },
   remove(d) {
     const p = db.players.find(x => x.id === d.id);
-    modal(`<h2>Remove ${esc(p.name)}?</h2><p>${p.token ? 'The cloud profile stays and can be loaded again.' : 'This profile only exists on this device. Its stats will be deleted.'}</p>`, [['Cancel'], ['Remove', () => {
+    modal(`<h2>Remove ${esc(p.name)}?</h2><p>${p.mine ? 'The cloud profile stays. Load it again in Settings → Account.' : p.token ? 'The cloud profile stays and can be loaded again.' : 'This profile only exists on this device. Its stats will be deleted.'}</p>`, [['Cancel'], ['Remove', () => {
       db.players = db.players.filter(x => x !== p); db.results = db.results.filter(r => r.player_id !== p.id);
       save('players'); save('results'); render();
     }, 'danger']]);
   },
   cloudify(d) {
     const p = db.players.find(x => x.id === d.id);
-    sheet('cloudify', `Password for ${esc(p.name)}`, `<p>Turns this into a cloud profile you can load on other devices.</p><input type="hidden" name="pid" value="${p.id}">
-      <input name="pass" type="password" placeholder="Password, 4+ characters" autocomplete="off" required>${codeField()}`, 'Save');
+    if (!db.account) return modal('<h2>Account needed</h2><p>Cloud profiles belong to an account. By invitation only.</p>', [['Create account', () => ACT.acnew(), 'primary wide'], ['Sign in', () => ACT.acin(), 'wide'], ['Cancel', null, 'ghost wide']]);
+    modal(`<h2>Save ${esc(p.name)} to the cloud?</h2><p>The profile and its stats are saved online and belong to your account. Please ask ${esc(p.name)} first if that is not you.</p>`, [['Cancel'], ['Save', () => bg((async () => {
+      addPlayer(await A.createPlayer(p.id, p.name)); toast('Cloud profile created'); await sync();
+    })()), 'primary']]);
   },
-};
+  ppass(d) {
+    const p = db.players.find(x => x.id === d.id);
+    sheet('ppass', 'Password for other phones', `<p>With this password, phones without your account can load ${esc(p.name)} to play. Phones that have loaded ${esc(p.name)} already are not affected.</p><input type="hidden" name="pid" value="${p.id}">
+      <input name="pass" type="password" placeholder="New password, 4+ characters" minlength="4" autocomplete="off" required>`, 'Save');
+  },
 
-const signUp = (id, name, f) => {
-  if (f.pass.value.length < 4) throw Error('Password needs 4+ characters');
-  if (!f.code.value.trim()) throw Error('A new cloud profile needs an invite code');
-  return register(id, name, f.pass.value, f.code.value);
+  // ---------- account (Settings → Account)
+  acnew: () => sheet('acnew', 'Create account', `<p>One account for all the profiles you manage. By invitation only.</p>
+    <input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>${newPass()}${codeField()}
+    <a class="quiet" data-act="acin">I have an account</a>`, 'Create'),
+  acin: () => sheet('acin', 'Sign in', `<input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>
+    <input name="pass" type="password" placeholder="Password" autocomplete="current-password" required>
+    <small>Signed in on another phone? There, tap Settings → Account → Add a phone and scan the QR code, or <a data-act="aclinked">type the code</a>.</small>
+    <a class="quiet" data-act="aclost">Forgot the password</a>`, 'Sign in'),
+  aclost: () => sheet('aclost', 'Recover account', `<p>Your recovery code sets a new password. All other phones are signed out.</p>
+    <input name="name" placeholder="Account name" maxlength="30" required><input name="code" placeholder="Recovery code" maxlength="24" autocomplete="off" autocapitalize="characters" required>${newPass()}`, 'Recover'),
+  acpass: () => sheet('acpass', 'Change password', `<p>All other phones are signed out.</p><input name="old" type="password" placeholder="Current password" autocomplete="current-password" required>${newPass()}`, 'Change'),
+  acrec: () => sheet('acrec', 'New recovery code', '<p>The old code stops working.</p><input name="pass" type="password" placeholder="Password" autocomplete="current-password" required>', 'New code'),
+  acdel: () => sheet('acdel', 'Delete account?', `<p>Your account and ${db.account.profiles.length ? `<b>all ${db.account.profiles.length} profiles</b> it manages, with every result,` : 'its password'} are deleted for good, on all devices. This cannot be undone.</p>
+    <input name="pass" type="password" placeholder="Password" autocomplete="off" required>`, 'Delete', 'danger'),
+  acout() {
+    const n = db.players.filter(p => p.mine).length, wait = db.results.some(r => !r.synced && db.players.some(p => p.mine && p.id === r.player_id));
+    modal(`<h2>Sign out?</h2><p>${n ? `${n} profile${n === 1 ? '' : 's'} leave${n === 1 ? 's' : ''} this phone. Everything stays in the cloud.` : 'Everything stays in the cloud.'}${wait ? ' Some results are not uploaded yet: they are sent first.' : ''}</p>`, [['Cancel'], ['Sign out', () => bg((async () => {
+      await sync(); await A.signOut(); go('settings');
+    })()), 'danger']]);
+  },
+  acload(d) { const p = db.account.profiles.find(x => x.id === d.id); addPlayer({id: p.id, name: p.name, mine: true}); render(); bg(sync()); },
+  acdev(d) {
+    const v = db.account.devices.find(x => x.id === d.id);
+    modal(`<h2>Sign out ${esc(v.name)}?</h2><p>Your profiles leave that phone as soon as it is online.</p>`, [['Cancel'], ['Sign out', () => bg(A.removeDevice(v.id)), 'danger']]);
+  },
+  // One more phone: show a QR code here, scan it there, say yes here.
+  aclink: () => bg((async () => {
+    const [code, {default: qr}] = await Promise.all([A.linkStart(), import('./qr.js')]), q = qr(0, 'M');
+    q.addData(`${SITE}open.html#link=${code}`); q.make();
+    modal(`<div class="link"><h2>Add a phone</h2><p>Scan this with the camera of the other phone. It works once, for 5 minutes.</p><div class="qr">${q.createSvgTag({cellSize: 4, margin: 0, scalable: true})}</div><small>Or type it there: <b>${code.match(/.{4}/g).join(' ')}</b></small></div>`, [['Close', null, 'wide']]);
+    const until = Date.now() + 3e5, open = () => dlg.open && $('.link');
+    while (open() && Date.now() < until) {
+      await pause(2000);
+      if (!open()) return;
+      await A.refreshAccount().catch(() => {});
+      const v = db.account?.devices.find(x => x.pending);
+      if (v && open()) return modal(`<h2>${esc(v.name)}</h2><p>wants to sign in to your account and manage all your profiles. Only allow this if you are holding that phone.</p>`, [['No', () => bg(A.linkAnswer(v.id, false))], ['Allow', () => bg(A.linkAnswer(v.id, true).then(() => A.refreshAccount()).then(() => toast(`${v.name} is signed in`))), 'primary']]);
+    }
+    if (open()) dlg.close();
+  })()),
+  aclinked: d => db.account ? modal(`<h2>Already signed in</h2><p>This phone uses the account ${esc(db.account.name)}. Sign out first to use another one.</p>`, [['OK']])
+    : sheet('aclinked', 'Sign in with a code', `<p>Use the account of your other phone here too.</p><input name="code" value="${esc(d?.code || '')}" placeholder="Code" maxlength="30" autocomplete="off" autocapitalize="characters" required><label class="field">Name of this phone${deviceField()}</label>`, 'Sign in'),
 };
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const newPass = () => '<input name="pass" type="password" placeholder="New password, 8+ characters" minlength="8" autocomplete="new-password" required>';
+// "Pixel 8" from the browser's own description, where it tells
+const device = () => /Android [\d.]+; (?!K\))([^;)]+?)(?: Build|\))/.exec(navigator.userAgent)?.[1] || (/Android/.test(navigator.userAgent) ? 'Android phone' : 'Browser');
+const deviceField = () => `<input name="device" value="${esc(device())}" maxlength="30">`;
+// The recovery code is shown once. It only closes with the button.
+function showRecovery(code) {
+  const c = code.match(/.{4}/g).join('-');
+  modal(`<h2>Your recovery code</h2><p>It is the only way back if you forget your password. Write it down or save it outside this phone. It is not shown again.</p><div class="code">${c}</div>`,
+    [['I have saved it', null, 'primary wide'], ['Copy', () => { navigator.clipboard?.writeText(c).then(() => toast('Copied'), () => toast('Please write it down')); showRecovery(code); }, 'ghost wide']]);
+  dlg.oncancel = e => e.preventDefault();
+}
+// The QR code opens docs/open.html, whose button opens madhouse://link/<code>.
+function openLink(url) { const code = /^madhouse:\/\/link\/([A-Z0-9]{20})$/.exec(url || '')?.[1]; if (code) ACT.aclinked({code}); }
+
+// After any sign-in: load the results, show the account. A form may return a function: it runs once the pop-up is closed.
+const signedIn = a => () => { go('account'); a.recovery ? showRecovery(a.recovery) : toast(`Signed in as ${a.name}`); sync().then(() => dlg.open || render()).catch(e => toast(e.message)); };
 const FORMS = {
   async feedback(f) { await sendFeedback(f.who.value || null, f.kind.value, f.text.value, fb.ctx); toast('Thanks! Feedback sent'); fb.list = null; loadFb(); },
   async fbreply(f) { await replyFeedback(f.dataset.id, f.text.value); fb.list = await myFeedback(); },
   async create(f) {
     const name = f.name.value.trim(), online = f.kind.value === 'cloud';
     if (taken(name)) throw Error('Name already on this device');
-    addPlayer(online ? await signUp(uuid(), name, f) : {id: uuid(), name});
+    addPlayer(online ? await A.createPlayer(uuid(), name) : {id: uuid(), name});
   },
-  async cloudify(f) {
-    const p = db.players.find(x => x.id === f.pid.value);
-    addPlayer(await signUp(p.id, p.name, f)); toast('Cloud profile created');
-    sync().then(render).catch(e => toast(e.message));
+  async ppass(f) { await A.playerPassword(f.pid.value, f.pass.value); toast('Password saved'); },
+  async acnew(f) { const a = await A.registerAccount(f.name.value, f.pass.value, f.code.value, device()); return signedIn(a); },
+  async acin(f) { return signedIn(await A.loginAccount(f.name.value, f.pass.value, device())); },
+  async aclost(f) { return signedIn(await A.recoverAccount(f.name.value, f.code.value, f.pass.value, device())); },
+  async acpass(f) { await A.changePassword(f.old.value, f.pass.value); toast('Password changed'); },
+  async acrec(f) { const c = await A.newRecovery(f.pass.value); return () => showRecovery(c); },
+  async acdel(f) { await A.deleteAccount(f.pass.value); view = ['settings']; toast('Account deleted'); },
+  async aclinked(f) {
+    const a = await A.linkClaim(f.code.value, f.device.value);
+    return async () => {
+      modal(`<div class="link"><h2>Almost there</h2><p>Tap <b>Allow</b> on your other phone to use the account <b>${esc(a.name)}</b> here.</p></div>`, [['Cancel']]);
+      for (const until = Date.now() + 3e5; Date.now() < until;) {
+        await pause(2000);
+        if (!dlg.open || !$('.link')) return;
+        try { await A.linkWait(a); } catch (e) {
+          if (/signed out/.test(e.message)) { dlg.close(); return toast('The other phone said no'); }
+          continue;   // still waiting, or no connection for a moment
+        }
+        dlg.close(); return signedIn(a)();
+      }
+      dlg.close(); toast('That took too long. Please show a new code');
+    };
   },
   async import(f) {   // loads existing profiles only: a typo must never create a new one
     const rows = f.list.value.split('\n').map(l => l.split(/[,;\t]/).map(x => x.trim())).filter(r => r[0]), missing = [];
@@ -750,7 +847,7 @@ document.addEventListener('contextmenu', e => (db.settings.fb || e.target.closes
 function back(popupsOnly) {
   const sub = $('dialog[open] .pcard[data-id]');   // details of a player card: back to the card
   if (sub) return ACT.pmenu(sub.dataset);
-  if (dlg.open) return dlg.close();
+  if (dlg.open) return dlg.oncancel || dlg.close();   // oncancel: only its button closes it
   if (fb.pop) return fbClose();
   if (popupsOnly) return;
   const up = $('.bar [data-act=go]');
@@ -775,7 +872,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const err = f.querySelector('.err');
   err.textContent = '';
-  Promise.resolve().then(() => FORMS[f.dataset.form](f)).then(() => { dlg.close(); render(); }).catch(x => err.textContent = x.message);
+  Promise.resolve().then(() => FORMS[f.dataset.form](f)).then(next => { dlg.close(); render(); typeof next === 'function' && next(); }).catch(x => err.textContent = x.message);
 });
 
 if (!native) navigator.serviceWorker?.register('sw.js');
@@ -793,5 +890,7 @@ document.addEventListener('visibilitychange', () => document.hidden || checkUpda
 render();
 checkVersion();
 checkUpdate();
-sync().then(() => view[0] === 'stats' && render()).catch(() => {});
+A.refreshAccount().catch(() => {}).then(sync).then(() => ['stats', 'players', 'account', 'settings'].includes(view[0]) && !dlg.open && render()).catch(() => {});
+// Opened by a QR code: at the start, or while the app is running.
+if (native) { native('App', 'getLaunchUrl').then(r => openLink(r?.url)); window.Capacitor.addListener?.('App', 'appUrlOpen', r => openLink(r?.url)); }
 if (db.settings.fb) loadFb();

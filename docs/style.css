@@ -3,3 +3,4 @@ h1 { font-size: 1.6rem; letter-spacing: .01em; } h2 { font-size: .8rem; margin-t
 a, h1 em { color: #7fb894; font-style: normal; } small, .mute { color: #a6a6a6; }
 input, button { display: block; width: 100%; box-sizing: border-box; margin: 10px 0; padding: 12px; font: inherit; border-radius: 12px; border: 1px solid #3a3a3a; background: #0e0e0e; color: inherit; }
 button { background: #fff; color: #000; border: 0; font-weight: 700; cursor: pointer; } #msg { font-weight: 600; }
+.btn { display: block; padding: 14px; text-align: center; font-weight: 700; text-decoration: none; color: #000; background: #fff; border-radius: 12px; } [hidden] { display: none; }

@@ -326,7 +326,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - **X01-Stats:** „Best leg“ je Startpunktzahl (`bestLegs` in `stats.js`), nur für beendete Legs; `compare` zeigt die Zeilen aller Spieler, sortiert. Records um 170 ergänzt. Neue Tests in `test/stats.test.mjs`. (Out-Regel wird nicht getrennt.)
 - Dart-Icon statt „darts“ auch bei Best leg und in den Records; `DART`/`thrownN` liegen jetzt in `stats.js`.
 
-## v1.61 / Build 62 (2026-12-23) — Etappe 1: Absichern (noch nicht veröffentlicht)
+## v1.61 / Build 62 (2026-12-23) — Etappe 1: Absichern
 - Konzept (Whiteboard „Madhouse: Profile, Gruppen und Geräte“): Variante D, jedes Profil hat genau einen Betreuer; Gruppen geben Handys nur Spielrechte; Cloud nur mit Einladung; ein globales Elo je Sportart, Spiele gegen Gäste zählen sofort; 2FA freiwillig. Etappen: 1 Absichern, 2 Konten, 3 Gruppen, 4 Elo/Statistik, 5 Store-reif.
 - **Einladungscode:** Tabelle `invites`, `register_player(…, p_code)`; Codes mit `tools/invite.mjs`. Ältere Apps bekommen beim Anlegen eine Meldung, alles andere läuft weiter.
 - **Login-Sperre:** 10 Fehlversuche je Name in 15 Minuten (`login_fails`). Fehler kommt über `response.status` statt `raise`, sonst würde der Zähler zurückgerollt.
@@ -335,3 +335,13 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - `test/db.sh` testet das Schema lokal mit Postgres + PostgREST, mit `OLD=<commit>` auch als Upgrade.
 - Für später (Wunsch Stephan): vier QR-Codes, gescannt mit der Handykamera: Gruppe beitreten (Etappe 3), eigenes Konto auf neuem Handy (Etappe 2), Profil übergeben (Etappe 3), als Gast auf fremdem Handy spielen (Etappe 3, auch ohne Gruppe; Resultat muss zu beiden). Jeder führt direkt an die richtige Stelle in der App. Für die Inbox zuerst Entwürfe zeigen.
 - **23.12.2026:** Build 62 veröffentlicht. Tägliches Backup läuft im privaten Repo `madhouse-backup`, erstes Backup geprüft (5 Tabellen). `SUPABASE_DB_URL` muss in beiden Repos die Adresse vom Session pooler sein (die direkte läuft nur über IPv6).
+
+## v1.62 / Build 63 — Etappe 2: Konten (noch nicht veröffentlicht)
+- **Konto** (`accounts`): Name + Passwort (8+), nur mit Einladungscode; verwaltet beliebig viele Profile (`players.account_id`, höchstens 100). Settings → Account.
+- **Schlüssel pro Handy** (`devices`, nur als SHA-256 gespeichert). Abmelden eines Handys nimmt die Profile dort weg; nicht hochgeladene Resultate warten auf die nächste Anmeldung. Neues Passwort oder Notfallcode meldet alle anderen ab.
+- **QR-Code fürs neue Handy:** `docs/open.html#link=<code>` → Knopf öffnet `madhouse://link/<code>`; einmalig, 5 Minuten, altes Handy bestätigt (`link_start/claim/answer`).
+- **Alte Apps und andere Handys:** Der Token eines verwalteten Profils darf nur noch spielen (Resultate speichern, Match löschen). Reset und Löschen macht nur das Konto. Profile ohne Konto verhalten sich wie bisher.
+- **Heutige Profile zuweisen:** nach dem Release `tools/accounts.mjs assign <Konto> all`.
+- Profil-Passwort bleibt bis Etappe 3 der Weg, ein Profil auf ein fremdes Handy zu laden (*Password for other phones*).
+- `test/account.e2e.sh` spielt alles mit zwei Browsern gegen eine lokale Datenbank durch. `database.yml` führt das Schema neu in einer Transaktion aus.
+- `www/js/qr.js`: qrcode-generator 2.0.4 (MIT), wird erst beim Anzeigen geladen.

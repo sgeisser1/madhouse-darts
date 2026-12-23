@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Madhouse – Open the app</title><link rel="stylesheet" href="style.css">
+<h1>Continue in Madhouse</h1>
+<p id="msg">This code is not complete. Please scan it again.</p>
+<p id="go" hidden><a class="btn" id="open">Open Madhouse</a></p>
+<p class="mute">No Madhouse on this phone yet? <a href="https://github.com/sgeisser1/madhouse-darts/releases/latest/download/Madhouse.apk">Download the app</a> (Android), install it, then scan the code again.</p>
+<script>
+// The code stands behind the #, so it is never sent to a server. Android opens the app only after a tap.
+const m = /^#link=([A-Z0-9]{20})$/.exec(location.hash);
+if (m) {
+  document.getElementById('msg').textContent = 'Sign in on this phone with the account of your other phone.';
+  document.getElementById('open').href = `intent://link/${m[1]}#Intent;scheme=madhouse;package=app.madhouse.darts;end`;
+  document.getElementById('go').hidden = false;
+}
+</script>
