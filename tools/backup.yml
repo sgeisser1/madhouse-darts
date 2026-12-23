@@ -1,7 +1,7 @@
 # Daily backup of the Supabase database. This file belongs into a PRIVATE repository as .github/workflows/backup.yml:
 # in a public one everybody could download the backups. Needs the secret SUPABASE_DB_URL there.
 # The backups are the artifacts of each run (Actions → Backup → a run) and delete themselves after 30 days.
-# Restore into an empty database: run supabase/schema.sql, then pg_restore --data-only -d "$SUPABASE_DB_URL" madhouse.dump
+# Restore into an empty database: run supabase/schema.sql and "truncate app_config", then pg_restore --data-only -d "$SUPABASE_DB_URL" madhouse.dump
 name: Backup
 on:
   schedule:
