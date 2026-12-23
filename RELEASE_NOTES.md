@@ -5,6 +5,8 @@ Newest on top. The release workflow publishes the section of the current build.
 ## Build 61 · v1.60
 
 - Minimal design: levels and rating bars now use the soft colours of the theme
+- X01 stats: best leg for each start score (101, 201, 301, 501 …) instead of one number for all
+- Records: fewest darts for 170 added
 
 ## Build 60 · v1.59
 

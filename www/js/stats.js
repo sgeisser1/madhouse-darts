@@ -23,11 +23,11 @@ export const METRIC = {
 
 const DETAIL = {
   x01(rows, S) {
-    const t = rows.flatMap(r => r.stats.turns), c = f => t.filter(f).length, legs = best(rows, s => s.bestLeg, Math.min);
+    const t = rows.flatMap(r => r.stats.turns), c = f => t.filter(f).length;
     return [['3-dart avg', fx(S('pts') / S('darts') * 3)], ['First 9 avg', fx(S('f9p') / S('f9d') * 3)], ['Best game avg', fx(best(rows, METRIC.x01[1]))],
       ['Highest score', t.length ? Math.max(...t) : '–'], ['180s', c(x => x === 180)], ['140+', c(x => x >= 140 && x < 180)], ['100+', c(x => x >= 100 && x < 140)],
       ['Breakfasts (26)', c(x => x === 26)], ['Checkout rate', pct(S('co'), S('dblAtt'))], ['Highest checkout', S('co') ? best(rows, s => s.hiCo) : '–'],
-      ['Best leg', Number.isFinite(legs) ? legs + ' darts' : '–']];
+      ...bestLegs(rows)];
   },
   cricket(rows, S) {
     const N = sums(rows.filter(r => r.stats.num));   // per-number data exists from build 30 on
@@ -61,6 +61,13 @@ const DETAIL = {
 };
 
 const sums = rows => k => rows.reduce((a, r) => a + (r.stats[k] || 0), 0);
+// Fewest darts for a leg, for each start score finished at least once: a 201 needs fewer darts than a 501.
+export function bestLegs(rows) {
+  const by = {};
+  for (const {stats: {bestLeg: n, cfg}} of rows) if (n && cfg) by[cfg.start] = Math.min(by[cfg.start] ?? Infinity, n);
+  return Object.entries(by).map(([start, n]) => [`Best leg ${start}`, n + ' darts']);
+}
+
 export function agg(mode, rows) {
   const S = sums(rows), w = rows.filter(r => r.won).length;
   return [['Games', rows.length], ['Wins', w], ['Win rate', pct(w, rows.length)], ...(rows.length && DETAIL[mode] ? DETAIL[mode](rows, S) : [])];
@@ -164,7 +171,8 @@ export function radar(series) {
 }
 
 export function compare(mode, series) {
-  const cols = series.map(s => agg(mode, s.rows)), labels = cols.reduce((a, c) => c.length > a.length ? c : a, []).map(([k]) => k);
+  const cols = series.map(s => agg(mode, s.rows)), leg = k => +k.match(/^Best leg (\d+)/)?.[1] || 0;
+  const labels = [...new Set(cols.flatMap(c => c.map(([k]) => k)))].sort((a, b) => leg(a) - leg(b));   // players may have finished different start scores
   return `<table class="res"><tr><th></th>${series.map(s => `<th>${swatch(s.i)}${s.name}</th>`).join('')}</tr>
     ${labels.map(k => `<tr><td>${k}</td>${cols.map(c => `<td>${c.find(([l]) => l === k)?.[1] ?? '–'}</td>`).join('')}</tr>`).join('')}</table>`;
 }
@@ -230,7 +238,7 @@ const x01 = (r, f = () => true) => r.mode === 'x01' && f(r.stats.cfg || {}), per
 const RECORDS = [   // [title, subtitle, row filter, value, unit, lowest wins]
   ['Highest visit', 'X01 · three darts', r => x01(r), s => Math.max(...s.turns)],
   ['Highest checkout', 'X01 · double out', r => x01(r, c => c.out === 'double'), s => s.hiCo],
-  ...[101, 201, 301, 501, 701, 1001].map(n => [`Fewest darts for ${n}`, 'X01 · one leg', r => x01(r, c => c.start === n), s => s.bestLeg, 'darts', true]),
+  ...[101, 170, 201, 301, 501, 701, 1001].map(n => [`Fewest darts for ${n}`, 'X01 · one leg', r => x01(r, c => c.start === n), s => s.bestLeg, 'darts', true]),
   ['Best game average', 'X01 · three-dart average', r => x01(r), s => per3(s.pts, s.darts), '', false, 1],
   ['Most 180s in a game', 'X01', r => x01(r), s => s.turns.filter(t => t === 180).length],
   ['Fastest Cricket win', '3 hits to close', r => r.mode === 'cricket' && r.won && hitsOf(r) === 3, s => s.darts, 'darts', true],

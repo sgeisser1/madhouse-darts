@@ -323,3 +323,4 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.60 / Build 61 (2026-12-23) — Dezente Level-Farben
 - Level-Badges und Fortschrittsbalken über Variablen `--l1/--l2/--l4/--l8/--l10`; Minimal nutzt weiche Töne (grün/rot vom Theme, helles Gelb/Orange) und dünnere Ringe, Classic bleibt kräftig.
 - Regel von Stephan: Release nur auf ausdrückliches „release“, eine Design-Auswahl ist keine Freigabe.
+- **X01-Stats:** „Best leg“ je Startpunktzahl (`bestLegs` in `stats.js`), nur für beendete Legs; `compare` zeigt die Zeilen aller Spieler, sortiert. Records um 170 ergänzt. Neue Tests in `test/stats.test.mjs`. (Out-Regel wird nicht getrennt.)
