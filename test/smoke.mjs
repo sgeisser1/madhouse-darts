@@ -10,6 +10,8 @@ globalThis.document = {
   body: {append: el => toasts.push(el.textContent)},
 };
 globalThis.window = globalThis;
+globalThis.fetch = async u => { calls.push(String(u)); throw Error('offline'); };   // never the real database: a test profile ended up there once
+const calls = [];
 globalThis.scrollTo = () => {};
 globalThis.innerWidth = 393; globalThis.innerHeight = 851;
 globalThis.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
@@ -91,5 +93,6 @@ handlers.pointerdown({clientX: 120, clientY: 300, target: {closest: () => null, 
 await new Promise(r => setTimeout(r, 750));
 handlers.pointerdown({target: {closest: s => s.includes('.fbpop') ? {} : null}}); act('fbopen'); if (!dlg.innerHTML.includes('Pressed: feedback · div.board &#34;Kim&#34;')) throw Error('feedback form: ' + dlg.innerHTML.slice(-200));
 act('fbset', {k: 'false'});
+if (!calls.some(u => u.includes('login_player'))) throw Error('the cloud calls did not go through the stub');
 console.log('SMOKE OK\n' + said.join('\n') + '\ntoasts: ' + toasts.join(' | '));
 process.exit(0);
