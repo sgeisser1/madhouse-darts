@@ -207,7 +207,7 @@ export function numCompare(mode, series) {   // table plus thin bars in the play
 // Cricket records, split by hits to close: fastest wins and the biggest point hauls. Points are counted from build 36 on.
 const top = (rows, k) => { const v = rows.map(r => r.stats[k]).filter(x => x > 0); return v.length ? Math.max(...v) : '–'; };
 const CLOSE = [['Games', r => r.length], ['Wins', r => r.filter(x => x.won).length],
-  ['Fastest win', r => { const d = best(r.filter(x => x.won), s => s.darts, Math.min); return Number.isFinite(d) ? d + ' darts' : '–'; }],
+  ['Fastest win', r => { const d = best(r.filter(x => x.won), s => s.darts, Math.min); return Number.isFinite(d) ? thrownN(d) : '–'; }],
   ['Average win', r => { const w = r.filter(x => x.won); return w.length ? thrownN(fx(sum(w, 'darts') / w.length, 0)) : '–'; }],
   ['Most points scored <small>standard</small>', r => top(r.filter(x => x.stats.cfg?.variant === 'standard'), 'got')],
   ['Most points dealt <small>cut-throat</small>', r => top(r, 'gave')],
