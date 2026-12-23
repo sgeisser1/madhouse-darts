@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage ??= {getItem: () => null, setItem() {}, removeItem() {}};
-const {bestLegs, compare} = await import('../www/js/stats.js');
+const {bestLegs, compare, thrownN} = await import('../www/js/stats.js');
 
 const row = (start, bestLeg) => ({won: !!bestLeg, stats: {bestLeg, cfg: {start}, turns: [60], pts: 60, darts: 3, f9p: 60, f9d: 3, dblAtt: 0, co: 0, hiCo: 0}});
 
 test('best leg per start score, unfinished ones left out', () => {
-  assert.deepEqual(bestLegs([row(501, 24), row(201, 10), row(501, 19), row(301, 0)]), [['Best leg 201', '10<span class="u"> darts</span>'], ['Best leg 501', '19<span class="u"> darts</span>']]);
+  assert.deepEqual(bestLegs([row(501, 24), row(201, 10), row(501, 19), row(301, 0)]), [['Best leg 201', thrownN(10)], ['Best leg 501', thrownN(19)]]);
 });
 
 test('comparison lists every start score any player finished, in order', () => {

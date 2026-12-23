@@ -4,7 +4,7 @@ import {db, save, sync, register, login, cloud, resetCloud, deleteCloud, deleteG
 import * as K from './kicker.js';
 import {BUILD, SITE, STORE} from './config.js';
 import {announce, eliminated, native} from './voice.js';
-import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare, byClose, records, chart} from './stats.js';
+import {agg, tiles, trend, form, radar, compare, swatch, CHARTS, numTable, numCompare, byClose, records, chart, DART, thrownN} from './stats.js';
 import * as E from './elo.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -93,7 +93,7 @@ const TINT = {x01: 'acc', cricket: 'good', shanghai: 'tpl', atc: 'dbl', eliminat
 const kick = () => db.settings.sport === 'kicker';
 // Darts icon for the switch and Settings, chosen in Settings → Darts.
 const DICON = {
-  dart: '<svg class="ext" viewBox="0 0 512 512"><path d="M134.745 22.098c-4.538-.146-9.08 1.43-14.893 7.243c-5.586 5.586-11.841 21.725-15.248 35.992c-.234.979-.444 1.907-.654 2.836l114.254 105.338c-7.180-28.538-17.555-59.985-29.848-86.750c-11.673-25.418-25.249-46.657-37.514-57.024c-6.132-5.183-11.560-7.488-16.097-7.635M92.528 82.122L82.124 92.526L243.580 267.651l24.072-24.072zm-24.357 21.826c-.929.210-1.857.420-2.836.654c-14.267 3.407-30.406 9.662-35.993 15.248c-5.813 5.813-7.390 10.355-7.244 14.893c.147 4.538 2.452 9.965 7.635 16.098c10.367 12.265 31.608 25.842 57.025 37.515c26.766 12.293 58.211 22.669 86.749 29.848L68.170 103.948zM280.899 255.790l-25.107 25.107l73.265 79.469l31.310-31.310zm92.715 85.476l-32.346 32.344l2.070 2.246c.061.058 4.419 4.224 10.585 6.280c6.208 2.069 12.710 2.880 21.902-6.313s8.380-15.694 6.310-21.902c-2.057-6.174-6.235-10.540-6.283-10.590zm20.172 41.059a46 46 0 0 1-5.233 6.226a46 46 0 0 1-6.226 5.235L489.910 489.910z"/></svg>',   // game-icons.net, CC BY 3.0 (credited in Settings)
+  dart: DART,
   target: '<svg class="ext" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M13 3.055A9 9 0 1 0 20.941 11"/><path d="M15 6v3h3l3-3h-3V3zm0 3l-3 3"/></g></svg>',
 };
 const dicon = () => DICON[db.settings.dicon] || DICON.dart;
@@ -125,7 +125,6 @@ function cards(s, f, cls = '') {
       : `<div class="card ${on} ${i === L ? 'lead' : ''}">${sticker}<span>${esc(p.name)}</span><b>${big}</b><small>${small}</small>${darts}${bar}</div>`;
   }).join('')}</div>`;
 }
-const thrownN = n => `<span class="nd">${DICON.dart}${n}</span>`;   // number of darts, with the dart icon instead of the word
 const avg = p => p.st.darts ? (p.st.pts / p.st.darts * 3).toFixed(1) : '–';
 const MARK = ['', '<i class="m1"></i>', '<i class="m2"></i>', '<i class="m3"></i>'];
 const BOARD = {
