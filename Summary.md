@@ -333,3 +333,4 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - **Update-Banner:** `www/js/update.js`, fragt GitHub höchstens alle 6 Stunden. `CHANNEL` = `apk` oder `play`; `release.yml` baut das AAB mit `play` (kein Banner, Play-Regel).
 - **Backup:** `tools/backup.yml` gehört in ein privates Repo mit Secret `SUPABASE_DB_URL`; Artefakte 30 Tage (kein Commit, damit gelöschte Daten wirklich verschwinden).
 - `test/db.sh` testet das Schema lokal mit Postgres + PostgREST, mit `OLD=<commit>` auch als Upgrade.
+- Für später (Wunsch Stephan): drei QR-Codes, gescannt mit der Handykamera: Gruppe beitreten (Etappe 3), eigenes Konto auf neuem Handy (Etappe 2), Profil übergeben (Etappe 3). Jeder führt direkt an die richtige Stelle in der App. Für die Inbox zuerst Entwürfe zeigen.
