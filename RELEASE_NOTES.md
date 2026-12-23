@@ -4,6 +4,7 @@ Newest on top. The release workflow publishes the section of the current build. 
 
 ## Build 64 · v1.63
 
+- Inbox: looks for a new build as soon as you open it, plus a button "Check for updates"
 - Accounts: a new password is entered twice, so that a typo does not lock you out
 
 ## Build 63 · v1.62

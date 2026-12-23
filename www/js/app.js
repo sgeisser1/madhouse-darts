@@ -260,7 +260,7 @@ const codeField = () => `<input name="code" value="${esc(db.settings.invite || '
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const seg = (list, on, act) => `<div class="seg">${list.map(([k, l]) => `<button class="${on === k ? 'on' : ''}" data-act="${act}" data-k="${k}">${l}</button>`).join('')}</div>`;
 const SETPAGE = {
-  inbox: () => inbox().map(m => letter(m, ICON.next)).join('') || '<p class="mute">Nothing new.</p>',
+  inbox: () => (inbox().map(m => letter(m, ICON.next)).join('') || '<p class="mute">Nothing new.</p>') + (U.on ? `<button data-act="lookup">${ICON.get}Check for updates</button><p class="mute about">You have build ${BUILD}</p>` : ''),
   general: () => `
     <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
     <h3>Cloud sync</h3>${seg([[true, 'On'], [false, 'Off']], db.settings.sync, 'syncset')}
@@ -535,7 +535,8 @@ const ACT = {
       [['Download', () => window.open(U.APK, '_system'), 'primary wide'], ['Later', () => { U.close(); render(); }, 'ghost wide']]);
   },
   closedlg: () => dlg.close(),
-  go2: d => go(...d.v.split(',')),
+  go2(d) { go(...d.v.split(',')); if (d.v === 'settings,inbox') lookUp(); },
+  lookup: () => lookUp(true),
   random() { db.setup.random = !db.setup.random; save('setup'); render(); },
   dset(d) { const c = cfgOf('doubles').custom, n = +d.n; ACT.opt({k: 'custom', v: JSON.stringify(c.includes(n) ? c.filter(x => x !== n) : [...c, n])}); },
   answer(d) { throwDarts([{n: +d.n, m: 1, t: Date.now() - qT}]); },
@@ -894,6 +895,9 @@ const checkVersion = () => cloud() && appInfo().then(a => {
 }).catch(() => {});
 
 const checkUpdate = () => U.check().then(yes => yes && $('nav') && !dlg.open && render()).catch(() => {});
+// The inbox asks at once: quietly when it opens, with an answer after a tap on "Check for updates".
+const lookUp = say => U.check(true).then(yes => { if (view.join() === 'settings,inbox' && !dlg.open) render(); say && toast(yes ? `Build ${U.offer().build} is available` : `Build ${BUILD} is the latest`); })
+  .catch(() => say && toast('Could not check. Please try again later'));
 document.addEventListener('visibilitychange', () => document.hidden || checkUpdate());
 
 render();
