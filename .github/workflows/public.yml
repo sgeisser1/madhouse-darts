@@ -1,0 +1,18 @@
+# What a stranger with the app's public key can read: nothing but the version info. Reads only, uses no secrets.
+name: Public access
+on:
+  push:
+    paths: ['.github/workflows/public.yml', 'supabase/**']
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - shell: bash
+        run: |
+          U=$(grep -oP "url: '\K[^']+" www/js/config.js)/rest/v1; K=$(grep -oP "key: '\K[^']+" www/js/config.js)
+          see() { local s; s=$(curl -s -o out -w '%{http_code}' "$U/$1" -H "apikey: $K"); if [ "$s" -lt 400 ]; then echo "$1: OPEN ($s)"; else echo "$1: closed ($s) $(jq -r .message out)"; fi; }
+          see 'app_config?select=min_build' | tee ok; grep -q OPEN ok
+          for t in results players accounts groups group_players group_phones guests codes invites feedback; do see "$t?select=*&limit=1"; done | tee all; ! grep -q OPEN all
