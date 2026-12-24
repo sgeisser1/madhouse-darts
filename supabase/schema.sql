@@ -22,6 +22,7 @@ create table if not exists results (
   primary key (game_id, player_id)
 );
 create index if not exists results_player_idx on results (player_id, played_at);
+alter table results add column if not exists elo float, add column if not exists elo_d float;   -- rating after the match and its change, see "rating" below
 
 alter table players enable row level security;
 alter table results enable row level security;
@@ -732,8 +733,102 @@ language sql security definer set search_path = public as $$
     from feedback f where f.device = p_device) t;
 $$;
 
+-- ---------- rating: one Elo per player and sport, the same on every phone
+-- Worked out here from all results, also those a phone may not see: elo is the rating after the match, elo_d the change.
+-- The rules are those of www/js/elo.js and kicker.js (phones need them for matches not uploaded yet); test/elo.db.mjs compares the two.
+create table if not exists finish (rule text, score int, n int, primary key (rule, score));   -- fewest darts to finish, per out rule
+alter table finish enable row level security;
+revoke all on finish from anon, authenticated;
+do $$
+declare f int[]; ru text; best int; m int; v int; x int;
+begin
+  if exists (select 1 from finish) then return; end if;
+  foreach ru in array array['straight', 'double', 'master'] loop
+    f[0] := 0;
+    for x in 1..1001 loop
+      best := 9999;
+      for m in 1..3 loop for v in 1..21 loop
+        if v = 21 then if m = 3 then continue; end if; v := 25; end if;
+        if v * m = x and (ru = 'straight' or m = 2 or ru = 'master' and m = 3) then best := 1;
+        elsif v * m < x and (ru = 'straight' or x - v * m <> 1) then best := least(best, 1 + f[x - v * m]); end if;
+      end loop; end loop;
+      f[x] := best;
+    end loop;
+    insert into finish select ru, i, f[i] from generate_series(0, 1001) i;
+  end loop;
+end $$;
+
+-- 1: a finished ahead of b, 0: behind, .5: level or unknown
+create or replace function elo_ahead(p_mode text, a jsonb, b jsonb) returns float language plpgsql stable set search_path = public as $$
+declare x numeric[] := '{}'; s jsonb; d numeric;
+begin
+  if p_mode = 'x01' and a->'co' is distinct from b->'co' then return coalesce((a->>'co')::numeric > (b->>'co')::numeric, false)::int; end if;
+  foreach s in array array[a, b] loop
+    x := x || case p_mode
+      when 'shanghai' then (s->>'score')::numeric
+      when 'atc' then coalesce((s->>'at')::numeric, (select max(k::numeric) from jsonb_object_keys(s->'num') k))
+      when 'elimination' then coalesce((s->>'score')::numeric, case when coalesce((s->>'deaths')::int, 0) = 0 then (s->>'pts')::numeric end)
+      when 'cricket' then case s->'cfg'->>'variant' when 'noscore' then 0 when 'standard' then (s->>'got')::numeric else -(s->>'got')::numeric end
+      else (select n from finish where rule = coalesce(a->'cfg'->>'out', 'double')
+        and score = coalesce((s->>'left')::int, case when coalesce((s->'cfg'->>'legs')::int, 1) = 1 then (s->'cfg'->>'start')::int - (s->>'pts')::int end)) end;
+  end loop;
+  d := coalesce(x[1] - x[2], 0);
+  if p_mode = 'cricket' and d = 0 then d := coalesce((a->>'marks')::numeric, 0) - coalesce((b->>'marks')::numeric, 0); end if;
+  if p_mode = 'x01' then d := -d; end if;
+  return case when d > 0 then 1 when d < 0 then 0 else .5 end;
+end $$;
+
+-- A player's rating before a match
+create or replace function elo_before(p uuid, p_kicker boolean, p_at timestamptz, p_game uuid) returns float language sql stable set search_path = public as $$
+  select coalesce((select elo from results where player_id = p and (mode = 'kicker') = p_kicker and elo is not null and (played_at, game_id) < (p_at, p_game) order by played_at desc, game_id desc limit 1), 1000)
+$$;
+
+-- Rates the matches of one sport again, from this time on.
+create or replace function elo_rate(p_kicker boolean, p_from timestamptz) returns void language plpgsql set search_path = public as $$
+declare g record; r float[]; d float[]; t jsonb; n int; s float; w float; e float; c float; x float; y float;
+begin
+  perform pg_advisory_xact_lock(65);   -- two phones that upload at the same time: one after the other
+  update results set elo = null, elo_d = null where (mode = 'kicker') = p_kicker and played_at >= p_from and elo is not null;
+  for g in select game_id, min(played_at) at, min(mode) mode, array_agg(player_id order by player_id) ids, array_agg(stats order by player_id) st, array_agg(won order by player_id) won
+      from results where played_at >= p_from and case when p_kicker then mode = 'kicker' else mode in ('x01', 'cricket', 'shanghai', 'atc', 'elimination') and stats->>'warm' is distinct from 'true' end
+      group by game_id having p_kicker or count(*) > 1 order by 2, 1 loop
+    begin
+      n := cardinality(g.ids);
+      if p_kicker then   -- a team plays at the mean of its players, the margin scales the change; who has no cloud profile counts as 1000
+        t := g.st[1]->'teams'; x := (g.st[1]->'goals'->>0)::float; y := (g.st[1]->'goals'->>1)::float;
+        select avg(elo_before(i::uuid, true, g.at, g.game_id)) into s from jsonb_array_elements_text(t->0) i;
+        select avg(elo_before(i::uuid, true, g.at, g.game_id)) into w from jsonb_array_elements_text(t->1) i;
+        c := 24 * (.75 + .5 * abs(x - y) / greatest(x, y, 1)) * ((x > y)::int - 1 / (1 + 10 ^ ((w - s) / 400)));
+        update results q set elo_d = z.d, elo = elo_before(q.player_id, true, g.at, g.game_id) + z.d
+          from (select i::uuid id, c d from jsonb_array_elements_text(t->0) i union all select i::uuid, -c from jsonb_array_elements_text(t->1) i) z where q.game_id = g.game_id and q.player_id = z.id;
+      else   -- duels: the winner beats everyone, the others are ranked against each other at half weight
+        r := array(select elo_before(i, false, g.at, g.game_id) from unnest(g.ids) with ordinality u(i, o) order by o); d := array_fill(0::float, array[n]);
+        for i in 1..n loop for j in i + 1..n loop
+          s := case when g.won[i] then 1 when g.won[j] then 0 else elo_ahead(g.mode, g.st[i], g.st[j]) end; w := case when g.won[i] or g.won[j] then 1 else .5 end;
+          e := 1 / (1 + 10 ^ ((r[j] - r[i]) / 400)); c := 24 * w / (n - 1) * (s - e);
+          d[i] := d[i] + c; d[j] := d[j] - c;
+        end loop; end loop;
+        update results q set elo = r[u.o] + d[u.o], elo_d = d[u.o] from unnest(g.ids) with ordinality u(i, o) where q.game_id = g.game_id and q.player_id = u.i;
+      end if;
+    exception when data_exception or not_null_violation then null;   -- a broken row must not block the upload: this match stays unrated
+    end;
+  end loop;
+end $$;
+
+create or replace function elo_changed() returns trigger language plpgsql security definer set search_path = public as $$
+declare k boolean; t timestamptz;
+begin
+  for k, t in select mode = 'kicker', min(played_at) from changed group by 1 loop perform elo_rate(k, t); end loop;
+  return null;
+end $$;
+drop trigger if exists elo_new on results;
+create trigger elo_new after insert on results referencing new table as changed for each statement execute function elo_changed();
+drop trigger if exists elo_gone on results;
+create trigger elo_gone after delete on results referencing old table as changed for each statement execute function elo_changed();
+do $$ begin perform elo_rate(false, '-infinity'); perform elo_rate(true, '-infinity'); end $$;
+
 -- The helpers stay inside; everything the app calls is open and checks its key, token or password itself.
-revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, groups_by_token, playable, phone_hash, admin_of, new_code, open_code from public, anon, authenticated, service_role;
+revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, groups_by_token, playable, phone_hash, admin_of, new_code, open_code, elo_ahead, elo_before, elo_rate, elo_changed from public, anon, authenticated, service_role;
 grant execute on function register_account, login_account, recover_account, change_password, new_recovery, delete_account, account_info, remove_device, link_start, link_claim, link_answer, create_player, set_player_password,
   register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_delete,
   give_start, give_claim, give_answer, guest_start, guest_claim, guest_end, play_info, send_feedback, reply_feedback, my_feedback to anon, authenticated;

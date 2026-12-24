@@ -73,3 +73,12 @@ test('levels: 50-point steps, start at 4, capped 1 to 10, ups only counts rises'
   assert.deepEqual(E.ups({a: 1040, b: 1060, c: 990}, {a: 1055, b: 1045, c: 995}, ['a', 'b', 'c', 'd']), [['a', 5]]);
   assert.deepEqual(E.ups({}, {n: 1051}, ['n']), [['n', 5]]);
 });
+
+test('the rating of the cloud counts; matches it does not rate move only players of this device', () => {
+  const cloud = [{...row('g', 'a', true, x(0)), elo: 1100, elo_d: 10, synced: true}, {...row('g', 'b', false, x(9)), elo: 890, elo_d: -10, synced: true}];   // a's other matches are not here
+  assert.deepEqual(ratings(games(cloud)).R, {a: 1100, b: 890});
+  const r = ratings(games([...cloud, row('h', 'a', true, x(0), '2026-12-02'), row('h', 'b', false, x(9), '2026-12-02')]));   // not uploaded yet: worked out on top
+  assert.ok(r.R.a > 1100 && r.R.a < 1112 && Math.abs(r.R.a + r.R.b - 1990) < 1e-9);
+  const m = ratings(games([...cloud, {...row('m', 'a', true, x(0), '2026-12-03'), mixed: true}, row('m', 'local', false, x(9), '2026-12-03')])).R;
+  assert.ok(m.a === 1100 && m.local < 1000);
+});

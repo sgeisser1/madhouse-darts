@@ -238,6 +238,13 @@ const cardHead = p => `<h2>${esc(p.name)}<small>${status(p)}</small></h2>`;
 const status = p => [p.mine && 'You manage', ...db.play.groups.filter(g => g.players.some(x => x.id === p.id && !x.wait)).map(g => esc(g.name)), p.guest && `Guest until ${clock(p.guest)}`].filter(Boolean).join(' · ') || (isCloud(p) ? 'Cloud profile' : 'This device only');
 const clock = at => new Date(at).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
 
+// Stats and Records of everyone or of one group: a switch on top, where it starts is set in Settings → General. Ratings always count every match.
+let only;
+const groupOf = (id = only ?? db.settings.group) => db.play.groups.find(g => g.id === id && db.players.some(p => g.players.some(x => x.id === p.id && !x.wait)));
+const listed = () => { const g = groupOf(); return g ? db.players.filter(p => g.players.some(x => x.id === p.id && !x.wait)) : db.players; };
+const groupSeg = (on, act) => `<div class="seg scroll">${[{id: '', name: 'Everyone'}, ...db.play.groups].map(g => `<button class="${(on?.id || '') === g.id ? 'on' : ''}" data-act="${act}" data-k="${g.id}">${esc(g.name)}</button>`).join('')}</div>`;
+const groupBar = () => db.play.groups.length ? groupSeg(groupOf(), 'only') : '';
+
 // ---------- views
 const modeList = training => Object.entries(MODES).filter(([, m]) => !m.training === !training && !m.hidden).map(([k, m]) => `<button class="mode" style="--c:var(--${TINT[k]})" data-act="setup" data-mode="${k}"><i>${ICON[k]}</i><span><b>${m.name}</b><small>${m.desc}</small></span>${ICON.next}</button>`).join('');
 // After a rated game: each player's new rating and the change it brought.
@@ -251,7 +258,7 @@ function eloUpdate(g) {
   if (!E.RATED.includes(g.mode) || g.warm) return '';
   const {R, delta} = E.ratings(E.games(db.results)), d = delta.get(g.id);
   if (!d) return '';
-  return `<div class="elo"><small>Rating</small>${[...g.players].sort((a, b) => d[b.id] - d[a.id]).map(p => `<span><b>${esc(p.name)}</b>${E.badge(R[p.id])}${Math.round(R[p.id])}<em class="${d[p.id] >= 0 ? 'up' : 'down'}">${d[p.id] >= 0 ? '+' : '−'}${Math.abs(Math.round(d[p.id]))}</em></span>`).join('')}</div>`;
+  return `<div class="elo"><small>Rating</small>${[...g.players].sort((a, b) => d[b.id] - d[a.id]).map(p => `<span><b>${esc(p.name)}</b>${E.badge(R[p.id])}${Math.round(R[p.id])}<em class="${d[p.id] >= 0 ? 'up' : 'down'}">${d[p.id] >= 0 ? '+' : '−'}${Math.abs(Math.round(d[p.id]))}</em></span>`).join('')}${db.results.some(r => r.game_id === g.id && r.mixed) ? '<p class="mute">Cloud profiles win and lose points only against each other.</p>' : ''}</div>`;
 }
 // Inbox, on top of the Settings: things that wait for the user, each {act, id, icon, title, text}. The red dot on Settings means it is not empty.
 const inbox = () => {
@@ -278,7 +285,8 @@ const SETPAGE = {
   general: () => `
     <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
     <h3>Cloud sync</h3>${seg([[true, 'On'], [false, 'Off']], db.settings.sync, 'syncset')}
-    <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>`,
+    <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
+    ${db.play.groups.length ? `<h3>Stats and Records <small>who they show first</small></h3>${groupSeg(groupOf(db.settings.group), 'mygroup')}` : ''}`,
   darts: () => `
     <h3>Players in game</h3>${seg([['tiles', 'Tiles'], ['list', 'List']], db.settings.layout, 'layout')}
     <h3>Thrown darts</h3>${seg([['row', 'In the player’s row'], ['line', 'Extra line']], db.settings.throws || 'row', 'throws')}
@@ -412,27 +420,28 @@ const VIEWS = {
   // What accounts, groups, hand-overs and guests are: a picture and three short lines each.
   help: () => `${bar('How it works', 'settings')}<main>${HELP.map(([title, pic, what, how, why]) => `<section class="how"><h2>${title}</h2><svg class="pic" viewBox="0 0 320 110">${pic}</svg><p>${what}</p><p><b>How</b>${how}</p><p><b>Why</b>${why}</p></section>`).join('')}</main>${nav('settings')}`,
 
-  records: () => `${bar('Records', '', 1)}<main>${kick() ? K.records() : records(db.players.map(p => ({id: p.id, name: esc(p.name)})), db.results, r => MODES[r.mode] && !MODES[r.mode].training)}</main>${nav('records')}`,
+  records: () => `${bar('Records', '', 1)}<main>${groupBar()}${kick() ? K.records(listed()) : records(listed().map(p => ({id: p.id, name: esc(p.name)})), db.results, r => MODES[r.mode] && !MODES[r.mode].training)}</main>${nav('records')}`,
 
   stats() {
     if (!db.players.length) return `${bar('Stats', '', 1)}<main><p class="mute">No players yet.</p></main>${nav('stats')}`;
-    pick.players = pick.players.filter(id => db.players.some(p => p.id === id));
-    if (!pick.players.length) pick.players = [db.players[0].id];
+    const ps = listed();
+    pick.players = pick.players.filter(id => ps.some(p => p.id === id));
+    if (!pick.players.length) pick.players = [ps[0].id];
     const since = pick.days ? new Date(Date.now() - pick.days * 864e5).toISOString() : '';
-    const chips = `<div class="chips">${db.players.map((p, i) => `<button class="${pick.players.includes(p.id) ? 'on' : ''}" data-act="spl" data-id="${p.id}">${pick.players.length > 1 && pick.players.includes(p.id) ? swatch(i) : ''}${esc(p.name)}</button>`).join('')}</div>`;
+    const chips = `<div class="chips">${ps.map((p, i) => `<button class="${pick.players.includes(p.id) ? 'on' : ''}" data-act="spl" data-id="${p.id}">${pick.players.length > 1 && pick.players.includes(p.id) ? swatch(i) : ''}${esc(p.name)}</button>`).join('')}</div>`;
     const period = `<div class="seg period">${[[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All time']].map(([d, l]) => `<button class="${d === pick.days ? 'on' : ''}" data-act="sdays" data-d="${d}">${l}</button>`).join('')}</div>`;
-    if (kick()) return `${bar('Stats', '', 1)}<main><h3>Players <small>pick several to compare</small></h3>${chips}${period}
-      ${K.stats(db.players.map((p, i) => ({i, id: p.id, name: esc(p.name)})).filter(s => pick.players.includes(s.id)), since)}</main>${nav('stats')}`;
+    if (kick()) return `${bar('Stats', '', 1)}<main>${groupBar()}<h3>Players <small>pick several to compare</small></h3>${chips}${period}
+      ${K.stats(ps.map((p, i) => ({i, id: p.id, name: esc(p.name)})).filter(s => pick.players.includes(s.id)), since, ps)}</main>${nav('stats')}`;
     const of = (id, m = pick.mode) => db.results.filter(r => r.player_id === id && r.played_at >= since && MODES[r.mode] && (m === 'all' ? !MODES[r.mode].training : r.mode === m)).sort((a, b) => a.played_at < b.played_at ? -1 : 1);
-    const series = db.players.map((p, i) => ({i, id: p.id, name: esc(p.name), rows: of(p.id)})).filter(s => pick.players.includes(s.id));
-    const head = `${bar('Stats', '', 1)}<main>
+    const series = ps.map((p, i) => ({i, id: p.id, name: esc(p.name), rows: of(p.id)})).filter(s => pick.players.includes(s.id));
+    const head = `${bar('Stats', '', 1)}<main>${groupBar()}
       <h3>Players <small>pick several to compare</small></h3>${chips}
       <div class="seg scroll">${['all', ...Object.keys(MODES).filter(m => !MODES[m].hidden)].map(m => `<button class="${m === pick.mode ? 'on' : ''}" data-act="smode" data-mode="${m}">${m === 'all' ? 'All games' : MODES[m].name}</button>`).join('')}</div>
       ${period}`;
     if (series.length > 1) return `${head}${pick.mode === 'x01' ? radar(series) : ''}${compare(pick.mode === 'all' ? '' : pick.mode, series)}${pick.mode === 'cricket' ? byClose(series) : ''}${numCompare(pick.mode, series)}</main>${nav('stats')}`;
     const rows = series[0].rows, all = of(series[0].id, 'all'), streak = all.slice(-5);
     const elo = E.ratings(E.games(db.results)), rating = id => elo.R[id] == null ? '–' : Math.round(elo.R[id]);
-    const board = db.players.map(p => {
+    const board = ps.map(p => {
       const r = db.results.filter(x => x.player_id === p.id && x.played_at >= since && MODES[x.mode] && !MODES[x.mode].training), x = r.filter(x => x.mode === 'x01'), a = agg('x01', x);
       return {name: p.name, n: r.length, w: r.filter(x => x.won).length, avg: x.length ? a[3][1] : '–', r: elo.R[p.id]};
     }).filter(b => b.n || b.r != null).sort((a, b) => (b.r ?? 0) - (a.r ?? 0) || b.w / (b.n || 1) - a.w / (a.n || 1));
@@ -593,8 +602,9 @@ const ACT = {
   undo() { db.game.darts.pop(); mult = 1; save('game'); render(); },
   abort: () => modal('<h2>Quit this game?</h2><p>It will not be saved.</p>', [['Keep playing'], ['Quit game', () => { db.game = null; save('game'); go('home'); }, 'danger']]),
   finish() {
-    const g = db.game, s = replay(g), at = new Date().toISOString();
-    s.ps.forEach((p, i) => db.results.push({game_id: g.id, player_id: p.id, mode: g.mode, played_at: at, won: i === s.winner, stats: {...p.st, ...(g.mode === 'x01' && {left: p.left}), ...(g.mode === 'atc' && {at: p.target}), ...(g.mode === 'elimination' && {score: p.score}), cfg: g.cfg, vs: s.ps.map(q => q.name), ...(g.warm && {warm: true})}}));
+    const g = db.game, s = replay(g), at = new Date().toISOString(), inCloud = s.ps.filter(p => db.players.some(x => x.id === p.id && isCloud(x)));
+    const mixed = inCloud.length === 1 && s.ps.length > 1 && inCloud[0].id;   // nobody else is in the cloud: does not count for the cloud's rating, see elo.js
+    s.ps.forEach((p, i) => db.results.push({game_id: g.id, player_id: p.id, mode: g.mode, played_at: at, won: i === s.winner, stats: {...p.st, ...(g.mode === 'x01' && {left: p.left}), ...(g.mode === 'atc' && {at: p.target}), ...(g.mode === 'elimination' && {score: p.score}), cfg: g.cfg, vs: s.ps.map(q => q.name), ...(g.warm && {warm: true})}, ...(p.id === mixed && {mixed: true})}));
     const warm = g.warm && [...g.warm, {id: g.id, st: s.ps.map(p => p.st)}];
     save('results');
     if (g.chain?.length) { const [[m, c], ...chain] = g.chain; begin(m, c, g.players, {chain, warm}); toast(`Next up: ${MODES[m].name}`); return sync().catch(() => {}); }
@@ -776,6 +786,8 @@ const ACT = {
     <a class="quiet" data-act="loadp">Load a player with a password</a>`, 'Continue'),
   // ---------- groups
   grp(d) { grp = d.id; render(); },
+  only(d) { only = d.k; render(); },
+  mygroup(d) { db.settings.group = d.k; only = undefined; save('settings'); render(); },
   gnew: () => sheet('gnew', 'New group', '<p>Everyone in a group sees its players and their statistics and can play with them. You confirm who joins.</p><input name="name" placeholder="Group name" maxlength="20" autocomplete="off" required>', 'Create'),
   gname: d => sheet('gname', 'Rename group', `<input type="hidden" name="gid" value="${d.id}"><input name="name" value="${esc(db.play.groups.find(g => g.id === d.id).name)}" maxlength="20" autocomplete="off" required>`, 'Save'),
   ginvite: d => bg((async () => {
@@ -868,6 +880,7 @@ const HELP = (() => {
     ['Account', `${man(50, 34, 'me', 'You')}${arrow(84, 128)}${man(170, 34)}${man(214, 34)}${man(258, 34)}<text x="214" y="78">Your players</text>`, 'Your name and password for the players you look after.', 'Settings → Account.', 'New phone? Sign in and everything is back.'],
     ['Group', `<rect x="78" y="6" width="164" height="78" rx="16" class="soft"/>${man(112, 30)}${man(160, 30, 'me')}${man(208, 30)}${arrow(246, 282)}${man(300, 34)}<path class="go" d="M38 48H70m-7-6 7 6-7 6"/>${man(20, 34)}<text x="160" y="104">Friends, office, club</text>`, 'People who play together. Everyone sees the same players and statistics.', 'The admin shows a QR code, you scan it with the camera, the admin says yes.', 'Every phone has all players. Nobody types in names twice.'],
     ['Hand over', `${cell(40, '', 'Dad')}${man(66, 38, 'me')}${arrow(112, 200)}${cell(220, 'me', 'Tim')}${man(246, 38, 'me')}`, 'A player gets into the hands of the real person.', 'Players → tap the name → Manage profile → Hand over to someone.', 'Tim looks after his own player. Rating and games come along.'],
+    ['Rating', `${[24, 134, 244].map((x, i) => `${cell(x, '', ['Your phone', 'Tim', 'Jan'][i])}${man(x + 26, 28, 'me')}<text x="${x + 26}" y="80">1034</text>`).join('')}`, 'One number per player for darts and one for kicker. Everyone starts at 1000.', 'Win and it goes up, more so against strong players. Every match in the cloud counts.', 'The same number on every phone, whoever you play with.'],
     ['Guest', `${cell(40, '', 'Tom’s phone')}${man(66, 38, 'me')}${arrow(112, 200)}<rect x="212" y="8" width="72" height="82" rx="8"/><text x="248" y="106">Jan’s phone</text>${man(231, 38)}${man(265, 38, 'me')}<text x="156" y="38">24 h</text>`, 'You play on a friend’s phone with your own player.', 'Players → tap your name → Manage profile → Play as a guest elsewhere. Your friend scans the code.', 'The game counts for both of you. A day later you are gone from that phone.'],
   ];
 })();

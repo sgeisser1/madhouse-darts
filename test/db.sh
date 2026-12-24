@@ -222,4 +222,7 @@ ok 'old app reads'    'results?select=game_id&limit=1' '' '"game_id"'
 Q -c "set role service_role; update app_config set min_build = 65"
 ok 'old app must update' 'results?select=game_id&limit=1' '' 'Please update the app'
 ok 'for one player too' "results?select=*&player_id=in.($PC)&order=played_at,game_id" '' 'Please update the app'
+ok 'rating is ours'  rpc/elo_rate '{"p_kicker": true, "p_from": "2026-01-01"}' 'permission denied'
+[ -n "${SPEED:-}" ] && Q -c '\timing on' -c "insert into players (id, name, pass_hash) select ('00000000-0000-4000-9000-00000000010' || i)::uuid, 'speed' || i, 'x' from generate_series(1, 4) i" -c "insert into results (game_id, player_id, mode, played_at, won, stats) select md5(g::text)::uuid, ('00000000-0000-4000-9000-00000000010' || i)::uuid, 'x01', now() - g * interval '1 hour', i = 1, jsonb_build_object('left', g * i % 400, 'co', 0, 'cfg', '{\"out\": \"double\", \"start\": 501}'::jsonb) from generate_series(1, 5000) g, generate_series(1, 4) i" -c "insert into results (game_id, player_id, mode, played_at, won, stats) select md5('new')::uuid, ('00000000-0000-4000-9000-00000000010' || i)::uuid, 'x01', now(), i = 1, '{}' from generate_series(1, 4) i"
+node --no-warnings test/elo.db.mjs "psql -h 127.0.0.1 -p 5499 -U postgres -qAt -v ON_ERROR_STOP=1" ${REAL:-}   # REAL=<file>: compare with these results instead
 echo "DB OK ($n checks)"

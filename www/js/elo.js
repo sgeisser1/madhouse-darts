@@ -36,7 +36,7 @@ export function ahead(mode, a, b) {
   return da === db ? .5 : +(da < db);
 }
 
-// Result rows → rated games in order: [{id, mode, at, rows}]
+// Result rows → rated games in order: [{id, mode, at, rows}]. A row from the cloud carries its rating (elo) and the change (elo_d).
 export function games(results) {
   const by = {};
   for (const r of results) if (RATED.includes(r.mode) && r.stats && !r.stats.warm) (by[r.game_id] ||= {id: r.game_id, mode: r.mode, at: r.played_at, rows: []}).rows.push(r);
@@ -44,16 +44,20 @@ export function games(results) {
 }
 
 // R: rating now, n: games, hist: rating after each game, peak: [rating, date], delta: game id → {player id: change}
+// The cloud rates every match once for all phones; only what is not uploaded yet is worked out here. A match with a player who is on this device only
+// is not rated by the cloud: it moves nobody but that player.
 const K = 24;
 export function ratings(gs) {
-  const R = {}, n = {}, hist = {}, peak = {}, delta = new Map(), r = id => R[id] ?? 1000;
+  const R = {}, n = {}, hist = {}, peak = {}, delta = new Map(), r = id => R[id] ?? 1000, live = gs.some(g => g.rows.some(p => p.elo != null));
   for (const g of gs) {
+    for (const p of g.rows) if (p.elo != null) R[p.player_id] = p.elo - p.elo_d;
     const ps = g.rows, d = Object.fromEntries(ps.map(p => [p.player_id, 0])), share = 1 / (ps.length - 1);
     ps.forEach((a, i) => ps.slice(i + 1).forEach(b => {
       const s = a.won ? 1 : b.won ? 0 : ahead(g.mode, a.stats, b.stats), w = a.won || b.won ? 1 : .5, e = 1 / (1 + 10 ** ((r(b.player_id) - r(a.player_id)) / 400));
       d[a.player_id] += K * w * share * (s - e);
       d[b.player_id] -= K * w * share * (s - e);
     }));
+    for (const p of ps) if (p.elo != null) d[p.player_id] = p.elo_d; else if (live && (p.synced || p.mixed)) d[p.player_id] = 0;
     for (const id in d) {
       R[id] = r(id) + d[id]; n[id] = (n[id] || 0) + 1; (hist[id] ||= [1000]).push(R[id]);
       if (R[id] > (peak[id]?.[0] ?? 1000)) peak[id] = [R[id], g.at];

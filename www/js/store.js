@@ -142,10 +142,10 @@ export async function sync() {
     out.forEach(r => r.synced = true);
     save('results');
   }
-  const id = r => r.game_id + r.player_id, have = new Set(db.results.map(id)), there = new Set();
+  const id = r => r.game_id + r.player_id, have = new Map(db.results.map(r => [id(r), r])), there = new Set();
   for (let off = 0, rows; ; off += 1000) {
     rows = await api('rpc/load_results', {p_ids: [...known], p_tokens: tk, p_off: off, ...me()});
-    rows.forEach(r => { there.add(id(r)); have.has(id(r)) || db.results.push({...r, synced: true}); });
+    rows.forEach(r => { there.add(id(r)); const x = have.get(id(r)); x ? Object.assign(x, {elo: r.elo, elo_d: r.elo_d}) : db.results.push({...r, synced: true}); });   // a rating can change later: somebody uploads an older match
     if (rows.length < 1000) break;
   }
   // The cloud is the truth for everything that came from there: rows deleted in it, or no longer visible to this phone, disappear here too.

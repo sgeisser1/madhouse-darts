@@ -2,6 +2,14 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 66 · v1.65
+
+- One rating per player: the same number on every phone, also for guests
+- Every match in the cloud counts, whoever sees it
+- A match against a player on this device only does not change a cloud profile's darts rating
+- Stats and Records: show everyone or one group. Settings → General sets who comes first
+- How it works: a picture for the rating
+
 ## Build 65 · v1.64
 
 **Important**: please update soon, older builds will be switched off. Install it over the old app: players and results stay.

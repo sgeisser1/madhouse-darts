@@ -51,6 +51,10 @@ const assert = require('assert/strict'), {sql, start} = require('./phones.cjs');
   await play(jan); await again(jan); assert.equal(sql('select count(*) from results'), '7'); await again(tom); assert.equal((await tom.store('results')).length, 4, 'whole match'); assert.equal(await names(tom), 'Tom');
   await play(jan); sql("update guests set until = now() + interval '1 second'"); await jan.waitForTimeout(1100); await again(jan); assert.equal(sql('select count(*) from results'), '11', 'played in time, uploaded late'); await again(jan); assert.equal(await names(jan), 'Jan,Roland,Stephan'); assert.equal((await jan.store('results')).length, 11, 'the matches stay');
 
+  // one rating for everyone: Tom's phone never saw the first match, still it shows the same numbers as Jan's
+  const elo = p => p.evaluate(async () => { const E = await import('./js/elo.js'), {R} = E.ratings(E.games(JSON.parse(localStorage['madhouse.results']))); return Object.values(R).map(r => r.toFixed(6)).sort(); });
+  await again(tom); assert.deepEqual(await elo(tom), await elo(jan)); assert.equal((await elo(tom)).length, 4); assert((await jan.store('results')).length > (await tom.store('results')).length);
+
   // Roland takes over his player; his account comes from the same code
   await manage(boss, 'Roland'); await boss.act('give'); const rc = await code(boss); await boss.shot('g19-give');
   await use(roland, rc); await roland.text('Take over Roland'); await roland.shot('g20-take'); await roland.ok(); await roland.fill1({name: 'Roland R', pass: 'longsecret', pass2: 'longsecret'}); await roland.ok(); await roland.text('Your recovery code'); await roland.ok(); await roland.text('will manage it'); await roland.ok(); await roland.text('has to confirm');
@@ -59,6 +63,10 @@ const assert = require('assert/strict'), {sql, start} = require('./phones.cjs');
   await again(boss); assert.deepEqual((await boss.store('players')).filter(p => p.mine).map(p => p.name), ['Stephan']); assert.equal(await names(boss), 'Jan,Roland,Stephan');
 
   // group page, filter, help
+  // Stats and Records of one group
+  await player(boss, 'Solo'); await boss.tab('stats'); assert.equal(await boss.locator('.chips button').count(), 4); await boss.click('.seg button:has-text("Office")'); assert.equal(await boss.locator('.chips button').count(), 3); await boss.shot('g22b-stats');
+  await boss.tab('records'); await boss.shot('g22c-records'); await boss.tab('settings'); await boss.click('[data-v="settings,general"]'); await boss.click('[data-act=mygroup]:has-text("Office")'); await boss.shot('g22d-general');
+  await again(boss); await boss.tab('stats'); assert.equal(await boss.locator('.chips button').count(), 3, 'remembered'); sql("delete from players where name = 'Solo'"); await boss.evaluate(() => { localStorage['madhouse.players'] = JSON.stringify(JSON.parse(localStorage['madhouse.players']).filter(p => p.name !== 'Solo')); }); await again(boss);
   await boss.tab('players'); await boss.shot('g23-all'); await boss.click('.chips button:has-text("Office")'); await boss.shot('g24-filter'); await boss.click('main [data-act=go2]'); await boss.text('4 phones'); await boss.shot('g25-group');
   await boss.click('.list li:has-text("Jan")'); await boss.shot('g26-member'); await boss.click('dialog button:has-text("Make Jan S")'); await boss.click('dialog button:has-text("Pass on")'); await boss.text('admin: Jan S');
   await boss.act('gleave'); await boss.click('dialog button:has-text("Leave")'); await boss.waitForTimeout(600); assert.equal(await names(boss), 'Stephan');
