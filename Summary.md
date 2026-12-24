@@ -367,9 +367,9 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Handys mit per Passwort/Import geladenen Spielern bekommen die Gruppe von selbst angeboten (`play_info.offers`, Beweis = Tokens): ein Tipp, Admin bestätigt, danach löscht die App die Tokens (Gruppe ersetzt Passwort).
 - **24.12.2026:** Build 65 veröffentlicht, Backup direkt davor, `geistx` darf Gruppen gründen. `min_build` steht noch auf 0: Sperre der alten Versionen offen.
 
-## v1.65 / Build 66 (noch nicht veröffentlicht)
+## v1.65 / Build 66 (2026-12-24)
 - **Etappe 4 (Elo):** Die Datenbank rechnet (`elo_rate` in `schema.sql`, Trigger auf `results`), Ergebnis in `results.elo` (Stand nach dem Spiel) und `elo_d` (Änderung). Bei neuem oder gelöschtem Spiel wird ab dessen Zeitpunkt neu gerechnet. 5000 Spiele: 1,6 s, ein neues: 6 ms.
 - Regeln stehen doppelt (SQL und `elo.js`/`kicker.js`, für noch nicht hochgeladene Spiele). `test/elo.db.mjs` vergleicht beide, `REAL=<json>` mit echten Resultaten: 160 Zeilen identisch, kein Rating springt.
 - Gegner nur auf dem Gerät: Darts zählt nicht für das Cloud-Profil, Kicker zählt ihn als 1000.
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
-- Build 65 ist verteilt, ein Kollege ist per Join beigetreten, der andere installiert neu. `min_build` steht noch auf 0.
+- Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
