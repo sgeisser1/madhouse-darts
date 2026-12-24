@@ -354,7 +354,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Inbox fragt beim Öffnen sofort nach einem neuen Build (höchstens einmal pro Minute), Knopf „Check for updates“.
 - Update-Hinweis auf Stephans Handy bestätigt (63 → 64).
 
-## v1.64 / Build 65 (noch nicht veröffentlicht)
+## v1.64 / Build 65 (2026-12-24)
 - Update-Dialog: Knopf „View release on GitHub“.
 - **Etappe 3 (Gruppen):** Tabellen `groups`, `group_players`, `group_phones` (Handy ohne Konto, eigener Schlüssel), `guests` (24 h, Nachreichen 7 Tage), `codes` (group 7 Tage/20 Konten, give 24 h, guest 10 min). Alles läuft über `play_info`, `load_results`, `code_info`. Gruppen gründen darf nur `accounts.founder`.
 - Resultate: `load_results` gibt ganze Spiele der sichtbaren Spieler zurück (auch die Zeilen der Gegner). Die Tabelle `results` lesen alte Apps nur, solange `min_build` < 65 ist, danach kommt ein Fehler (keine leere Liste, sonst löschen sie lokal).
@@ -365,3 +365,4 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - **Release-Reihenfolge:** Backup → Push auf `main` (Datenbank + APK) → `node tools/accounts.mjs founder geistx on` → erst wenn alle Kollegen aktualisiert haben (Stephan sagt Bescheid) `node tools/accounts.mjs minbuild 65`. Grund: Builds bis 61 zeigen bei der Sperre nur „Open Play Store“, dort gibt es die App nicht.
 - Gruppen kann der Admin umbenennen. Name der ersten Gruppe: „Rohrbertos Erben“. Update von Build 61 mit geladenen Spielern geprüft: Spieler und offene Resultate bleiben.
 - Handys mit per Passwort/Import geladenen Spielern bekommen die Gruppe von selbst angeboten (`play_info.offers`, Beweis = Tokens): ein Tipp, Admin bestätigt, danach löscht die App die Tokens (Gruppe ersetzt Passwort).
+- **24.12.2026:** Build 65 veröffentlicht, Backup direkt davor, `geistx` darf Gruppen gründen. `min_build` steht noch auf 0: Sperre der alten Versionen offen.
