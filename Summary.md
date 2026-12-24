@@ -352,3 +352,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Neues Konto-Passwort wird zweimal eingegeben (erstellen, ändern, Notfallcode).
 - `test/smoke.mjs` ruft nie mehr die echte Datenbank auf (Testprofil „Cloudy“ vom 19.12. stammt von dort).
 - Inbox fragt beim Öffnen sofort nach einem neuen Build (höchstens einmal pro Minute), Knopf „Check for updates“.
+- Update-Hinweis auf Stephans Handy bestätigt (63 → 64).
+
+## v1.64 / Build 65 (noch nicht veröffentlicht)
+- Update-Dialog: Knopf „View release on GitHub“.

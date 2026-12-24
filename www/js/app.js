@@ -532,7 +532,7 @@ const ACT = {
   update() {
     const u = U.offer();
     modal(`<h2>Build ${u.build} available</h2>${u.notes.length ? `<ul class="news">${u.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<p>Download, open the file, tap Install. Players and stats stay.</p>`,
-      [['Download', () => window.open(U.APK, '_system'), 'primary wide'], ['Later', () => { U.close(); render(); }, 'ghost wide']]);
+      [['Download', () => window.open(U.APK, '_system'), 'primary wide'], ['View release on GitHub', () => window.open(U.page(u.build), '_system'), 'wide'], ['Later', () => { U.close(); render(); }, 'ghost wide']]);
   },
   closedlg: () => dlg.close(),
   go2(d) { go(...d.v.split(',')); if (d.v === 'settings,inbox') lookUp(); },

@@ -2,6 +2,10 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 65 · v1.64
+
+- Updates: a button next to Download opens the release on GitHub, so you can see what you install
+
 ## Build 64 · v1.63
 
 - Inbox: looks for a new build as soon as you open it, plus a button "Check for updates"

@@ -5,6 +5,7 @@ import {native} from './voice.js';
 
 const KEY = 'madhouse.update', HOURS = 6, WAIT = 7 * 864e5;   // GitHub allows 60 questions an hour per network, so a phone asks every 6 hours at most by itself
 export const APK = `https://github.com/${REPO}/releases/latest/download/Madhouse.apk`;
+export const page = build => `https://github.com/${REPO}/releases/tag/build-${build}`;   // for those who want to see what they download
 const load = () => JSON.parse(localStorage.getItem(KEY) || '{}'), store = o => localStorage.setItem(KEY, JSON.stringify({...load(), ...o}));
 
 // GitHub's release → {build, notes}, or null if it is no Madhouse build with an APK
