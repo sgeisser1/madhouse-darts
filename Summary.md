@@ -348,7 +348,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - `www/js/qr.js`: qrcode-generator 2.0.4 (MIT), wird erst beim Anzeigen geladen.
 - **23.12.2026:** Build 63 veröffentlicht, Backup direkt davor. Alle 19 Profile sind dem Konto `geistx` (Stephan) zugewiesen.
 
-## v1.63 / Build 64 (noch nicht veröffentlicht)
+## v1.63 / Build 64 (2026-12-24)
 - Neues Konto-Passwort wird zweimal eingegeben (erstellen, ändern, Notfallcode).
 - `test/smoke.mjs` ruft nie mehr die echte Datenbank auf (Testprofil „Cloudy“ vom 19.12. stammt von dort).
 - Inbox fragt beim Öffnen sofort nach einem neuen Build (höchstens einmal pro Minute), Knopf „Check for updates“.
