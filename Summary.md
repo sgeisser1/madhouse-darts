@@ -364,3 +364,4 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Tests: `test/db.sh` (179), `test/account.e2e.sh` und `test/account.e2e.sh group` (fünf Handys).
 - **Release-Reihenfolge:** Backup → Push auf `main` (Datenbank + APK) → `node tools/accounts.mjs founder geistx on` → erst wenn alle Kollegen aktualisiert haben (Stephan sagt Bescheid) `node tools/accounts.mjs minbuild 65`. Grund: Builds bis 61 zeigen bei der Sperre nur „Open Play Store“, dort gibt es die App nicht.
 - Gruppen kann der Admin umbenennen. Name der ersten Gruppe: „Rohrbertos Erben“. Update von Build 61 mit geladenen Spielern geprüft: Spieler und offene Resultate bleiben.
+- Handys mit per Passwort/Import geladenen Spielern bekommen die Gruppe von selbst angeboten (`play_info.offers`, Beweis = Tokens): ein Tipp, Admin bestätigt, danach löscht die App die Tokens (Gruppe ersetzt Passwort).

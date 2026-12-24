@@ -538,14 +538,19 @@ begin
   return json_build_object('code', coalesce(c, new_code('group', p_group, null, 20, interval '7 days')));
 end $$;
 
--- Ask to join, with a code or as a member who adds more players: own players (p_players), or only this phone (none given). The admin's own players are in at once.
-create or replace function group_join(p_code text, p_group uuid, p_players uuid[], p_key text, p_phone text, p_device text) returns json
+-- Phones that loaded players with a password before there were groups: groups with such a player offer to let them in without a code.
+create or replace function groups_by_token(p_tokens jsonb) returns table (group_id uuid, n bigint) language sql stable set search_path = public as $$
+  select gp.group_id, count(*) from jsonb_each_text(coalesce(p_tokens, '{}')) t join players p on p.id::text = t.key and p.token::text = t.value join group_players gp on gp.player_id = p.id and not gp.pending group by 1
+$$;
+
+-- Ask to join, with a code, with tokens of the group's players, or as a member who adds more players: own players (p_players), or only this phone (none given). The admin's own players are in at once.
+create or replace function group_join(p_code text, p_group uuid, p_players uuid[], p_key text, p_phone text, p_device text, p_tokens jsonb default '{}') returns json
 language plpgsql security definer set search_path = public as $$
 declare a uuid; g groups; ph text := phone_hash(p_phone);
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
   if p_code is not null then p_group := (open_code(p_code, 'group')).group_id;
-  elsif p_group is null or p_group not in (select groups_of(a, ph)) then raise exception 'You are not in this group'; end if;
+  elsif p_group is null or p_group not in (select groups_of(a, ph) union select group_id from groups_by_token(p_tokens)) then raise exception 'You are not in this group'; end if;
   select * into g from groups where id = p_group;
   if (select count(*) from group_players where group_id = g.id) + (select count(*) from group_phones where group_id = g.id) + cardinality(p_players) >= 200
     or a is distinct from g.admin_id and (select count(*) from group_players where group_id = g.id and pending) + (select count(*) from group_phones where group_id = g.id and pending) >= 40 then raise exception 'This group is full, or too many are waiting for the admin'; end if;
@@ -650,7 +655,7 @@ begin
 end $$;
 
 -- Everything the app shows about groups, guests and hand-overs, for this account and this phone.
-create or replace function play_info(p_key text, p_phone text) returns json
+create or replace function play_info(p_key text, p_phone text, p_tokens jsonb default '{}') returns json
 language plpgsql security definer set search_path = public as $$
 declare a uuid; ph text := phone_hash(p_phone);
 begin
@@ -669,6 +674,8 @@ begin
       from groups g join accounts b on b.id = g.admin_id left join group_phones m on m.group_id = g.id and m.key_hash = ph where g.id in (select groups_of(a, ph))), '[]'),
     'waiting', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name, 'by', b.name) order by lower(g.name)) from groups g join accounts b on b.id = g.admin_id
       where g.id not in (select groups_of(a, ph)) and (exists (select 1 from group_phones v where v.group_id = g.id and v.key_hash = ph) or exists (select 1 from group_players gp join players p on p.id = gp.player_id where gp.group_id = g.id and p.account_id = a))), '[]'),
+    'offers', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name, 'by', b.name, 'n', t.n) order by lower(g.name)) from groups_by_token(p_tokens) t join groups g on g.id = t.group_id join accounts b on b.id = g.admin_id
+      where g.id not in (select groups_of(a, ph)) and not exists (select 1 from group_phones v where v.group_id = g.id and v.key_hash = ph) and not exists (select 1 from group_players gp join players p on p.id = gp.player_id where gp.group_id = g.id and p.account_id = a)), '[]'),
     'guests', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'until', g.until)) from guests g join players p on p.id = g.player_id where g.key_hash = ph and g.until > now()), '[]'),
     'gives', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'to', b.name)) from codes c join players p on p.id = c.player_id join accounts b on b.id = c.claimed_by where p.account_id = a and c.kind = 'give' and c.expires_at > now()), '[]'));
 end $$;
@@ -726,7 +733,7 @@ language sql security definer set search_path = public as $$
 $$;
 
 -- The helpers stay inside; everything the app calls is open and checks its key, token or password itself.
-revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, playable, phone_hash, admin_of, new_code, open_code from public, anon, authenticated, service_role;
+revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, groups_by_token, playable, phone_hash, admin_of, new_code, open_code from public, anon, authenticated, service_role;
 grant execute on function register_account, login_account, recover_account, change_password, new_recovery, delete_account, account_info, remove_device, link_start, link_claim, link_answer, create_player, set_player_password,
   register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_delete,
   give_start, give_claim, give_answer, guest_start, guest_claim, guest_end, play_info, send_feedback, reply_feedback, my_feedback to anon, authenticated;

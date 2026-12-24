@@ -8,6 +8,7 @@ Newest on top. The release workflow publishes the section of the current build. 
 
 - Groups: everyone in a group has the same players and statistics on the phone
 - Join by QR code, the admin confirms every request in the inbox
+- Players loaded with a password: the app offers their group by itself, one tap to join
 - Shared phone or tablet: can play in a group without an account
 - Hand over: a player moves to the real person's own account, with rating and games
 - Guest: play on a friend's phone for 24 hours, the game counts for both

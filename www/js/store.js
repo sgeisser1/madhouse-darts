@@ -6,7 +6,7 @@ const ls = (k, v) => v === undefined ? JSON.parse(localStorage.getItem('madhouse
 export const db = {
   players: ls('players') || [],   // {id, name, mine?, token?, group?, guest?}  mine = managed by this phone's account, token = loaded with its password, group = in one of the groups, guest = here until then, none = this device only
   account: ls('account'),         // {name, key, profiles, devices} while this phone is signed in
-  play: ls('play') || {groups: [], waiting: [], guests: [], gives: []},   // groups, guests and hand-overs as the cloud last told them (play_info)
+  play: ls('play') || {groups: [], waiting: [], offers: [], guests: [], gives: []},   // groups, guests and hand-overs as the cloud last told them (play_info)
   results: ls('results') || [],   // one row per player per finished game
   game: ls('game'),               // game in progress
   setup: {sel: [], random: true, cfg: {}, ...ls('setup')},
@@ -80,18 +80,19 @@ export async function refreshAccount(all) {
 // This phone is no longer signed in: the managed profiles and the groups leave it (refreshPlay brings back what it may still play with). Results that were not uploaded yet wait for the next sign-in.
 function dropAccount(forGood) {
   const gone = new Set(db.players.filter(p => p.mine || p.group && !p.token).map(p => p.id));
-  db.account = null; db.play = {groups: [], waiting: [], guests: [], gives: []}; db.players = db.players.filter(p => !gone.has(p.id)); db.setup.sel = db.setup.sel.filter(id => !gone.has(id));
+  db.account = null; db.play = {groups: [], waiting: [], offers: [], guests: [], gives: []}; db.players = db.players.filter(p => !gone.has(p.id)); db.setup.sel = db.setup.sel.filter(id => !gone.has(id));
   db.results = db.results.filter(r => !gone.has(r.player_id) || !forGood && !r.synced);
   ['account', 'play', 'players', 'setup', 'results'].forEach(save);
 }
 
 // ---------- groups, handing over a profile, playing as a guest. A code comes from a QR code; codeInfo tells what it stands for.
+const tokens = () => Object.fromEntries(db.players.filter(p => p.token).map(p => [p.id, p.token]));   // of players loaded with a password
 const then = p => p.then(r => refreshPlay().then(() => r));
 export const codeInfo = code => api('rpc/code_info', {p_code: code});
 export const groupCreate = name => then(api('rpc/group_create', {p_key: key(), p_name: name}));
 export const groupRename = (id, name) => then(api('rpc/group_rename', {p_key: key(), p_group: id, p_name: name}));
 export const groupCode = (id, fresh) => api('rpc/group_code', {p_key: key(), p_group: id, p_new: fresh}).then(r => r.code);
-export const groupJoin = ({code = null, id = null, players = [], device = ''}) => then(api('rpc/group_join', {p_code: code, p_group: id, p_players: players, p_key: key() || null, p_phone: phone, p_device: device}));
+export const groupJoin = ({code = null, id = null, players = [], device = ''}) => then(api('rpc/group_join', {p_code: code, p_group: id, p_players: players, p_key: key() || null, p_phone: phone, p_device: device, p_tokens: tokens()}));
 export const groupAccept = (g, id) => then(api('rpc/group_accept', {p_key: key(), p_group: g, p_id: id}));
 export const groupRemove = (g, ids = null) => then(api('rpc/group_remove', {p_group: g, p_ids: ids, p_key: key() || null, p_phone: phone}));
 export const groupAdmin = (g, player) => then(api('rpc/group_admin', {p_key: key(), p_group: g, p_player: player}));
@@ -107,15 +108,16 @@ export const guestEndAll = id => api('rpc/guest_end', {p_player: id, p_key: key(
 // Groups and guests: their players come to this phone and leave it again. Who still has results to upload stays until they are sent.
 export async function refreshPlay() {
   if (!cloud()) return;
-  const k = key(), x = await api('rpc/play_info', {p_key: k || null, p_phone: phone});
+  const k = key(), x = await api('rpc/play_info', {p_key: k || null, p_phone: phone, p_tokens: tokens()});
   if (key() !== k) return;
   db.play = x; save('play');
-  const mine = new Set(db.account?.profiles.map(p => p.id)), group = {}, guest = Object.fromEntries(x.guests.map(g => [g.id, g]));
-  for (const g of x.groups) for (const p of g.players) if (!p.wait) group[p.id] = p.name;
+  const mine = new Set(db.account?.profiles.map(p => p.id)), group = {}, managed = new Set(), guest = Object.fromEntries(x.guests.map(g => [g.id, g]));
+  for (const g of x.groups) for (const p of g.players) if (!p.wait) { group[p.id] = p.name; if (p.by) managed.add(p.id); }
   const wait = new Set(db.results.filter(r => !r.synced).map(r => r.player_id));
   db.players = db.players.filter(p => !(p.group || p.guest) || p.mine || p.token || group[p.id] || guest[p.id] || wait.has(p.id)).map(p => {
     if (!isCloud(p) || wait.has(p.id) && !p.mine && !p.token && !group[p.id] && !guest[p.id]) return p;
     const {group: _, guest: __, ...rest} = p;
+    if (managed.has(p.id)) delete rest.token;   // the group replaces the password: whoever leaves it, leaves with nothing
     return {...rest, name: group[p.id] || guest[p.id]?.name || p.name, ...(group[p.id] && {group: true}), ...(guest[p.id] && {guest: guest[p.id].until})};
   });
   const have = new Set(db.players.map(p => p.id));
@@ -132,17 +134,17 @@ export const login = (name, pass) => api('rpc/login_player', {p_name: name, p_pa
 
 export async function sync() {
   if (!cloud()) return;
-  const all = db.players.filter(isCloud), known = new Set(all.map(p => p.id)), tokens = Object.fromEntries(all.filter(p => p.token).map(p => [p.id, p.token]));
+  const all = db.players.filter(isCloud), known = new Set(all.map(p => p.id)), tk = tokens();
   if (!all.length) { db.results = db.results.filter(r => !r.synced); return save('results'); }   // e.g. taken out of the only group
   const out = db.results.filter(r => !r.synced && known.has(r.player_id));
   if (out.length) {
-    await api('rpc/save_results', {p_rows: out.map(({synced, ...r}) => ({...r, ...(tokens[r.player_id] && {token: tokens[r.player_id]})})), ...me()});
+    await api('rpc/save_results', {p_rows: out.map(({synced, ...r}) => ({...r, ...(tk[r.player_id] && {token: tk[r.player_id]})})), ...me()});
     out.forEach(r => r.synced = true);
     save('results');
   }
   const id = r => r.game_id + r.player_id, have = new Set(db.results.map(id)), there = new Set();
   for (let off = 0, rows; ; off += 1000) {
-    rows = await api('rpc/load_results', {p_ids: [...known], p_tokens: tokens, p_off: off, ...me()});
+    rows = await api('rpc/load_results', {p_ids: [...known], p_tokens: tk, p_off: off, ...me()});
     rows.forEach(r => { there.add(id(r)); have.has(id(r)) || db.results.push({...r, synced: true}); });
     if (rows.length < 1000) break;
   }

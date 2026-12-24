@@ -258,12 +258,15 @@ const inbox = () => {
   const u = U.offer();
   return [...(u ? [{act: 'update', icon: ICON.get, title: `Build ${u.build} available`, text: 'Tap to see what is new'}] : []),
     ...db.play.groups.flatMap(g => (g.asks || []).map(a => ({yes: 'gyes', no: 'gno', group: g.id, id: a.id, icon: a.kind === 'phone' ? ICON.phone : ICON.group, ...askText(a, g)}))),
+    ...offers().filter(o => !(db.settings.notnow || []).includes(o.id)),
     ...db.play.gives.map(p => ({yes: 'giveyes', no: 'giveno', id: p.id, icon: ICON.give, title: `${esc(p.to)} takes over ${esc(p.name)}`, text: 'You no longer manage this player after that'})),
     ...(fb.list || []).filter(t => unread(t) > 0).map(t => ({act: 'fbthread', id: t.id, icon: ICON.chat, title: 'Reply to your feedback', text: esc(t.text.length > 50 ? t.text.slice(0, 50) + '…' : t.text)}))];
 };
+// This phone loaded players with a password, now they are in a group: one tap asks to join it
+const offers = () => (db.play.offers || []).map(o => ({yes: 'oyes', no: 'ono', labels: ['Not now', 'Join'], id: o.id, icon: ICON.group, title: `Join ${esc(o.name)}`, text: `${o.n === 1 ? 'A player' : `${o.n} players`} on this phone ${o.n === 1 ? 'is' : 'are'} in this group now. Joining replaces the passwords.`}));
 const askText = (a, g) => a.kind === 'phone' ? {title: `${esc(a.name)} wants to play in ${esc(g.name)}`, text: `A phone that only plays · ${ago(a.at)}`} : {title: `${esc(a.name)} wants to join ${esc(g.name)}`, text: `${a.by ? `Managed by ${esc(a.by)} · ` : ''}${ago(a.at)}`};
 const ago = at => { const m = Math.round((Date.now() - new Date(at)) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : date(at); };
-const ask = m => `<div class="req"><div class="t"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span></div><div class="row">${[['no', 'Decline'], ['yes', 'Accept']].map(([k, l]) => `<button type="button" class="${k}" data-act="${m[k]}" data-id="${m.id}" data-g="${m.group || ''}">${l}</button>`).join('')}</div></div>`;
+const ask = m => `<div class="req"><div class="t"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span></div><div class="row">${[['no', m.labels?.[0] || 'Decline'], ['yes', m.labels?.[1] || 'Accept']].map(([k, l]) => `<button type="button" class="${k}" data-act="${m[k]}" data-id="${m.id}" data-g="${m.group || ''}">${l}</button>`).join('')}</div></div>`;
 const letter = (m, end) => m.yes ? ask(m) : `<button type="button" class="mode mail" data-act="${m.act}" data-id="${m.id || ''}"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span>${end}</button>`;
 const upd = () => U.loud() ? `<div class="loud">${letter(inbox().find(m => m.act === 'update'), '')}<button class="ghost" data-act="updx" aria-label="Close">${ICON.x}</button></div>` : '';
 const codeField = () => `<input name="code" value="${esc(db.settings.invite || '')}" placeholder="Invite code" maxlength="20" autocomplete="off" autocapitalize="characters">`;
@@ -290,7 +293,7 @@ const SETPAGE = {
 };
 const VIEWS = {
   home() {
-    const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>${upd()}`;
+    const head = `<header class="bar"><h1><em>Mad</em>house</h1>${sports()}</header><main>${upd()}${inbox().filter(m => m.yes === 'oyes').map(ask).join('')}`;
     if (kick()) return `${head}${db.players.length ? K.play() : `<button data-act="go" data-v="players">${ICON.players}Create players first</button>`}</main>
       <footer><button class="primary" data-act="klog" ${K.ready() ? '' : 'disabled'}>${K.ready() ? `Log ${K.state.goals.join(' : ')}` : 'Pick players and score'}</button></footer>${nav('home')}`;
     return `${head}
@@ -383,7 +386,7 @@ const VIEWS = {
     ${gs.length || db.account?.founder ? `<div class="chips"><button class="${g ? '' : 'on'}" data-act="grp" data-id="">All</button>${gs.map(x => `<button class="${x === g ? 'on' : ''}" data-act="grp" data-id="${x.id}">${esc(x.name)}</button>`).join('')}${db.account?.founder ? `<button data-act="gnew" ${off}>${ICON.plus}Group</button>` : ''}</div>` : ''}
     <div class="row">${g ? `<button data-act="go2" data-v="group,${g.id}">${ICON.group}Group page</button>${g.admin ? `<button class="primary" data-act="ginvite" data-id="${g.id}" ${off}>${ICON.qr}Invite</button>` : ''}`
       : `<button class="primary" data-act="newp">${ICON.plus}New player</button><button data-act="code" ${off}>${ICON.qr}Use a code</button>`}</div>
-    ${db.play.waiting.map(w => `<p class="mute wait">Waiting for ${esc(w.by)} to let you into ${esc(w.name)}. <a class="quiet" data-act="gcancel" data-id="${w.id}">Cancel</a></p>`).join('')}
+    ${offers().map(ask).join('')}${db.play.waiting.map(w => `<p class="mute wait">Waiting for ${esc(w.by)} to let you into ${esc(w.name)}. <a class="quiet" data-act="gcancel" data-id="${w.id}">Cancel</a></p>`).join('')}
     ${cloud() ? '' : '<p class="mute">Cloud sync is off: new players stay on this device and results wait here until you switch it back on in Settings.</p>'}
     <ul class="list">${db.players.filter(p => !g || g.players.some(x => x.id === p.id && !x.wait)).map(p => {
       const wait = isCloud(p) ? db.results.filter(r => r.player_id === p.id && !r.synced).length : 0;
@@ -782,6 +785,12 @@ const ACT = {
   })()),
   gyes(d) { dlg.close(); bg(A.groupAccept(d.g, d.id).then(sync)); },
   gno(d) { dlg.close(); bg(A.groupRemove(d.g, [d.id])); },
+  oyes(d) {
+    const o = db.play.offers.find(x => x.id === d.id);
+    if (db.account) return joinSheet({id: o.id, name: o.name, by: o.by});
+    bg(A.groupJoin({id: o.id, device: device()}).then(() => asked(o.name, o.by)));
+  },
+  ono(d) { (db.settings.notnow ||= []).push(d.id); save('settings'); render(); },
   gcancel: d => bg(A.groupRemove(d.id)),
   gadd: d => joinSheet({id: d.id, name: db.play.groups.find(g => g.id === d.id).name}),
   gmem(d) {
@@ -825,9 +834,9 @@ async function watch(step, until = Date.now() + 6e5) {
 function joinSheet({code = '', id = '', name, by = ''}) {
   const has = db.play.groups.find(g => g.id === id || g.name === name && g.by === by)?.players.map(p => p.id) || [], ps = db.players.filter(p => (p.mine || !isCloud(p)) && !has.includes(p.id));
   const tick = (n, v, l, s, on) => `<label class="tick"><span>${l}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" name="${n}" value="${v}" ${on ? 'checked' : ''}></label>`;
-  sheet('join', code ? `Join ${esc(name)}` : `Add to ${esc(name)}`, `<p>Who should be in this group?</p><input type="hidden" name="code" value="${esc(code)}"><input type="hidden" name="gid" value="${id}"><input type="hidden" name="by" value="${esc(by)}">
-    <div class="ticks">${ps.map(p => tick('who', p.id, esc(p.name), p.mine ? '' : 'Will be saved to the cloud', ps.length === 1)).join('')}${code ? tick('only', 1, 'Only play on this phone', 'For a shared phone, no player joins', !ps.length) : ''}</div>
-    <small>The group sees the rating and all statistics of these players. You can leave at any time.</small>`, code ? 'Ask to join' : 'Add');
+  sheet('join', by ? `Join ${esc(name)}` : `Add to ${esc(name)}`, `<p>Who should be in this group?</p><input type="hidden" name="code" value="${esc(code)}"><input type="hidden" name="gid" value="${id}"><input type="hidden" name="by" value="${esc(by)}">
+    <div class="ticks">${ps.map(p => tick('who', p.id, esc(p.name), p.mine ? '' : 'Will be saved to the cloud', ps.length === 1)).join('')}${by ? tick('only', 1, 'Only play on this phone', 'For a shared phone, no player joins', !ps.length) : ''}</div>
+    <small>The group sees the rating and all statistics of these players. You can leave at any time.</small>`, by ? 'Ask to join' : 'Add');
 }
 document.addEventListener('change', e => { const f = e.target.closest?.('[data-form=join]'); if (f && e.target.checked) f.querySelectorAll('.ticks input').forEach(x => { if (x !== e.target && (x.name === 'only') !== (e.target.name === 'only')) x.checked = false; }); });
 // A code was scanned or typed: ask the cloud what it is, then the right question.
@@ -897,7 +906,7 @@ const FORMS = {
     if (!ids.length && !f.only?.checked) throw Error('Pick at least one');
     for (const p of db.players.filter(p => ids.includes(p.id) && !isCloud(p))) await A.createPlayer(p.id, p.name).then(addPlayer, e => { throw Error(`${p.name}: ${e.message}`); });
     await A.groupJoin({code: f.code.value || null, id: f.gid.value || null, players: ids, device: device()}); sync().catch(() => {});
-    if (f.code.value) return () => asked(name, f.by.value);
+    if (f.by.value) return () => asked(name, f.by.value);
     toast('Done');
   },
   async ppass(f) { await A.playerPassword(f.pid.value, f.pass.value); toast('Password saved'); },

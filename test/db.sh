@@ -169,6 +169,13 @@ ok 'tablet sees no asks' rpc/play_info "{\"p_key\": null, \"p_phone\": \"$TAB\"}
 ok 'member no kick'   rpc/group_remove "{\"p_group\": \"$GR\", \"p_ids\": [\"$PA\"], \"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" ' 204'
 count 'Ada stays'     "select count(*) from group_players where player_id = '$PA'" 1
 ok 'admin may not go' rpc/group_remove "{\"p_group\": \"$GR\", \"p_ids\": null, \"p_key\": \"$K2\", \"p_phone\": null}" 'someone else the admin'
+TK="{\"$PA\": \"$(Q -c "select token from players where id = '$PA'")\"}"; OLDPH=oldphoneoldphoneoldphoneoldphone1
+ok 'offer by token'   rpc/play_info "{\"p_key\": null, \"p_phone\": \"$OLDPH\", \"p_tokens\": $TK}" '"offers" : [{"id"'
+ok 'no offer: wrong'  rpc/play_info "{\"p_key\": null, \"p_phone\": \"$OLDPH\", \"p_tokens\": {\"$PA\": \"$PB\"}}" '"offers" : []'
+ok 'no way in: wrong' rpc/group_join "$(join null "\"$GR\"" '' null $OLDPH | sed "s/}\$/, \"p_tokens\": {\"$PA\": \"$PB\"}}/")" 'not in this group'
+ok 'ask by token'     rpc/group_join "$(join null "\"$GR\"" '' null $OLDPH | sed "s/}\$/, \"p_tokens\": $TK}/")" '"Office"'
+ok 'still has to wait' rpc/play_info "{\"p_key\": null, \"p_phone\": \"$OLDPH\", \"p_tokens\": $TK}" '"groups" : [], "waiting" : [{"id"'
+Q -c "delete from group_phones where pending"
 ok 'delete: no'       rpc/group_delete "{\"p_key\": \"$KM\", \"p_group\": \"$GR\"}" 'Only the admin'
 # a group code invites to an account
 ok 'account by code'  rpc/register_account "$(sed "s/Boss/Newbie/; s/accounts/$C/" <<<"$A")" '"recovery"'
