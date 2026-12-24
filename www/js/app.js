@@ -401,6 +401,7 @@ const VIEWS = {
       <h2 class="sec">${ICON.players}Players</h2>${g.players.length ? `<ul class="list">${g.players.map(p => `<li data-act="gmem" data-g="${id}" data-id="${p.id}"><span>${esc(p.name)}<small>${p.wait ? `Waiting for ${esc(g.by)}` : p.mine ? 'You manage' : p.by ? `Managed by ${esc(p.by)}` : 'Nobody manages this player'}</small></span>${ICON.next}</li>`).join('')}</ul>` : '<small>Nobody yet. Add your players or invite others.</small>'}
       ${db.account && more ? `<button data-act="gadd" data-id="${id}" ${off}>${ICON.plus}Add my players</button>` : ''}
       ${g.seats?.length ? `<h2 class="sec">${ICON.phone}Phones that only play</h2><ul class="list">${g.seats.map(v => `<li><span>${esc(v.name)}</span><button data-act="gkick" data-g="${id}" data-id="${v.id}" data-n="${esc(v.name)}" ${off}>Remove</button></li>`).join('')}</ul>` : ''}
+      ${g.admin ? `<button data-act="gname" data-id="${id}" ${off}>Rename group</button>` : ''}
       <button class="danger" data-act="${g.admin ? 'gdel' : 'gleave'}" data-id="${id}" ${off}>${g.admin ? 'Delete group' : 'Leave group'}</button>
       ${g.admin ? '<small>To pass on the admin role, tap a player.</small>' : own ? '' : '<small>This phone only plays in this group.</small>'}</main>${nav('players')}`;
   },
@@ -773,6 +774,7 @@ const ACT = {
   // ---------- groups
   grp(d) { grp = d.id; render(); },
   gnew: () => sheet('gnew', 'New group', '<p>Everyone in a group sees its players and their statistics and can play with them. You confirm who joins.</p><input name="name" placeholder="Group name" maxlength="20" autocomplete="off" required>', 'Create'),
+  gname: d => sheet('gname', 'Rename group', `<input type="hidden" name="gid" value="${d.id}"><input name="name" value="${esc(db.play.groups.find(g => g.id === d.id).name)}" maxlength="20" autocomplete="off" required>`, 'Save'),
   ginvite: d => bg((async () => {
     const g = db.play.groups.find(x => x.id === d.id), code = await A.groupCode(d.id, !!d.fresh);
     await showCode('group', code, `Invite to ${esc(g.name)}`, 'Scan this with the camera of the other phone. You confirm everyone who joins.', 'Works for 7 days.', [['New code', () => ACT.ginvite({id: d.id, fresh: 1})]]);
@@ -889,6 +891,7 @@ const FORMS = {
   },
   async code(f) { const c = f.code.value; await A.codeInfo(c); return () => bg(useCode(c)); },
   async gnew(f) { const n = f.name.value.trim(); await A.groupCreate(n); const g = db.play.groups.find(g => g.admin && g.name === n); grp = g.id; return () => go('group', g.id); },
+  async gname(f) { await A.groupRename(f.gid.value, f.name.value); },
   async join(f) {
     const ids = [...f.querySelectorAll('[name=who]:checked')].map(x => x.value), name = f.querySelector('h2').textContent.replace(/^(Join|Add to) /, '');
     if (!ids.length && !f.only?.checked) throw Error('Pick at least one');

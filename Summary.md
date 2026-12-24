@@ -362,4 +362,5 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Rating eines Gasts auf dem fremden Handy zählt nur die dort sichtbaren Spiele: das globale Elo kommt in Etappe 4.
 - Hilfe mit Bildern: Settings → How it works.
 - Tests: `test/db.sh` (179), `test/account.e2e.sh` und `test/account.e2e.sh group` (fünf Handys).
-- **Release-Reihenfolge:** Backup → Push auf `main` (Datenbank + APK) → `node tools/accounts.mjs founder geistx on` → wenn die APK online ist `node tools/accounts.mjs minbuild 65`.
+- **Release-Reihenfolge:** Backup → Push auf `main` (Datenbank + APK) → `node tools/accounts.mjs founder geistx on` → erst wenn alle Kollegen aktualisiert haben (Stephan sagt Bescheid) `node tools/accounts.mjs minbuild 65`. Grund: Builds bis 61 zeigen bei der Sperre nur „Open Play Store“, dort gibt es die App nicht.
+- Gruppen kann der Admin umbenennen. Name der ersten Gruppe: „Rohrbertos Erben“. Update von Build 61 mit geladenen Spielern geprüft: Spieler und offene Resultate bleiben.

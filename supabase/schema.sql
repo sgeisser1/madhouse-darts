@@ -521,6 +521,14 @@ begin
   return i;
 end $$;
 
+create or replace function group_rename(p_key text, p_group uuid, p_name text) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid := admin_of(p_key, p_group);
+begin
+  if length(trim(p_name)) not between 2 and 20 then raise exception 'Name needs 2 to 20 characters'; end if;
+  update groups set name = trim(p_name) where id = p_group;
+end $$;
+
 -- The group's QR code: the same one for a week, or a new one that makes the old one worthless.
 create or replace function group_code(p_key text, p_group uuid, p_new boolean) returns json
 language plpgsql security definer set search_path = public as $$
@@ -720,6 +728,6 @@ $$;
 -- The helpers stay inside; everything the app calls is open and checks its key, token or password itself.
 revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, playable, phone_hash, admin_of, new_code, open_code from public, anon, authenticated, service_role;
 grant execute on function register_account, login_account, recover_account, change_password, new_recovery, delete_account, account_info, remove_device, link_start, link_claim, link_answer, create_player, set_player_password,
-  register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_code, group_join, group_accept, group_remove, group_admin, group_delete,
+  register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_delete,
   give_start, give_claim, give_answer, guest_start, guest_claim, guest_end, play_info, send_feedback, reply_feedback, my_feedback to anon, authenticated;
 notify pgrst, 'reload schema';

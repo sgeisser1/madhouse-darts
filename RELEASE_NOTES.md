@@ -4,7 +4,7 @@ Newest on top. The release workflow publishes the section of the current build. 
 
 ## Build 65 · v1.64
 
-**Important**: everyone needs this build. Older ones stop syncing. Nothing is lost, open results are uploaded after the update.
+**Important**: please update soon, older builds will be switched off. Install it over the old app: players and results stay.
 
 - Groups: everyone in a group has the same players and statistics on the phone
 - Join by QR code, the admin confirms every request in the inbox

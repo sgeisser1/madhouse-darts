@@ -20,6 +20,8 @@ const assert = require('assert/strict'), {sql, start} = require('./phones.cjs');
   await boss.act('gadd'); await boss.shot('g3-add'); await boss.check('.tick:has-text("Stephan") input'); await boss.check('.tick:has-text("Roland") input'); await boss.ok(); await shut(boss); await boss.text('2 players on 1 phone');
   await boss.act('ginvite'); const c = await code(boss); await boss.shot('g4-invite');
 
+  await boss.click('dialog button:has-text("Close")'); await boss.act('gname'); await boss.fill1({name: 'Rohrbertos Erben'}); await boss.ok(); await boss.waitForSelector('h2:has-text("Rohrbertos Erben")'); await boss.shot('g4b-renamed'); await boss.act('gname'); await boss.fill1({name: 'Office'}); await boss.ok(); await shut(boss); await boss.act('ginvite'); assert.equal(await code(boss), c, 'same code');
+
   // Jan has a player on the phone only and no account: the code invites
   await player(jan, 'Jan'); await use(jan, 'NOPE'); await jan.text('too old'); await jan.click('dialog [data-act=closedlg]');
   await use(jan, c); await jan.text('invites you'); await jan.shot('g5-join-no-account'); await jan.ok(); await jan.shot('g6-account'); await jan.fill1({name: 'Jan S', pass: 'longsecret', pass2: 'longsecret'}); await jan.ok(); await jan.text('Your recovery code'); await jan.ok();

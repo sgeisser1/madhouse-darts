@@ -132,6 +132,10 @@ sees 'wrong token'    '"p_off": 0' ", \"p_tokens\": {\"$PA\": \"$PB\"}" ''
 sees 'token'          '"p_off": 0' ", \"p_tokens\": {\"$PA\": \"$(Q -c "select token from players where id = '$PA'")\"}" A
 ok 'not a founder'    rpc/group_create "{\"p_key\": \"$KM\", \"p_name\": \"Club\"}" 'cannot start groups'
 GR=$(curl -s -H 'Content-Type: application/json' -d "{\"p_key\": \"$K2\", \"p_name\": \"Office\"}" 127.0.0.1:5498/rpc/group_create | tr -d '"')
+ok 'rename: admin only' rpc/group_rename "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_name\": \"Bad\"}" 'Only the admin'
+ok 'rename: too long' rpc/group_rename "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_name\": \"123456789012345678901\"}" '2 to 20'
+ok 'rename'           rpc/group_rename "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_name\": \" Heirs \"}" ' 204'
+count 'new name'      "select name from groups" Heirs; Q -c "update groups set name = 'Office'"
 ok 'code: admin only' rpc/group_code "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_new\": false}" 'Only the admin'
 C=$(get code group_code "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_new\": false}")
 ok 'same code again'  rpc/group_code "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_new\": false}" "$C"
