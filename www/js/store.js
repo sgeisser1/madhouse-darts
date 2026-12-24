@@ -4,8 +4,9 @@ import {CONFIG} from './config.js';
 const ls = (k, v) => v === undefined ? JSON.parse(localStorage.getItem('madhouse.' + k) || 'null') : localStorage.setItem('madhouse.' + k, JSON.stringify(v));
 
 export const db = {
-  players: ls('players') || [],   // {id, name, token?, mine?}  mine = managed by this phone's account, token = loaded with its password to play, neither = this device only
+  players: ls('players') || [],   // {id, name, mine?, token?, group?, guest?}  mine = managed by this phone's account, token = loaded with its password, group = in one of the groups, guest = here until then, none = this device only
   account: ls('account'),         // {name, key, profiles, devices} while this phone is signed in
+  play: ls('play') || {groups: [], waiting: [], guests: [], gives: []},   // groups, guests and hand-overs as the cloud last told them (play_info)
   results: ls('results') || [],   // one row per player per finished game
   game: ls('game'),               // game in progress
   setup: {sel: [], random: true, cfg: {}, ...ls('setup')},
@@ -14,6 +15,8 @@ export const db = {
 export const save = k => ls(k, db[k]);
 let dev = ls('device');   // random id of this install: owns its feedback threads (there is no login)
 if (!dev) ls('device', dev = crypto.randomUUID());
+let phone = ls('phone');   // secret key of this phone: lets it play in groups and with guests without an account
+if (!phone) ls('phone', phone = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ''));
 if (!(db.settings.v >= 3)) {   // new defaults reach existing installs too, once: cut-throat (v2, build 28), Minimal design (v3, build 31)
   if (!(db.settings.v >= 2)) { (db.setup.cfg.cricket ||= {}).variant = 'cutthroat'; save('setup'); }
   Object.assign(db.settings, {theme: 'mono', v: 3}); save('settings');
@@ -38,11 +41,11 @@ async function api(path, body) {
   return j;
 }
 
-export const isCloud = p => !!(p.token || p.mine);
-const key = () => db.account?.key, proof = p => p.mine ? {p_key: key()} : {p_token: p.token};   // what allows this phone to write for a player
+export const isCloud = p => !!(p.token || p.mine || p.group || p.guest);
+const key = () => db.account?.key, me = () => ({p_phone: phone, ...(key() && {p_key: key()})}), proof = p => p.mine ? {p_key: key()} : {p_token: p.token};   // what allows this phone to change a player
 export const resetCloud = p => api('rpc/reset_results', {p_id: p.id, ...proof(p)});
 export const deleteCloud = p => api('rpc/delete_player', {p_id: p.id, ...proof(p)});
-export const deleteGame = (g, p) => api('rpc/delete_game', {p_game: g, p_id: p.id, ...proof(p)});
+export const deleteGame = (g, p) => api('rpc/delete_game', {p_game: g, p_id: p.id, ...(p.token && {p_token: p.token}), ...me()});
 
 // ---------- account: name + password for the profiles you manage. Each phone has its own key.
 const signIn = a => { db.account = {name: a.name, key: a.key, profiles: [], devices: []}; save('account'); return refreshAccount(true).then(() => a); };
@@ -51,8 +54,8 @@ export const loginAccount = (name, pass, device) => api('rpc/login_account', {p_
 export const recoverAccount = (name, code, pass, device) => api('rpc/recover_account', {p_name: name, p_recovery: code, p_pass: pass, p_device: device}).then(signIn);
 export const changePassword = (old, pass) => api('rpc/change_password', {p_key: key(), p_old: old, p_new: pass}).then(() => refreshAccount());
 export const newRecovery = pass => api('rpc/new_recovery', {p_key: key(), p_pass: pass}).then(r => r.recovery);
-export const deleteAccount = pass => api('rpc/delete_account', {p_key: key(), p_pass: pass}).then(() => dropAccount(true));
-export const signOut = () => api('rpc/remove_device', {p_key: key(), p_id: null}).then(() => dropAccount());
+export const deleteAccount = pass => api('rpc/delete_account', {p_key: key(), p_pass: pass}).then(() => dropAccount(true)).then(refreshPlay);
+export const signOut = () => api('rpc/remove_device', {p_key: key(), p_id: null}).then(() => dropAccount()).then(refreshPlay);
 export const removeDevice = id => api('rpc/remove_device', {p_key: key(), p_id: id}).then(() => refreshAccount());
 export const linkStart = () => api('rpc/link_start', {p_key: key()}).then(r => r.code);
 export const linkClaim = (code, device) => api('rpc/link_claim', {p_code: code, p_device: device});
@@ -68,16 +71,56 @@ export async function refreshAccount(all) {
   if (key() !== k) return;
   Object.assign(db.account, a); save('account');
   const mine = Object.fromEntries(a.profiles.map(p => [p.id, p.name]));
-  db.players = db.players.filter(p => !p.mine || mine[p.id]).map(p => mine[p.id] ? {id: p.id, name: mine[p.id], mine: true} : p);
-  if (all) for (const p of a.profiles) db.players.some(x => x.id === p.id) || db.players.push({id: p.id, name: p.name, mine: true});
+  db.players = db.players.filter(p => !p.mine || mine[p.id] || p.group).map(({mine: was, ...p}) => mine[p.id] ? {id: p.id, name: mine[p.id], mine: true, ...(p.group && {group: true})} : p);
+  const want = db.account.want || [];   // taken over from someone else: comes to this phone as soon as the other side has said yes
+  db.account.want = want.filter(id => !mine[id]); save('account');
+  for (const p of a.profiles) if (all || want.includes(p.id)) db.players.some(x => x.id === p.id) || db.players.push({id: p.id, name: p.name, mine: true});
   save('players');
 }
-// This phone is no longer signed in: the managed profiles leave it. Results that were not uploaded yet wait for the next sign-in.
+// This phone is no longer signed in: the managed profiles and the groups leave it (refreshPlay brings back what it may still play with). Results that were not uploaded yet wait for the next sign-in.
 function dropAccount(forGood) {
-  const gone = new Set(db.players.filter(p => p.mine).map(p => p.id));
-  db.account = null; db.players = db.players.filter(p => !gone.has(p.id)); db.setup.sel = db.setup.sel.filter(id => !gone.has(id));
+  const gone = new Set(db.players.filter(p => p.mine || p.group && !p.token).map(p => p.id));
+  db.account = null; db.play = {groups: [], waiting: [], guests: [], gives: []}; db.players = db.players.filter(p => !gone.has(p.id)); db.setup.sel = db.setup.sel.filter(id => !gone.has(id));
   db.results = db.results.filter(r => !gone.has(r.player_id) || !forGood && !r.synced);
-  ['account', 'players', 'setup', 'results'].forEach(save);
+  ['account', 'play', 'players', 'setup', 'results'].forEach(save);
+}
+
+// ---------- groups, handing over a profile, playing as a guest. A code comes from a QR code; codeInfo tells what it stands for.
+const then = p => p.then(r => refreshPlay().then(() => r));
+export const codeInfo = code => api('rpc/code_info', {p_code: code});
+export const groupCreate = name => then(api('rpc/group_create', {p_key: key(), p_name: name}));
+export const groupCode = (id, fresh) => api('rpc/group_code', {p_key: key(), p_group: id, p_new: fresh}).then(r => r.code);
+export const groupJoin = ({code = null, id = null, players = [], device = ''}) => then(api('rpc/group_join', {p_code: code, p_group: id, p_players: players, p_key: key() || null, p_phone: phone, p_device: device}));
+export const groupAccept = (g, id) => then(api('rpc/group_accept', {p_key: key(), p_group: g, p_id: id}));
+export const groupRemove = (g, ids = null) => then(api('rpc/group_remove', {p_group: g, p_ids: ids, p_key: key() || null, p_phone: phone}));
+export const groupAdmin = (g, player) => then(api('rpc/group_admin', {p_key: key(), p_group: g, p_player: player}));
+export const groupDelete = g => then(api('rpc/group_delete', {p_key: key(), p_group: g}));
+export const giveStart = id => api('rpc/give_start', {p_key: key(), p_player: id}).then(r => r.code);
+export const giveClaim = code => api('rpc/give_claim', {p_key: key(), p_code: code});
+export const giveAnswer = (id, ok) => then(api('rpc/give_answer', {p_key: key(), p_player: id, p_ok: ok}).then(() => refreshAccount()));
+export const guestStart = id => api('rpc/guest_start', {p_key: key(), p_player: id}).then(r => r.code);
+export const guestClaim = code => then(api('rpc/guest_claim', {p_code: code, p_phone: phone}));
+export const guestEnd = id => then(api('rpc/guest_end', {p_player: id, p_key: null, p_phone: phone}));
+export const guestEndAll = id => api('rpc/guest_end', {p_player: id, p_key: key(), p_phone: null});
+
+// Groups and guests: their players come to this phone and leave it again. Who still has results to upload stays until they are sent.
+export async function refreshPlay() {
+  if (!cloud()) return;
+  const k = key(), x = await api('rpc/play_info', {p_key: k || null, p_phone: phone});
+  if (key() !== k) return;
+  db.play = x; save('play');
+  const mine = new Set(db.account?.profiles.map(p => p.id)), group = {}, guest = Object.fromEntries(x.guests.map(g => [g.id, g]));
+  for (const g of x.groups) for (const p of g.players) if (!p.wait) group[p.id] = p.name;
+  const wait = new Set(db.results.filter(r => !r.synced).map(r => r.player_id));
+  db.players = db.players.filter(p => !(p.group || p.guest) || p.mine || p.token || group[p.id] || guest[p.id] || wait.has(p.id)).map(p => {
+    if (!isCloud(p) || wait.has(p.id) && !p.mine && !p.token && !group[p.id] && !guest[p.id]) return p;
+    const {group: _, guest: __, ...rest} = p;
+    return {...rest, name: group[p.id] || guest[p.id]?.name || p.name, ...(group[p.id] && {group: true}), ...(guest[p.id] && {guest: guest[p.id].until})};
+  });
+  const have = new Set(db.players.map(p => p.id));
+  for (const [id, name] of Object.entries(group)) if (!have.has(id)) db.players.push({id, name, group: true, ...(mine.has(id) && {mine: true})});
+  for (const g of x.guests) if (!have.has(g.id) && !group[g.id]) db.players.push({id: g.id, name: g.name, guest: g.until});
+  save('players');
 }
 
 export const sendFeedback = (player, kind, text, context) => api('rpc/send_feedback', {p_device: dev, p_player: player, p_kind: kind, p_text: text, p_context: context});
@@ -88,21 +131,21 @@ export const login = (name, pass) => api('rpc/login_player', {p_name: name, p_pa
 
 export async function sync() {
   if (!cloud()) return;
-  const tok = Object.fromEntries(db.players.filter(isCloud).map(p => [p.id, p.token || 'mine'])), ids = Object.keys(tok);
-  if (!ids.length) return;
-  const out = db.results.filter(r => !r.synced && tok[r.player_id]);
+  const all = db.players.filter(isCloud), known = new Set(all.map(p => p.id)), tokens = Object.fromEntries(all.filter(p => p.token).map(p => [p.id, p.token]));
+  if (!all.length) { db.results = db.results.filter(r => !r.synced); return save('results'); }   // e.g. taken out of the only group
+  const out = db.results.filter(r => !r.synced && known.has(r.player_id));
   if (out.length) {
-    await api('rpc/save_results', {p_rows: out.map(({synced, ...r}) => ({...r, ...(tok[r.player_id] !== 'mine' && {token: tok[r.player_id]})})), ...(key() && {p_key: key()})});
+    await api('rpc/save_results', {p_rows: out.map(({synced, ...r}) => ({...r, ...(tokens[r.player_id] && {token: tokens[r.player_id]})})), ...me()});
     out.forEach(r => r.synced = true);
     save('results');
   }
-  const have = new Set(db.results.map(r => r.game_id + r.player_id)), there = new Set();
+  const id = r => r.game_id + r.player_id, have = new Set(db.results.map(id)), there = new Set();
   for (let off = 0, rows; ; off += 1000) {
-    rows = await api(`results?select=*&player_id=in.(${ids})&order=played_at,game_id&limit=1000&offset=${off}`);
-    rows.forEach(r => { there.add(r.game_id + r.player_id); have.has(r.game_id + r.player_id) || db.results.push({...r, synced: true}); });
+    rows = await api('rpc/load_results', {p_ids: [...known], p_tokens: tokens, p_off: off, ...me()});
+    rows.forEach(r => { there.add(id(r)); have.has(id(r)) || db.results.push({...r, synced: true}); });
     if (rows.length < 1000) break;
   }
-  // The cloud is the truth for cloud profiles: rows deleted there (stats reset) disappear here too.
-  db.results = db.results.filter(r => !r.synced || !tok[r.player_id] || there.has(r.game_id + r.player_id));
+  // The cloud is the truth for everything that came from there: rows deleted in it, or no longer visible to this phone, disappear here too.
+  db.results = db.results.filter(r => !r.synced || there.has(id(r)));
   save('results');
 }

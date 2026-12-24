@@ -356,3 +356,10 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## v1.64 / Build 65 (noch nicht veröffentlicht)
 - Update-Dialog: Knopf „View release on GitHub“.
+- **Etappe 3 (Gruppen):** Tabellen `groups`, `group_players`, `group_phones` (Handy ohne Konto, eigener Schlüssel), `guests` (24 h, Nachreichen 7 Tage), `codes` (group 7 Tage/20 Konten, give 24 h, guest 10 min). Alles läuft über `play_info`, `load_results`, `code_info`. Gruppen gründen darf nur `accounts.founder`.
+- Resultate: `load_results` gibt ganze Spiele der sichtbaren Spieler zurück (auch die Zeilen der Gegner). Die Tabelle `results` lesen alte Apps nur, solange `min_build` < 65 ist, danach kommt ein Fehler (keine leere Liste, sonst löschen sie lokal).
+- Passwort/Token eines Profils gilt weiter (nur spielen), auch nach einer Übergabe. Später ablösen.
+- Rating eines Gasts auf dem fremden Handy zählt nur die dort sichtbaren Spiele: das globale Elo kommt in Etappe 4.
+- Hilfe mit Bildern: Settings → How it works.
+- Tests: `test/db.sh` (179), `test/account.e2e.sh` und `test/account.e2e.sh group` (fünf Handys).
+- **Release-Reihenfolge:** Backup → Push auf `main` (Datenbank + APK) → `node tools/accounts.mjs founder geistx on` → wenn die APK online ist `node tools/accounts.mjs minbuild 65`.

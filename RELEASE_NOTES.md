@@ -4,6 +4,15 @@ Newest on top. The release workflow publishes the section of the current build. 
 
 ## Build 65 · v1.64
 
+**Important**: everyone needs this build. Older ones stop syncing. Nothing is lost, open results are uploaded after the update.
+
+- Groups: everyone in a group has the same players and statistics on the phone
+- Join by QR code, the admin confirms every request in the inbox
+- Shared phone or tablet: can play in a group without an account
+- Hand over: a player moves to the real person's own account, with rating and games
+- Guest: play on a friend's phone for 24 hours, the game counts for both
+- Results are visible only in your groups, no longer to everyone
+- Settings → How it works: accounts, groups and guests in pictures
 - Updates: a button next to Download opens the release on GitHub, so you can see what you install
 
 ## Build 64 · v1.63

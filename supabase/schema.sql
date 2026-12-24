@@ -28,8 +28,28 @@ alter table results enable row level security;
 revoke all on players, results from anon, authenticated;
 grant select on results to anon, authenticated;
 grant select, delete on players, results to service_role;   -- maintenance with the secret key (e.g. removing test entries)
+-- Results belong to the group (build 65): the app reads them with load_results. Older apps read the table until app_config.min_build says 65
+-- (set by hand once the new build is out), then they get an error. Not an empty list: they would take that for "everything was deleted".
+create table if not exists app_config (   -- one row the app reads at start. min_build: older apps must update. latest_build: older apps get a hint.
+  id int primary key default 1 check (id = 1),
+  min_build int not null default 0,
+  latest_build int not null default 0,
+  message text
+);
+insert into app_config default values on conflict do nothing;
+alter table app_config enable row level security;
+revoke all on app_config from anon, authenticated;
+grant select on app_config to anon, authenticated;
+grant select, update on app_config to service_role;
+drop policy if exists app_config_read on app_config;
+create policy app_config_read on app_config for select using (true);
+create or replace function old_app_may_read() returns boolean language plpgsql stable set search_path = public as $$
+begin
+  if (select min_build from app_config) >= 65 then raise exception 'Please update the app'; end if;
+  return true;
+end $$;
 drop policy if exists results_read on results;
-create policy results_read on results for select using (true);
+create policy results_read on results for select using (old_app_may_read());
 
 -- New cloud profiles need an invite code (tools/invite.mjs makes them). Only the secret key can read or write the codes.
 create table if not exists invites (
@@ -79,11 +99,68 @@ create table if not exists links (   -- QR code for one more phone: one per acco
 -- With an account, the token (handed out for the profile's password) only plays: save results and delete a match.
 alter table players add column if not exists account_id uuid references accounts;
 create index if not exists players_account_idx on players (account_id);
+
+-- Groups (build 65). Members are the accounts with a player in it, plus phones that only play (no account needed). Everybody in a group
+-- sees its players with all their results and may enter games for them. The admin (one account) confirms everyone who asks to join.
+alter table accounts add column if not exists founder boolean not null default false;   -- may start groups (tools/accounts.mjs founder)
+create table if not exists groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  admin_id uuid not null references accounts,
+  created_at timestamptz not null default now()
+);
+create table if not exists group_players (
+  group_id uuid not null references groups on delete cascade,
+  player_id uuid not null references players on delete cascade,
+  pending boolean not null,
+  at timestamptz not null default now(),
+  primary key (group_id, player_id)
+);
+create index if not exists group_players_player_idx on group_players (player_id);
+create table if not exists group_phones (   -- a phone that only plays, known by a random key it made itself (only the SHA-256 is stored)
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references groups on delete cascade,
+  key_hash text not null,
+  name text not null,
+  pending boolean not null default true,
+  at timestamptz not null default now(),
+  unique (group_id, key_hash)
+);
+create index if not exists group_phones_key_idx on group_phones (key_hash);
+-- A player on someone else's phone for a day. Kept a week longer, so that games played offline can still come in.
+create table if not exists guests (
+  player_id uuid not null references players on delete cascade,
+  key_hash text not null,
+  until timestamptz not null,
+  primary key (player_id, key_hash)
+);
+create index if not exists guests_key_idx on guests (key_hash);
+-- What a QR code stands for. group: join it (a week, the admin confirms). give: take over a profile (once, a day, the old manager confirms).
+-- guest: play on another phone (once, 10 minutes to scan it). uses: accounts that can still be created with it.
+create table if not exists codes (
+  code_hash text primary key,
+  kind text not null check (kind in ('group', 'give', 'guest')),
+  group_id uuid unique references groups on delete cascade,
+  player_id uuid references players on delete cascade,
+  plain text,   -- group only: the admin can show the same code again
+  uses int not null default 0,
+  expires_at timestamptz not null,
+  claimed_by uuid references accounts on delete cascade,
+  unique (kind, player_id)
+);
+alter table groups enable row level security;
+alter table group_players enable row level security;
+alter table group_phones enable row level security;
+alter table guests enable row level security;
+alter table codes enable row level security;
+revoke all on groups, group_players, group_phones, guests, codes from anon, authenticated, service_role;
+
 alter table accounts enable row level security;
 alter table devices enable row level security;
 alter table links enable row level security;
 revoke all on accounts, devices, links from anon, authenticated, service_role;
 grant select (id, name, created_at) on accounts to service_role;   -- tools/accounts.mjs
+grant select (founder), update (founder) on accounts to service_role;
 grant update (account_id) on players to service_role;
 
 -- ---------- helpers, not callable from outside (see the end of the file)
@@ -138,13 +215,38 @@ begin
   end if;
 end $$;
 
+-- Groups of an account (a) or of a phone that only plays (ph: its hashed key).
+create or replace function groups_of(a uuid, ph text) returns setof uuid language sql stable set search_path = public as $$
+  select id from groups where admin_id = a
+  union select gp.group_id from group_players gp join players p on p.id = gp.player_id where p.account_id = a and not gp.pending
+  union select group_id from group_phones where key_hash = ph and not pending
+$$;
+-- Players this caller may see and play with, besides those loaded with a token: own ones, the groups' and guests.
+create or replace function playable(a uuid, ph text) returns setof uuid language sql stable set search_path = public as $$
+  select id from players where account_id = a
+  union select player_id from group_players where not pending and group_id in (select groups_of(a, ph))
+  union select player_id from guests where key_hash = ph and until > now()
+$$;
+create or replace function phone_hash(p_phone text) returns text language plpgsql immutable set search_path = public as $$
+begin
+  if length(p_phone) < 32 then raise exception 'This phone has no key'; end if;
+  return sha(p_phone);
+end $$;
+create or replace function admin_of(p_key text, p_group uuid) returns uuid language plpgsql set search_path = public as $$
+declare a uuid := (my_device(p_key)).account_id;
+begin
+  if not exists (select 1 from groups where id = p_group and admin_id = a) then raise exception 'Only the admin of the group can do this'; end if;
+  return a;
+end $$;
+
 -- ---------- accounts
 create or replace function register_account(p_name text, p_pass text, p_code text, p_device text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare a accounts; rec text := random_code(16);
 begin
   if length(trim(p_name)) not between 2 and 30 or length(p_pass) < 8 then raise exception 'Name needs 2+ characters, password 8+'; end if;
-  perform use_invite(p_code);
+  update codes set uses = uses - 1 where code_hash = sha(clean(p_code)) and uses > 0 and claimed_by is null and expires_at > now();   -- a group's code or a handed-over profile invites too
+  if not found then perform use_invite(p_code); end if;
   insert into accounts (name, pass_hash, recovery_hash) values (trim(p_name), crypt(p_pass, gen_salt('bf')), sha(rec)) returning * into a;
   return json_build_object('name', a.name, 'key', (add_device(a.id, p_device, false)).key, 'recovery', rec);
 exception when unique_violation then raise exception 'That name is already taken';
@@ -210,12 +312,15 @@ begin
   return json_build_object('recovery', rec);
 end $$;
 
--- Deletes the account with every profile it manages and all their results.
+-- Deletes the account with every profile it manages and all their results. Its groups go to the member who has been in longest, or away.
 create or replace function delete_account(p_key text, p_pass text) returns json
 language plpgsql security definer set search_path = public as $$
 declare d devices := my_device(p_key); err json := check_pass(d.account_id, p_pass);
 begin
   if err is not null then return err; end if;
+  update groups g set admin_id = n.account_id from (select distinct on (gp.group_id) gp.group_id, p.account_id from group_players gp join players p on p.id = gp.player_id
+    where not gp.pending and p.account_id <> d.account_id order by gp.group_id, gp.at) n where n.group_id = g.id and g.admin_id = d.account_id;
+  delete from groups where admin_id = d.account_id;
   delete from players where account_id = d.account_id;
   delete from accounts where id = d.account_id;
   return json_build_object('ok', true);
@@ -226,7 +331,7 @@ create or replace function account_info(p_key text) returns json
 language plpgsql security definer set search_path = public as $$
 declare d devices := my_device(p_key);
 begin
-  return json_build_object('name', (select name from accounts where id = d.account_id),
+  return json_build_object('name', (select name from accounts where id = d.account_id), 'founder', (select founder from accounts where id = d.account_id),
     'profiles', coalesce((select json_agg(json_build_object('id', id, 'name', name, 'password', pass_hash <> '') order by lower(name)) from players where account_id = d.account_id), '[]'),
     'devices', coalesce((select json_agg(json_build_object('id', id, 'name', name, 'pending', pending, 'me', id = d.id, 'seen', seen_at) order by id = d.id desc, seen_at desc) from devices where account_id = d.account_id), '[]'));
 end $$;
@@ -282,7 +387,7 @@ begin
 exception when unique_violation then raise exception 'That name is already taken';
 end $$;
 
--- Password of a profile: lets phones without the account load it to play. Until groups replace it (stage 3).
+-- Password of a profile: lets phones without the account load it to play. From before there were groups.
 create or replace function set_player_password(p_key text, p_id uuid, p_pass text) returns void
 language plpgsql security definer set search_path = public, extensions as $$
 begin
@@ -320,18 +425,31 @@ begin
   return json_build_object('id', r.id, 'name', r.name, 'token', r.token);
 end $$;
 
--- Rows are only accepted with the player's token, or from a phone of the account that manages the player.
+-- Rows are only accepted with the player's token, or for a player this caller may play with. Guests: what was played before the pass ran out.
 drop function if exists save_results(jsonb);
-create or replace function save_results(p_rows jsonb, p_key text default null) returns void
+drop function if exists save_results(jsonb, text);
+create or replace function save_results(p_rows jsonb, p_key text default null, p_phone text default null) returns void
 language plpgsql security definer set search_path = public as $$
-declare a uuid;
+declare a uuid; ph text := phone_hash(p_phone); ok uuid[];
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  ok := array(select playable(a, ph));
   insert into results (game_id, player_id, mode, played_at, won, stats)
   select (r->>'game_id')::uuid, p.id, r->>'mode', (r->>'played_at')::timestamptz, (r->>'won')::boolean, r->'stats'
   from jsonb_array_elements(p_rows) r
-  join players p on p.id = (r->>'player_id')::uuid and (p.token = (r->>'token')::uuid or p.account_id = a)
+  join players p on p.id = (r->>'player_id')::uuid and (p.token = (r->>'token')::uuid or p.id = any(ok)
+    or exists (select 1 from guests g where g.player_id = p.id and g.key_hash = ph and g.until >= (r->>'played_at')::timestamptz and g.until > now() - interval '7 days'))
   on conflict do nothing;
+end $$;
+
+-- The results of the players on this phone (p_ids; p_tokens: {id: token}), 1000 at a time. Whole matches: the opponents' rows come along.
+create or replace function load_results(p_ids uuid[], p_tokens jsonb default '{}', p_key text default null, p_phone text default null, p_off int default 0) returns setof results
+language plpgsql security definer set search_path = public as $$
+declare a uuid; ok uuid[];
+begin
+  if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  ok := array(select x from playable(a, phone_hash(p_phone)) x where x = any(p_ids) union select p.id from players p where p.id = any(p_ids) and p.token::text = p_tokens->>p.id::text);
+  return query select r.* from results r where r.game_id in (select game_id from results where player_id = any(ok)) order by r.played_at, r.game_id, r.player_id limit 1000 offset p_off;
 end $$;
 
 -- Wipes the results of a profile (Players → tap the player → Manage profile → Reset statistics).
@@ -354,13 +472,197 @@ end $$;
 
 -- Anyone who played in a match can delete it (Kicker → tap a recent match), for every player in it.
 drop function if exists delete_game(uuid, uuid, uuid);
-create or replace function delete_game(p_game uuid, p_id uuid, p_token uuid default null, p_key text default null) returns void
+drop function if exists delete_game(uuid, uuid, uuid, text);
+create or replace function delete_game(p_game uuid, p_id uuid, p_token uuid default null, p_key text default null, p_phone text default null) returns void
 language plpgsql security definer set search_path = public as $$
 declare a uuid;
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
-  if not exists (select 1 from players p join results r on r.player_id = p.id where p.id = p_id and (p.token = p_token or p.account_id = a) and r.game_id = p_game) then raise exception 'Not your match'; end if;
+  if not exists (select 1 from players p join results r on r.player_id = p.id where p.id = p_id and (p.token = p_token or p.id in (select playable(a, phone_hash(p_phone)))) and r.game_id = p_game) then raise exception 'Not your match'; end if;
   delete from results where game_id = p_game;
+end $$;
+
+-- ---------- groups, handing over a profile, playing as a guest
+-- Makes a code that replaces the old one for the same group or profile.
+create or replace function new_code(p_kind text, p_group uuid, p_player uuid, p_uses int, p_for interval) returns text language plpgsql set search_path = public as $$
+declare c text := random_code(20);
+begin
+  delete from codes where group_id = p_group or (kind = p_kind and player_id = p_player);
+  insert into codes (code_hash, kind, group_id, player_id, plain, uses, expires_at) values (sha(c), p_kind, p_group, p_player, case when p_kind = 'group' then c end, p_uses, now() + p_for);
+  return c;
+end $$;
+create or replace function open_code(p_code text, p_kind text) returns codes language plpgsql set search_path = public as $$
+declare c codes;
+begin
+  select * into c from codes where code_hash = sha(clean(p_code)) and expires_at > now() and claimed_by is null and (p_kind is null or kind = p_kind) for update;
+  if not found then raise exception 'This code is used up or too old. Ask for a new one'; end if;
+  return c;
+end $$;
+
+-- What is behind a scanned or typed code? link: move an account to a new phone (see link_start).
+create or replace function code_info(p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare c codes;
+begin
+  if exists (select 1 from links where code_hash = sha(clean(p_code)) and expires_at > now() and device_id is null) then return json_build_object('kind', 'link'); end if;
+  c := open_code(p_code, null);
+  if c.kind = 'group' then return (select json_build_object('kind', c.kind, 'name', g.name, 'by', a.name) from groups g join accounts a on a.id = g.admin_id where g.id = c.group_id); end if;
+  return (select json_build_object('kind', c.kind, 'id', p.id, 'name', p.name, 'by', a.name, 'games', (select count(*) from results where player_id = p.id)) from players p left join accounts a on a.id = p.account_id where p.id = c.player_id);
+end $$;
+
+create or replace function group_create(p_key text, p_name text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare a uuid := (my_device(p_key)).account_id; i uuid;
+begin
+  if not (select founder from accounts where id = a) then raise exception 'Your account cannot start groups yet'; end if;
+  if length(trim(p_name)) not between 2 and 20 then raise exception 'Name needs 2 to 20 characters'; end if;
+  if (select count(*) from groups where admin_id = a) >= 20 then raise exception 'You can run 20 groups at most'; end if;
+  insert into groups (name, admin_id) values (trim(p_name), a) returning id into i;
+  return i;
+end $$;
+
+-- The group's QR code: the same one for a week, or a new one that makes the old one worthless.
+create or replace function group_code(p_key text, p_group uuid, p_new boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare a uuid := admin_of(p_key, p_group); c text;
+begin
+  if not p_new then select plain into c from codes where group_id = p_group and expires_at > now() + interval '1 day' and uses > 0; end if;
+  return json_build_object('code', coalesce(c, new_code('group', p_group, null, 20, interval '7 days')));
+end $$;
+
+-- Ask to join, with a code or as a member who adds more players: own players (p_players), or only this phone (none given). The admin's own players are in at once.
+create or replace function group_join(p_code text, p_group uuid, p_players uuid[], p_key text, p_phone text, p_device text) returns json
+language plpgsql security definer set search_path = public as $$
+declare a uuid; g groups; ph text := phone_hash(p_phone);
+begin
+  if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  if p_code is not null then p_group := (open_code(p_code, 'group')).group_id;
+  elsif p_group is null or p_group not in (select groups_of(a, ph)) then raise exception 'You are not in this group'; end if;
+  select * into g from groups where id = p_group;
+  if (select count(*) from group_players where group_id = g.id) + (select count(*) from group_phones where group_id = g.id) + cardinality(p_players) >= 200
+    or a is distinct from g.admin_id and (select count(*) from group_players where group_id = g.id and pending) + (select count(*) from group_phones where group_id = g.id and pending) >= 40 then raise exception 'This group is full, or too many are waiting for the admin'; end if;
+  if cardinality(p_players) > 0 then
+    if (select count(*) from players where id = any(p_players) and account_id = a) <> cardinality(p_players) then raise exception 'You can only add players you manage'; end if;
+    insert into group_players (group_id, player_id, pending) select g.id, x, a <> g.admin_id from unnest(p_players) x on conflict do nothing;
+  else
+    insert into group_phones (group_id, key_hash, name) values (g.id, ph, coalesce(nullif(left(trim(p_device), 30), ''), 'Phone')) on conflict (group_id, key_hash) do update set name = excluded.name;
+  end if;
+  return json_build_object('id', g.id, 'name', g.name);
+end $$;
+
+create or replace function group_accept(p_key text, p_group uuid, p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid := admin_of(p_key, p_group);
+begin
+  update group_players set pending = false, at = now() where group_id = p_group and player_id = p_id and pending;
+  if not found then update group_phones set pending = false where group_id = p_group and id = p_id and pending; end if;
+  if not found then raise exception 'This request is gone'; end if;
+end $$;
+
+-- Takes players or phones out, waiting ones too: the admin anyone, everybody else their own players and this phone. No ids: everything of the caller.
+create or replace function group_remove(p_group uuid, p_ids uuid[], p_key text, p_phone text) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid; boss boolean;
+begin
+  if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  boss := exists (select 1 from groups where id = p_group and admin_id = a);
+  if boss and p_ids is null then raise exception 'Make someone else the admin first, or delete the group'; end if;
+  delete from group_players gp using players p where gp.group_id = p_group and p.id = gp.player_id and (p_ids is null or p.id = any(p_ids)) and (boss or p.account_id = a);
+  delete from group_phones where group_id = p_group and (p_ids is null or id = any(p_ids)) and (boss or key_hash = phone_hash(p_phone));
+end $$;
+
+-- The account that manages this member becomes the admin.
+create or replace function group_admin(p_key text, p_group uuid, p_player uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid := admin_of(p_key, p_group); n uuid;
+begin
+  select p.account_id into n from group_players gp join players p on p.id = gp.player_id where gp.group_id = p_group and p.id = p_player and not gp.pending;
+  if n is null then raise exception 'Only a member with an account can be the admin'; end if;
+  update groups set admin_id = n where id = p_group;
+  delete from codes where group_id = p_group;
+end $$;
+
+create or replace function group_delete(p_key text, p_group uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid := admin_of(p_key, p_group);
+begin
+  delete from groups where id = p_group;
+end $$;
+
+-- Hand over a profile: the manager shows the code, the other account claims it, the manager confirms.
+create or replace function give_start(p_key text, p_player uuid) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform check_manager(p_player, null, p_key);
+  return json_build_object('code', new_code('give', null, p_player, 1, interval '1 day'));
+end $$;
+create or replace function give_claim(p_key text, p_code text) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid := (my_device(p_key)).account_id; c codes := open_code(p_code, 'give');
+begin
+  if (select account_id from players where id = c.player_id) = a then raise exception 'You manage this player already'; end if;
+  if (select count(*) from players where account_id = a) >= 100 then raise exception 'An account can manage 100 profiles at most'; end if;
+  update codes set claimed_by = a, expires_at = now() + interval '7 days' where code_hash = c.code_hash;
+end $$;
+create or replace function give_answer(p_key text, p_player uuid, p_ok boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare n uuid;
+begin
+  perform check_manager(p_player, null, p_key);
+  delete from codes where kind = 'give' and player_id = p_player and claimed_by is not null and expires_at > now() returning claimed_by into n;
+  if not found then raise exception 'This request is gone'; end if;
+  if p_ok then
+    update players set account_id = n where id = p_player;
+    delete from codes where player_id = p_player;
+  end if;
+end $$;
+
+-- Play as a guest: the player's own phone shows the code, the other one scans it and may play with this player for a day.
+create or replace function guest_start(p_key text, p_player uuid) returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  perform check_manager(p_player, null, p_key);
+  return json_build_object('code', new_code('guest', null, p_player, 0, interval '10 minutes'));
+end $$;
+create or replace function guest_claim(p_code text, p_phone text) returns json
+language plpgsql security definer set search_path = public as $$
+declare c codes := open_code(p_code, 'guest'); ph text := phone_hash(p_phone); g guests;
+begin
+  if ph is null then raise exception 'This phone has no key'; end if;
+  delete from codes where code_hash = c.code_hash;
+  delete from guests where until < now() - interval '7 days';
+  insert into guests values (c.player_id, ph, now() + interval '1 day') on conflict (player_id, key_hash) do update set until = excluded.until returning * into g;
+  return json_build_object('id', g.player_id, 'name', (select name from players where id = g.player_id), 'until', g.until);
+end $$;
+-- Ends a guest's day: on that phone (p_phone), or everywhere by the account that manages the player.
+create or replace function guest_end(p_player uuid, p_key text, p_phone text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update guests set until = now() where player_id = p_player and until > now() and (key_hash = phone_hash(p_phone) or p_phone is null and player_id in (select id from players where account_id = (my_device(p_key)).account_id));
+end $$;
+
+-- Everything the app shows about groups, guests and hand-overs, for this account and this phone.
+create or replace function play_info(p_key text, p_phone text) returns json
+language plpgsql security definer set search_path = public as $$
+declare a uuid; ph text := phone_hash(p_phone);
+begin
+  if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  return json_build_object(
+    'groups', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name, 'by', b.name, 'admin', g.admin_id is not distinct from a, 'only', m.id is not null and not exists (select 1 from groups_of(a, null) x where x = g.id),
+      'phones', (select count(*) from devices d where not d.pending and (d.account_id = g.admin_id or d.account_id in (select p.account_id from group_players gp join players p on p.id = gp.player_id where gp.group_id = g.id and not gp.pending)))
+        + (select count(*) from group_phones where group_id = g.id and not pending),
+      'players', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'by', c.name, 'mine', p.account_id is not distinct from a, 'boss', p.account_id = g.admin_id, 'wait', gp.pending) order by lower(p.name))
+        from group_players gp join players p on p.id = gp.player_id left join accounts c on c.id = p.account_id where gp.group_id = g.id and (not gp.pending or p.account_id = a)), '[]'),
+      'asks', case when g.admin_id = a then (select coalesce(json_agg(x order by x.at), '[]') from (
+        select p.id, p.name, c.name "by", 'player' kind, gp.at from group_players gp join players p on p.id = gp.player_id left join accounts c on c.id = p.account_id where gp.group_id = g.id and gp.pending
+        union all select v.id, v.name, null, 'phone', v.at from group_phones v where v.group_id = g.id and v.pending) x) end,
+      'seats', case when g.admin_id = a then (select coalesce(json_agg(json_build_object('id', v.id, 'name', v.name) order by v.at), '[]') from group_phones v where v.group_id = g.id and not v.pending) end
+      ) order by lower(g.name))
+      from groups g join accounts b on b.id = g.admin_id left join group_phones m on m.group_id = g.id and m.key_hash = ph where g.id in (select groups_of(a, ph))), '[]'),
+    'waiting', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name, 'by', b.name) order by lower(g.name)) from groups g join accounts b on b.id = g.admin_id
+      where g.id not in (select groups_of(a, ph)) and (exists (select 1 from group_phones v where v.group_id = g.id and v.key_hash = ph) or exists (select 1 from group_players gp join players p on p.id = gp.player_id where gp.group_id = g.id and p.account_id = a))), '[]'),
+    'guests', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'until', g.until)) from guests g join players p on p.id = g.player_id where g.key_hash = ph and g.until > now()), '[]'),
+    'gives', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'to', b.name)) from codes c join players p on p.id = c.player_id join accounts b on b.id = c.claimed_by where p.account_id = a and c.kind = 'give' and c.expires_at > now()), '[]'));
 end $$;
 
 -- Feedback (Settings → Feedback mode, long press anywhere). No login: a random id per app install (device) owns its threads.
@@ -415,22 +717,9 @@ language sql security definer set search_path = public as $$
     from feedback f where f.device = p_device) t;
 $$;
 
--- One row the app reads at start. min_build: older apps must update. latest_build: older apps get a hint.
-create table if not exists app_config (
-  id int primary key default 1 check (id = 1),
-  min_build int not null default 0,
-  latest_build int not null default 0,
-  message text
-);
-insert into app_config default values on conflict do nothing;
-alter table app_config enable row level security;
-revoke all on app_config from anon, authenticated;
-grant select on app_config to anon, authenticated;
-drop policy if exists app_config_read on app_config;
-create policy app_config_read on app_config for select using (true);
-
 -- The helpers stay inside; everything the app calls is open and checks its key, token or password itself.
-revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass from public, anon, authenticated, service_role;
+revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, playable, phone_hash, admin_of, new_code, open_code from public, anon, authenticated, service_role;
 grant execute on function register_account, login_account, recover_account, change_password, new_recovery, delete_account, account_info, remove_device, link_start, link_claim, link_answer, create_player, set_player_password,
-  register_player, login_player, save_results, reset_results, delete_player, delete_game, send_feedback, reply_feedback, my_feedback to anon, authenticated;
+  register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_code, group_join, group_accept, group_remove, group_admin, group_delete,
+  give_start, give_claim, give_answer, guest_start, guest_claim, guest_end, play_info, send_feedback, reply_feedback, my_feedback to anon, authenticated;
 notify pgrst, 'reload schema';

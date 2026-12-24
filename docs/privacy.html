@@ -5,7 +5,7 @@
 <title>Madhouse Darts – Privacy policy</title>
 <link rel="stylesheet" href="style.css">
 <h1>Privacy policy</h1>
-<p class="mute">Madhouse Darts · last updated 23 December 2026</p>
+<p class="mute">Madhouse Darts · last updated 24 December 2026</p>
 
 <h2>Who is responsible</h2>
 <p>Stephan Geisser, sgeisser.apps@gmail.com</p>
@@ -19,6 +19,9 @@
 <p><b>Cloud profiles (optional):</b> an account manages one or more player profiles, also for people without the app: ask
   them first. For each profile the app stores online: the player name, a password in hashed form if one was set, and the results and statistics of your games (game type,
   date and time, scores, names of the other players in that game).</p>
+<p><b>Groups (optional):</b> for each group the app stores online: its name, its admin, its players and when they joined,
+  and for phones that only play in it their name (the model) and a random key in hashed form. If you play on someone
+  else's phone as a guest, the app stores for how long that phone may use your player.</p>
 <p><b>Feedback (optional):</b> if you switch on Feedback mode and send feedback, the app stores online: your text, the
   type (bug, idea, other), the player name you picked (or none), where in the app you pressed, the app version and screen
   size, and a random number that identifies this installation so you can read the replies. Feedback is only readable by
@@ -31,8 +34,10 @@
 </p>
 
 <h2>Who can see it</h2>
-<p>Player names and game statistics of cloud profiles are not secret: they can be read by anyone using the app. Choose a
-  nickname if you do not want your real name to appear. Passwords are never shown to anyone.</p>
+<p>Player names, ratings and game statistics of a cloud profile can be read by the account that manages it, by everyone in
+  its groups, by phones that loaded it with its password, for a day by a phone it plays on as a guest, and, for a single
+  game, by everyone who played in that game. Members of a group also see the account name of whoever manages a player.
+  Choose a nickname if you do not want your real name to appear. Passwords are never shown to anyone.</p>
 
 <h2>Where it is kept</h2>
 <p>Cloud profiles and feedback are stored in a database hosted by Supabase (supabase.com), which processes the data on our behalf.
@@ -47,6 +52,7 @@
       href="delete.html">deletion page</a>;</li>
   <li>delete one cloud profile with all its results: Players → tap the name → Manage profile → Delete cloud profile, or on the <a
       href="delete.html">deletion page</a> without the app;</li>
+  <li>leave a group: Players → the group → Group page → Leave group;</li>
   <li>switch Cloud sync off in Settings, or remove the app, to delete what is stored on the device.</li>
 </ul>
 

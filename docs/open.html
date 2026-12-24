@@ -5,10 +5,11 @@
 <p class="mute">No Madhouse on this phone yet? <a href="https://github.com/sgeisser1/madhouse-darts/releases/latest/download/Madhouse.apk">Download the app</a> (Android), install it, then scan the code again.</p>
 <script>
 // The code stands behind the #, so it is never sent to a server. Android opens the app only after a tap.
-const m = /^#link=([A-Z0-9]{20})$/.exec(location.hash);
+const TEXT = {link: 'Move your Madhouse account and profiles to this phone.', group: 'You are invited to a group in Madhouse.', give: 'Take over your player in Madhouse.', guest: 'Someone wants to play on this phone as a guest.'};
+const m = /^#(link|group|give|guest)=([A-Z0-9]{20})$/.exec(location.hash);
 if (m) {
-  document.getElementById('msg').textContent = 'Move your Madhouse account and profiles to this phone.';
-  document.getElementById('open').href = `intent://link/${m[1]}#Intent;scheme=madhouse;package=app.madhouse.darts;end`;
+  document.getElementById('msg').textContent = TEXT[m[1]];
+  document.getElementById('open').href = `intent://${m[1]}/${m[2]}#Intent;scheme=madhouse;package=app.madhouse.darts;end`;
   document.getElementById('go').hidden = false;
 }
 </script>

@@ -5,18 +5,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | tail -1)}; POSTGREST=${POSTGREST:-postgrest}
 D=$(mktemp -d); W=(); [ "$(id -u)" = 0 ] && { chown nobody "$D"; W=(setpriv --reuid=nobody --regid=nogroup --clear-groups); }
-cleanup() { [ -n "${API:-}" ] && kill "$API" 2>/dev/null; "${W[@]}" "$PGBIN/pg_ctl" -D "$D/db" -m immediate stop >/dev/null 2>&1; rm -rf "$D"; }; trap cleanup EXIT
+cleanup() { kill ${API:-} 2>/dev/null || true; "${W[@]}" "$PGBIN/pg_ctl" -D "$D/db" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$D"; }; trap cleanup EXIT
 "${W[@]}" "$PGBIN/initdb" -D "$D/db" -U postgres -A trust >/dev/null
 "${W[@]}" "$PGBIN/pg_ctl" -D "$D/db" -o "-p 5499 -k $D -c listen_addresses=127.0.0.1" -l "$D/log" -w start >/dev/null
 Q() { psql -h 127.0.0.1 -p 5499 -U postgres -qAt -v ON_ERROR_STOP=1 "$@"; }
 Q -c "create schema extensions; create role anon; create role authenticated; create role service_role bypassrls; alter default privileges in schema public grant all on tables to anon, authenticated, service_role; alter default privileges in schema public grant execute on functions to anon, authenticated, service_role; grant usage on schema public, extensions to anon, authenticated, service_role"
 OLDP="insert into players (id, name, pass_hash) values ('00000000-0000-4000-8000-000000000001', 'Old', extensions.crypt('pass1', extensions.gen_salt('bf')))"
 [ -n "${OLD:-}" ] && { git show "$OLD:supabase/schema.sql" | Q -f - 2>/dev/null; Q -c "$OLDP"; }   # OLD=<commit>: upgrade from that schema, with a player in it
-for i in 1 2; do Q -1 -f supabase/schema.sql 2>/dev/null; done   # has to run any number of times
+for i in 1 2; do Q -1 -f supabase/schema.sql 2> >(grep -v NOTICE >&2); done   # has to run any number of times
 [ -n "${OLD:-}" ] || Q -c "$OLDP"
 Q -c "insert into invites (code, uses, expires_at) values ('GOODCODE', 2, now() + interval '1 day'), ('ACCOUNTS', 3, now() + interval '1 day'), ('OVERDUE2', 5, now() - interval '1 day')"
 PGRST_DB_URI="postgres://postgres@127.0.0.1:5499/postgres" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_SERVER_PORT=5498 "$POSTGREST" >"$D/api" 2>&1 & API=$!
 for i in $(seq 100); do [ "$(curl -s -o /dev/null -w "%{http_code}" 127.0.0.1:5498/)" = 200 ] && break; sleep .1; done
+trap 'echo "FAIL in line $LINENO"' ERR
 n=0; ok() { local out; out=$(curl -s -w ' %{http_code}' -H 'Content-Type: application/json' ${3:+-d "$3"} "127.0.0.1:5498/$2"); [[ $out == *$4* ]] || { echo "FAIL $1: $out"; exit 1; }; n=$((n + 1)); }
 reg() { echo "{\"p_id\": \"$(cat /proc/sys/kernel/random/uuid)\", \"p_name\": \"$1\", \"p_pass\": \"secret\"${2:+, \"p_code\": \"$2\"}}"; }
 log() { echo "{\"p_name\": \"$1\", \"p_pass\": \"$2\"}"; }
@@ -110,4 +111,104 @@ ok 'delete, wrong password' rpc/delete_account "{\"p_key\": \"$P\", \"p_pass\": 
 ok 'delete account'         rpc/delete_account "{\"p_key\": \"$P\", \"p_pass\": \"thirdsecret\"}" '"ok"'
 count 'profiles gone'       "select count(*) from players where name in ('Old', 'New')" 0
 count 'others stay'         "select count(*) from accounts" 1
+# groups: K2 (Other) runs one, KM (Mate) joins with a player, a tablet only plays, X is a stranger
+Q -c "insert into invites (code, uses, expires_at) values ('GROUPS22', 1, now() + interval '1 day'); update accounts set founder = true where name = 'Other'"
+KM=$(get key register_account "$(sed 's/Boss/Mate/; s/accounts/groups22/' <<<"$A")")
+for t in groups group_players group_phones guests codes; do ok "$t locked" "$t?select=*" '' 'permission denied'; done
+for f in 'playable {"a":null,"ph":"x"}' 'groups_of {"a":null,"ph":"x"}' 'new_code {"p_kind":"guest","p_group":null,"p_player":null,"p_uses":1,"p_for":"1 day"}' 'open_code {"p_code":"x","p_kind":null}' 'admin_of {"p_key":"x","p_group":null}'; do ok "helper ${f%% *} hidden" "rpc/${f%% *}" "${f#* }" 'permission denied'; done
+PA=00000000-0000-4000-8000-0000000000a1; PB=00000000-0000-4000-8000-0000000000b1; PC=00000000-0000-4000-8000-0000000000c1; TAB=tablet-tablet-tablet-tablet-tablet-1; X=strangestrangestrangestrangestrange; JAN=janjanjanjanjanjanjanjanjanjanjanjanjan
+ok 'Ada'  rpc/create_player "{\"p_key\": \"$K2\", \"p_id\": \"$PA\", \"p_name\": \"Ada\"}" '"Ada"'
+ok 'Bob'  rpc/create_player "{\"p_key\": \"$KM\", \"p_id\": \"$PB\", \"p_name\": \"Bob\"}" '"Bob"'
+ok 'Cleo' rpc/create_player "{\"p_key\": \"$KM\", \"p_id\": \"$PC\", \"p_name\": \"Cleo\"}" '"Cleo"'
+for x in "$PA $K2 1" "$PB $KM 2" "$PC $KM 3"; do set -- $x; ok "game $3" rpc/save_results "{\"p_rows\": [$(row "${G/%0a/1$3}" $1)], \"p_key\": \"$2\"}" ' 204'; done
+sees() {   # sees <name> <who> <more> <players whose rows come back>
+  local a r; a=$(curl -s -H 'Content-Type: application/json' -d "{\"p_ids\": [\"$PA\", \"$PB\", \"$PC\"]${3:-}, $2}" 127.0.0.1:5498/rpc/load_results); [[ $a == \[* ]] || { echo "FAIL $1: $a"; exit 1; }
+  r=$({ grep -oP '"player_id": ?"\K[^"]+' <<<"$a" || true; } | sed "s/$PA/A/; s/$PB/B/; s/$PC/C/" | sort | tr -d '\n'); [ "$r" = "$4" ] || { echo "FAIL $1: sees '$r', not '$4'"; exit 1; }; n=$((n + 1))
+}
+sees 'only own'       "\"p_key\": \"$K2\"" '' A
+sees 'stranger'       "\"p_phone\": \"$X\"" '' ''
+sees 'nobody'         '"p_off": 0' '' ''
+sees 'wrong token'    '"p_off": 0' ", \"p_tokens\": {\"$PA\": \"$PB\"}" ''
+sees 'token'          '"p_off": 0' ", \"p_tokens\": {\"$PA\": \"$(Q -c "select token from players where id = '$PA'")\"}" A
+ok 'not a founder'    rpc/group_create "{\"p_key\": \"$KM\", \"p_name\": \"Club\"}" 'cannot start groups'
+GR=$(curl -s -H 'Content-Type: application/json' -d "{\"p_key\": \"$K2\", \"p_name\": \"Office\"}" 127.0.0.1:5498/rpc/group_create | tr -d '"')
+ok 'code: admin only' rpc/group_code "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_new\": false}" 'Only the admin'
+C=$(get code group_code "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_new\": false}")
+ok 'same code again'  rpc/group_code "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_new\": false}" "$C"
+ok 'what is it'       rpc/code_info "{\"p_code\": \"$C\"}" '"Office"'
+ok 'wrong code'       rpc/code_info '{"p_code": "ABCD"}' 'too old'
+join() { echo "{\"p_code\": $1, \"p_group\": $2, \"p_players\": [$3], \"p_key\": $4, \"p_phone\": \"$5\", \"p_device\": \"Tab\"}"; }
+ok 'admin adds'       rpc/group_join "$(join null "\"$GR\"" "\"$PA\"" "\"$K2\"" $X)" '"Office"'
+ok 'without a code'   rpc/group_join "$(join null "\"$GR\"" "\"$PB\"" "\"$KM\"" $JAN)" 'not in this group'
+ok 'foreign player'   rpc/group_join "$(join "\"$C\"" null "\"$PA\"" "\"$KM\"" $JAN)" 'only add players you manage'
+ok 'ask'              rpc/group_join "$(join "\"$C\"" null "\"$PB\"" "\"$KM\"" $JAN)" '"Office"'
+sees 'waiting: no'    "\"p_key\": \"$KM\"" '' BC
+sees 'admin: not yet' "\"p_key\": \"$K2\"" '' A
+ok 'shown as waiting' rpc/play_info "{\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" '"waiting" : [{"id"'
+ok 'admin is asked'   rpc/play_info "{\"p_key\": \"$K2\", \"p_phone\": null}" '"name":"Bob","by":"Mate","kind":"player"'
+ok 'no self-accept'   rpc/group_accept "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_id\": \"$PB\"}" 'Only the admin'
+ok 'accept'           rpc/group_accept "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_id\": \"$PB\"}" ' 204'
+sees 'member'         "\"p_key\": \"$KM\"" '' ABC
+sees 'admin: not Cleo' "\"p_key\": \"$K2\"" '' AB
+ok 'member plays'     rpc/save_results "{\"p_rows\": [$(row "${G/%0a/21}" $PA), $(row "${G/%0a/21}" $PB)], \"p_key\": \"$KM\"}" ' 204'
+count 'both rows'     "select count(*) from results where game_id = '${G/%0a/21}'" 2
+ok 'member: no reset' rpc/reset_results "{\"p_id\": \"$PA\", \"p_key\": \"$KM\"}" 'Only the account'
+ok 'tablet asks'      rpc/group_join "$(join "\"$C\"" null '' null $TAB)" '"Office"'
+sees 'tablet waits'   "\"p_phone\": \"$TAB\"" '' ''
+ok 'accept tablet'    rpc/group_accept "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_id\": \"$(Q -c 'select id from group_phones')\"}" ' 204'
+sees 'tablet sees'    "\"p_phone\": \"$TAB\"" '' AABB
+ok 'tablet plays'     rpc/save_results "{\"p_rows\": [$(row "${G/%0a/22}" $PA), $(row "${G/%0a/22}" $PC)], \"p_phone\": \"$TAB\"}" ' 204'
+count 'group only'    "select count(*) from results where game_id = '${G/%0a/22}'" 1
+ok 'tablet deletes'   rpc/delete_game "{\"p_game\": \"${G/%0a/22}\", \"p_id\": \"$PA\", \"p_phone\": \"$TAB\"}" ' 204'
+ok 'stranger: no'     rpc/delete_game "{\"p_game\": \"${G/%0a/21}\", \"p_id\": \"$PA\", \"p_phone\": \"$X\"}" 'Not your match'
+ok 'tablet sees no asks' rpc/play_info "{\"p_key\": null, \"p_phone\": \"$TAB\"}" '"asks" : null, "seats" : null'
+ok 'member no kick'   rpc/group_remove "{\"p_group\": \"$GR\", \"p_ids\": [\"$PA\"], \"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" ' 204'
+count 'Ada stays'     "select count(*) from group_players where player_id = '$PA'" 1
+ok 'admin may not go' rpc/group_remove "{\"p_group\": \"$GR\", \"p_ids\": null, \"p_key\": \"$K2\", \"p_phone\": null}" 'someone else the admin'
+ok 'delete: no'       rpc/group_delete "{\"p_key\": \"$KM\", \"p_group\": \"$GR\"}" 'Only the admin'
+# a group code invites to an account
+ok 'account by code'  rpc/register_account "$(sed "s/Boss/Newbie/; s/accounts/$C/" <<<"$A")" '"recovery"'
+C2=$(get code group_code "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_new\": true}")
+ok 'old code dead'    rpc/code_info "{\"p_code\": \"$C\"}" 'too old'
+ok 'not for old way'  rpc/register_player "$(reg Nope "$C2")" 'not valid'
+# guest: Cleo on a phone that knows nobody
+gu() { get code guest_start "{\"p_key\": \"$KM\", \"p_player\": \"$PC\"}"; }
+ok 'guest: own only'  rpc/guest_start "{\"p_key\": \"$K2\", \"p_player\": \"$PC\"}" 'Only the account'
+C=$(gu); ok 'guest'   rpc/guest_claim "{\"p_code\": \"$C\", \"p_phone\": \"$X\"}" '"Cleo"'
+ok 'guest code once'  rpc/guest_claim "{\"p_code\": \"$C\", \"p_phone\": \"$TAB\"}" 'used up'
+ok 'guest needs key'  rpc/guest_claim "{\"p_code\": \"$(gu)\", \"p_phone\": null}" 'no key'
+sees 'guest seen'     "\"p_phone\": \"$X\"" '' C
+ok 'guest: no invite' rpc/register_account "$(sed "s/Boss/Bad/; s/accounts/$(gu)/" <<<"$A")" 'not valid'
+Q -c "update guests set until = '2026-12-23T12:00:00Z'"; Q -c "update guests set until = now() - interval '1 hour'"
+sees 'day is over'    "\"p_phone\": \"$X\"" '' ''
+late() { row "$1" $PC | sed "s/2026-12-23T10:00:00Z/$2/"; }
+ok 'late upload'      rpc/save_results "{\"p_rows\": [$(late "${G/%0a/31}" "$(date -u -d '-2 hours' +%FT%TZ)"), $(late "${G/%0a/32}" "$(date -u +%FT%TZ)")], \"p_phone\": \"$X\"}" ' 204'
+count 'in time only'  "select count(*) from results where game_id in ('${G/%0a/31}', '${G/%0a/32}')" 1
+ok 'short phone key'  rpc/guest_claim "{\"p_code\": \"x\", \"p_phone\": \"short\"}" 'too old'
+# hand over Bob to the admin
+ok 'give: own only'   rpc/give_start "{\"p_key\": \"$K2\", \"p_player\": \"$PB\"}" 'Only the account'
+C=$(get code give_start "{\"p_key\": \"$KM\", \"p_player\": \"$PB\"}")
+ok 'not to oneself'   rpc/give_claim "{\"p_key\": \"$KM\", \"p_code\": \"$C\"}" 'manage this player already'
+ok 'claim'            rpc/give_claim "{\"p_key\": \"$K2\", \"p_code\": \"$C\"}" ' 204'
+ok 'claimed once'     rpc/give_claim "{\"p_key\": \"$K2\", \"p_code\": \"$C\"}" 'used up'
+ok 'not before yes'   rpc/reset_results "{\"p_id\": \"$PB\", \"p_key\": \"$K2\"}" 'Only the account'
+ok 'claimer: no yes'  rpc/give_answer "{\"p_key\": \"$K2\", \"p_player\": \"$PB\", \"p_ok\": true}" 'Only the account'
+ok 'manager is asked' rpc/play_info "{\"p_key\": \"$KM\", \"p_phone\": null}" '"to" : "Other"'
+ok 'yes'              rpc/give_answer "{\"p_key\": \"$KM\", \"p_player\": \"$PB\", \"p_ok\": true}" ' 204'
+ok 'old one is out'   rpc/reset_results "{\"p_id\": \"$PB\", \"p_key\": \"$KM\"}" 'Only the account'
+sees 'left with Bob'  "\"p_key\": \"$KM\"" '' CC
+C=$(get code give_start "{\"p_key\": \"$K2\", \"p_player\": \"$PB\"}"); KN=$(get key register_account "$(sed "s/Boss/Bobby/; s/accounts/$C/" <<<"$A")")
+ok 'invited by it'    rpc/give_claim "{\"p_key\": \"$KN\", \"p_code\": \"$C\"}" ' 204'
+ok 'yes again'        rpc/give_answer "{\"p_key\": \"$K2\", \"p_player\": \"$PB\", \"p_ok\": true}" ' 204'
+ok 'pass on admin'    rpc/group_admin "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_player\": \"$PB\"}" ' 204'
+ok 'admin no more'    rpc/group_delete "{\"p_key\": \"$K2\", \"p_group\": \"$GR\"}" 'Only the admin'
+ok 'admin leaves'     rpc/delete_account "{\"p_key\": \"$KN\", \"p_pass\": \"longsecret\"}" '"ok"'
+count 'group lives on' "select a.name from groups g join accounts a on a.id = g.admin_id" Other
+ok 'delete group'     rpc/group_delete "{\"p_key\": \"$K2\", \"p_group\": \"$GR\"}" ' 204'
+sees 'tablet is out'  "\"p_phone\": \"$TAB\"" '' ''
+# older apps: read the table until min_build is 65, then an error and never an empty list
+ok 'old app reads'    'results?select=game_id&limit=1' '' '"game_id"'
+Q -c "set role service_role; update app_config set min_build = 65"
+ok 'old app must update' 'results?select=game_id&limit=1' '' 'Please update the app'
+ok 'for one player too' "results?select=*&player_id=in.($PC)&order=played_at,game_id" '' 'Please update the app'
 echo "DB OK ($n checks)"

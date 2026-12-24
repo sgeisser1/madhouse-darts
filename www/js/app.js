@@ -67,6 +67,9 @@ const ICON = {
   up: svg('<path d="m6 15 6-6 6 6"/>'), down: svg('<path d="m6 9 6 6 6-6"/>'), x: svg('<path d="M6 6l12 12M18 6 6 18"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'),
   chat: svg('<path d="M4 5h16v11H9l-5 4z"/>'),
   phone: svg('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  group: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.5M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/>'),
+  qr: svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>'),
+  give: svg('<circle cx="8" cy="8" r="3.5"/><path d="M2 20a6 6 0 0 1 11-3.300M14 12h7m-3-3 3 3-3 3"/>'),
   inbox: svg('<path d="M4 13 7 5h10l3 8v6H4ZM4 13h5a3 3 0 0 0 6 0h5"/>'),
   get: svg('<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
@@ -230,7 +233,10 @@ const gauge = r => `<u class="gauge l${E.level(r)}"><s style="width:${Math.round
 const toNext = r => E.level(r) === 10 ? 'top level' : `${E.progress(r)[1]} to level ${E.level(r) + 1}`;
 const ladder = rs => `<h3>Levels</h3><div class="ladder">${Array.from({length: 10}, (_, i) => `<span class="${rs.some(r => r != null && E.level(r) === i + 1) ? 'here' : ''}"><i class="lvl l${i + 1}">${i + 1}</i>${i ? 850 + 50 * i : 0}</span>`).join('')}</div>`;
 const played = gs => gs.map(g => `<li>${SPORT[g.k][1]()}<span>${g.name}${g.won ? ' <em>won</em>' : ''}<small>${date(g.at)} · ${g.sub}</small></span><b class="${g.d >= 0 ? 'up' : 'down'}">${g.d >= 0 ? '+' : '−'}${Math.abs(Math.round(g.d))}</b></li>`).join('');
-const cardHead = p => `<h2>${esc(p.name)}<small>${isCloud(p) ? 'Cloud profile' : 'This device only'}</small></h2>`;
+const cardHead = p => `<h2>${esc(p.name)}<small>${status(p)}</small></h2>`;
+// Where a player belongs: "You manage · Office", "Guest until 21:30"
+const status = p => [p.mine && 'You manage', ...db.play.groups.filter(g => g.players.some(x => x.id === p.id && !x.wait)).map(g => esc(g.name)), p.guest && `Guest until ${clock(p.guest)}`].filter(Boolean).join(' · ') || (isCloud(p) ? 'Cloud profile' : 'This device only');
+const clock = at => new Date(at).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
 
 // ---------- views
 const modeList = training => Object.entries(MODES).filter(([, m]) => !m.training === !training && !m.hidden).map(([k, m]) => `<button class="mode" style="--c:var(--${TINT[k]})" data-act="setup" data-mode="${k}"><i>${ICON[k]}</i><span><b>${m.name}</b><small>${m.desc}</small></span>${ICON.next}</button>`).join('');
@@ -251,10 +257,15 @@ function eloUpdate(g) {
 const inbox = () => {
   const u = U.offer();
   return [...(u ? [{act: 'update', icon: ICON.get, title: `Build ${u.build} available`, text: 'Tap to see what is new'}] : []),
+    ...db.play.groups.flatMap(g => (g.asks || []).map(a => ({yes: 'gyes', no: 'gno', group: g.id, id: a.id, icon: a.kind === 'phone' ? ICON.phone : ICON.group, ...askText(a, g)}))),
+    ...db.play.gives.map(p => ({yes: 'giveyes', no: 'giveno', id: p.id, icon: ICON.give, title: `${esc(p.to)} takes over ${esc(p.name)}`, text: 'You no longer manage this player after that'})),
     ...(fb.list || []).filter(t => unread(t) > 0).map(t => ({act: 'fbthread', id: t.id, icon: ICON.chat, title: 'Reply to your feedback', text: esc(t.text.length > 50 ? t.text.slice(0, 50) + '…' : t.text)}))];
 };
-const letter = (m, end) => `<button type="button" class="mode mail" data-act="${m.act}" data-id="${m.id || ''}"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span>${end}</button>`;
-const upd = () => U.loud() ? `<div class="loud">${letter(inbox()[0], '')}<button class="ghost" data-act="updx" aria-label="Close">${ICON.x}</button></div>` : '';
+const askText = (a, g) => a.kind === 'phone' ? {title: `${esc(a.name)} wants to play in ${esc(g.name)}`, text: `A phone that only plays · ${ago(a.at)}`} : {title: `${esc(a.name)} wants to join ${esc(g.name)}`, text: `${a.by ? `Managed by ${esc(a.by)} · ` : ''}${ago(a.at)}`};
+const ago = at => { const m = Math.round((Date.now() - new Date(at)) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : date(at); };
+const ask = m => `<div class="req"><div class="t"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span></div><div class="row">${[['no', 'Decline'], ['yes', 'Accept']].map(([k, l]) => `<button type="button" class="${k}" data-act="${m[k]}" data-id="${m.id}" data-g="${m.group || ''}">${l}</button>`).join('')}</div></div>`;
+const letter = (m, end) => m.yes ? ask(m) : `<button type="button" class="mode mail" data-act="${m.act}" data-id="${m.id || ''}"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span>${end}</button>`;
+const upd = () => U.loud() ? `<div class="loud">${letter(inbox().find(m => m.act === 'update'), '')}<button class="ghost" data-act="updx" aria-label="Close">${ICON.x}</button></div>` : '';
 const codeField = () => `<input name="code" value="${esc(db.settings.invite || '')}" placeholder="Invite code" maxlength="20" autocomplete="off" autocapitalize="characters">`;
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -366,14 +377,36 @@ const VIEWS = {
       ${off ? '<p class="mute">Cloud sync is off: switch it on in Settings → General.</p>' : ''}</main>${nav('settings')}`;
   },
 
-  players: () => `${bar('Players')}<main>
-    <div class="row"><button class="primary" data-act="newp">${ICON.plus}Create player</button><button data-act="loadp" ${cloud() ? '' : 'disabled'}>Load player</button></div>
+  players() {
+    const gs = db.play.groups, g = gs.find(x => x.id === grp), all = {darts: E.ratings(E.games(db.results)), kicker: K.ratings(K.matches(db.results))}, off = cloud() ? '' : 'disabled';
+    return `${bar('Players')}<main>
+    ${gs.length || db.account?.founder ? `<div class="chips"><button class="${g ? '' : 'on'}" data-act="grp" data-id="">All</button>${gs.map(x => `<button class="${x === g ? 'on' : ''}" data-act="grp" data-id="${x.id}">${esc(x.name)}</button>`).join('')}${db.account?.founder ? `<button data-act="gnew" ${off}>${ICON.plus}Group</button>` : ''}</div>` : ''}
+    <div class="row">${g ? `<button data-act="go2" data-v="group,${g.id}">${ICON.group}Group page</button>${g.admin ? `<button class="primary" data-act="ginvite" data-id="${g.id}" ${off}>${ICON.qr}Invite</button>` : ''}`
+      : `<button class="primary" data-act="newp">${ICON.plus}New player</button><button data-act="code" ${off}>${ICON.qr}Use a code</button>`}</div>
+    ${db.play.waiting.map(w => `<p class="mute wait">Waiting for ${esc(w.by)} to let you into ${esc(w.name)}. <a class="quiet" data-act="gcancel" data-id="${w.id}">Cancel</a></p>`).join('')}
     ${cloud() ? '' : '<p class="mute">Cloud sync is off: new players stay on this device and results wait here until you switch it back on in Settings.</p>'}
-    <ul class="list">${(all => db.players.map(p => {
+    <ul class="list">${db.players.filter(p => !g || g.players.some(x => x.id === p.id && !x.wait)).map(p => {
       const wait = isCloud(p) ? db.results.filter(r => r.player_id === p.id && !r.synced).length : 0;
-      return `<li data-act="pmenu" data-id="${p.id}"><span>${esc(p.name)}<small>${wait ? `${wait} not synced` : isCloud(p) ? 'Cloud profile' : 'This device only'}</small></span>${Object.keys(SPORT).map(k => { const r = all[k].R[p.id]; return `<div class="pill ${r == null ? 'off' : ''}">${SPORT[k][1]()}${r == null ? '<b>–</b>' : `${E.badge(r)}<b>${Math.round(r)}</b>`}</div>`; }).join('')}</li>`;
-    }).join(''))({darts: E.ratings(E.games(db.results)), kicker: K.ratings(K.matches(db.results))})}</ul>
-    </main>${nav('players')}`,
+      return `<li data-act="pmenu" data-id="${p.id}"><span>${esc(p.name)}<small>${wait ? `${wait} not synced` : status(p)}</small></span>${Object.keys(SPORT).map(k => { const r = all[k].R[p.id]; return `<div class="pill ${r == null ? 'off' : ''}">${SPORT[k][1]()}${r == null ? '<b>–</b>' : `${E.badge(r)}<b>${Math.round(r)}</b>`}</div>`; }).join('')}</li>`;
+    }).join('')}</ul>
+    </main>${nav('players')}`;
+  },
+
+  group(id) {
+    const g = db.play.groups.find(x => x.id === id), off = cloud() ? '' : 'disabled';
+    if (!g) return VIEWS.players();
+    const own = g.players.some(p => p.mine), more = db.players.some(p => (p.mine || !isCloud(p)) && !g.players.some(x => x.id === p.id));
+    return `${bar(esc(g.name), 'players')}<main><div class="who"><small>${plural(g.players.filter(p => !p.wait).length, 'player')} on ${plural(g.phones, 'phone')} · ${g.admin ? 'you are the admin' : `admin: ${esc(g.by)}`}</small></div>
+      ${g.admin ? `<button class="primary" data-act="ginvite" data-id="${id}" ${off}>${ICON.qr}Invite to this group</button>${inbox().filter(m => m.group === id).map(ask).join('')}` : ''}
+      <h2 class="sec">${ICON.players}Players</h2>${g.players.length ? `<ul class="list">${g.players.map(p => `<li data-act="gmem" data-g="${id}" data-id="${p.id}"><span>${esc(p.name)}<small>${p.wait ? `Waiting for ${esc(g.by)}` : p.mine ? 'You manage' : p.by ? `Managed by ${esc(p.by)}` : 'Nobody manages this player'}</small></span>${ICON.next}</li>`).join('')}</ul>` : '<small>Nobody yet. Add your players or invite others.</small>'}
+      ${db.account && more ? `<button data-act="gadd" data-id="${id}" ${off}>${ICON.plus}Add my players</button>` : ''}
+      ${g.seats?.length ? `<h2 class="sec">${ICON.phone}Phones that only play</h2><ul class="list">${g.seats.map(v => `<li><span>${esc(v.name)}</span><button data-act="gkick" data-g="${id}" data-id="${v.id}" data-n="${esc(v.name)}" ${off}>Remove</button></li>`).join('')}</ul>` : ''}
+      <button class="danger" data-act="${g.admin ? 'gdel' : 'gleave'}" data-id="${id}" ${off}>${g.admin ? 'Delete group' : 'Leave group'}</button>
+      ${g.admin ? '<small>To pass on the admin role, tap a player.</small>' : own ? '' : '<small>This phone only plays in this group.</small>'}</main>${nav('players')}`;
+  },
+
+  // What accounts, groups, hand-overs and guests are: a picture and three short lines each.
+  help: () => `${bar('How it works', 'settings')}<main>${HELP.map(([title, pic, what, how, why]) => `<section class="how"><h2>${title}</h2><svg class="pic" viewBox="0 0 320 110">${pic}</svg><p>${what}</p><p><b>How</b>${how}</p><p><b>Why</b>${why}</p></section>`).join('')}</main>${nav('settings')}`,
 
   records: () => `${bar('Records', '', 1)}<main>${kick() ? K.records() : records(db.players.map(p => ({id: p.id, name: esc(p.name)})), db.results, r => MODES[r.mode] && !MODES[r.mode].training)}</main>${nav('records')}`,
 
@@ -430,8 +463,9 @@ const VIEWS = {
     if (SETPAGE[page]) return `${bar(cap(page), 'settings')}<main>${SETPAGE[page]()}</main>${nav('settings')}`;
     const row = (v, icon, title, text, tag = '') => `<li data-act="go2" data-v="${v}"><i>${icon}</i><span>${title}<small>${text}</small></span>${tag && `<em class="tag">${tag}</em>`}${ICON.next}</li>`;
     return `${bar('Settings')}<main><ul class="list menu">
-    ${row('settings,inbox', ICON.inbox, 'Inbox', n ? 'New builds and replies to your feedback' : 'Nothing new', n ? `${n} new` : '')}
+    ${row('settings,inbox', ICON.inbox, 'Inbox', n ? 'Requests, new builds and replies' : 'Nothing new', n ? `${n} new` : '')}
     ${row('account', ICON.players, 'Account', a ? `${esc(a.name)} · ${plural(a.profiles.length, 'profile')}` : 'Not signed in')}
+    ${row('help', ICON.quiz, 'How it works', 'Account, groups and guests in pictures')}
     ${row('settings,general', ICON.settings, 'General', 'Design, cloud sync')}
     ${row('settings,darts', dicon(), 'Darts', 'Game screen, quick buttons, voice, vibration')}
     ${row('settings,kicker', ICON.kicker, 'Kicker', 'Positions, goals to win')}
@@ -508,7 +542,7 @@ function sheet(form, title, body, go, cls = 'primary') {
 const bg = p => p.then(render).catch(e => toast(e.message));
 
 const ACT = {
-  go: d => go(d.v),
+  go(d) { go(d.v); if (d.v === 'players') freshen(); },
   setup: d => go('setup', d.mode),
   pick(d) { const s = db.setup.sel, i = s.indexOf(d.id); i >= 0 ? s.splice(i, 1) : s.push(d.id); save('setup'); render(); },
   move(d) { const s = db.setup.sel, i = +d.i, j = i + +d.d; [s[i], s[j]] = [s[j], s[i]]; save('setup'); render(); },
@@ -645,12 +679,15 @@ const ACT = {
       ${ladder([r])}${g.length ? `<h3>Rated games <small>${g.length}</small></h3><ul class="played all">${played(g)}</ul>` : ''}</div>`, [['Back', () => ACT.pmenu(d), 'primary wide']]);
   },
   pmanage(d) {
+    const own = db.players.find(x => x.id === d.id), by = db.play.groups.flatMap(g => g.players).find(x => x.id === d.id)?.by;
+    if (isCloud(own) && !own.mine && !own.token) return modal(`<h2>${esc(own.name)}</h2><p>${own.group ? `${by ? `Managed by ${esc(by)}. ` : ''}This player is here because of a group: ${status(own)}.` : `Plays here as a guest until ${clock(own.guest)}. The results stay with both of you.`}</p>`, [...(own.guest && !own.group ? [['End guest play', () => bg(sync().then(() => A.guestEnd(own.id))), 'wide']] : []), ['Close', null, 'wide']]);
     const p = db.players.find(x => x.id === d.id), n = new Set(db.results.filter(r => r.player_id === p.id).map(r => r.game_id)).size, off = isCloud(p) && !cloud();
-    modal(`<h2>${esc(p.name)}</h2><p>${isCloud(p) ? 'Cloud profile' : 'This device only'} · ${n} game${n === 1 ? '' : 's'} played</p><div class="stack">
+    modal(`<h2>${esc(p.name)}</h2><p>${status(p)} · ${n} game${n === 1 ? '' : 's'} played</p><div class="stack">
       ${isCloud(p) ? '' : `<button type="button" data-act="cloudify" data-id="${p.id}" ${cloud() ? '' : 'disabled'}>Save to the cloud</button>`}
+      ${p.mine ? `<button type="button" data-act="guest" data-id="${p.id}" ${off ? 'disabled' : ''}>${ICON.phone}Play as a guest elsewhere</button><button type="button" data-act="give" data-id="${p.id}" ${off ? 'disabled' : ''}>${ICON.give}Hand over to someone</button>` : ''}
       ${p.mine ? `<button type="button" data-act="ppass" data-id="${p.id}" ${off ? 'disabled' : ''}>Password for other phones</button>` : ''}
       <button type="button" data-act="resetp" data-id="${p.id}" ${n && !off ? '' : 'disabled'}>Reset statistics</button>
-      <button type="button" data-act="remove" data-id="${p.id}">Remove from this device</button>
+      ${p.group ? '' : `<button type="button" data-act="remove" data-id="${p.id}">Remove from this device</button>`}
       ${isCloud(p) ? `<button type="button" class="danger" data-act="deletep" data-id="${p.id}" ${off ? 'disabled' : ''}>Delete cloud profile</button>` : ''}</div>
       ${off ? '<p class="mute">Cloud sync is off: switch it on to reset a cloud profile.</p>' : ''}`, [['Close']]);
   },
@@ -690,8 +727,8 @@ const ACT = {
   },
 
   // ---------- account (Settings → Account)
-  acnew: () => sheet('acnew', 'Create account', `<p>One account for all the profiles you manage. By invitation only.</p>
-    <input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>${newPass()}${codeField()}
+  acnew: d => sheet('acnew', 'Create account', `<p>One account for all the profiles you manage. By invitation only.</p>
+    <input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>${newPass()}${d?.code ? `<input type="hidden" name="code" value="${esc(d.code)}"><small>The code you scanned is your invitation.</small>` : codeField()}
     <a class="quiet" data-act="acin">I have an account</a>`, 'Create'),
   acin: () => sheet('acin', 'Sign in', `<input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>
     <input name="pass" type="password" placeholder="Password" autocomplete="current-password" required>
@@ -715,9 +752,8 @@ const ACT = {
   },
   // New phone: show a QR code on the old one, scan it with the new one, say yes on the old one. Then it may stay signed in or not.
   aclink: () => bg((async () => {
-    const [code, {default: qr}] = await Promise.all([A.linkStart(), import('./qr.js')]), q = qr(0, 'M');
-    q.addData(`${SITE}open.html#link=${code}`); q.make();
-    modal(`<div class="link"><h2>Move to a new phone</h2><p>Scan this with the camera of your <b>new phone</b>. It takes over your account and all your profiles. The code works once, for 10 minutes.</p><div class="qr">${q.createSvgTag({cellSize: 4, margin: 0, scalable: true})}</div><small>Or type it on the new phone: <b>${code.match(/.{4}/g).join(' ')}</b></small></div>`, [['Close', null, 'wide']]);
+    const code = await A.linkStart(), pic = await qrPic('link', code);
+    modal(`<div class="link"><h2>Move to a new phone</h2><p>Scan this with the camera of your <b>new phone</b>. It takes over your account and all your profiles. The code works once, for 10 minutes.</p>${pic}<small>Or type it on the new phone: <b>${code.match(/.{4}/g).join(' ')}</b></small></div>`, [['Close', null, 'wide']]);
     const until = Date.now() + 6e5, open = () => dlg.open && $('.link');
     while (open() && Date.now() < until) {
       await pause(2000);
@@ -730,7 +766,100 @@ const ACT = {
   })()),
   aclinked: d => db.account ? modal(`<h2>Already signed in</h2><p>This phone uses the account ${esc(db.account.name)}. Sign out first to use another one.</p>`, [['OK']])
     : sheet('aclinked', 'Move to this phone', `<p>${d?.code ? 'This phone takes over the account and profiles of your old phone.' : 'On your old phone, tap Settings → Account → Move to a new phone. Scan the QR code with the camera of this phone, or type the code here.'}</p><input name="code" value="${esc(d?.code || '')}" placeholder="Code" maxlength="30" autocomplete="off" autocapitalize="characters" required><label class="field">Name of this phone${deviceField()}</label>`, 'Continue'),
+
+  // ---------- codes: scanned with the phone's camera (openLink) or typed here
+  code: () => sheet('code', 'Use a code', `<p>Scan the QR code on the other phone with your <b>camera app</b>. Or type the code below it here.</p><input name="code" placeholder="Code" maxlength="30" autocomplete="off" autocapitalize="characters" required>
+    <a class="quiet" data-act="loadp">Load a player with a password</a>`, 'Continue'),
+  // ---------- groups
+  grp(d) { grp = d.id; render(); },
+  gnew: () => sheet('gnew', 'New group', '<p>Everyone in a group sees its players and their statistics and can play with them. You confirm who joins.</p><input name="name" placeholder="Group name" maxlength="20" autocomplete="off" required>', 'Create'),
+  ginvite: d => bg((async () => {
+    const g = db.play.groups.find(x => x.id === d.id), code = await A.groupCode(d.id, !!d.fresh);
+    await showCode('group', code, `Invite to ${esc(g.name)}`, 'Scan this with the camera of the other phone. You confirm everyone who joins.', 'Works for 7 days.', [['New code', () => ACT.ginvite({id: d.id, fresh: 1})]]);
+    watch(async () => { await A.refreshPlay(); const m = inbox().find(m => m.group === d.id); if (m) modal(`${ask(m)}`, [['Later', null, 'ghost wide']]); return m; });
+  })()),
+  gyes(d) { dlg.close(); bg(A.groupAccept(d.g, d.id).then(sync)); },
+  gno(d) { dlg.close(); bg(A.groupRemove(d.g, [d.id])); },
+  gcancel: d => bg(A.groupRemove(d.id)),
+  gadd: d => joinSheet({id: d.id, name: db.play.groups.find(g => g.id === d.id).name}),
+  gmem(d) {
+    const g = db.play.groups.find(x => x.id === d.g), p = g.players.find(x => x.id === d.id), here = db.players.some(x => x.id === p.id);
+    if (!g.admin && !p.mine) return here && ACT.pmenu(d);
+    modal(`<h2>${esc(p.name)}</h2><p>${p.mine ? 'You manage this player.' : p.by ? `Managed by ${esc(p.by)}.` : ''}</p>`, [...(here ? [['Ratings and games', () => ACT.pmenu(d), 'wide']] : []),
+      ...(g.admin && !p.mine && p.by ? [[`Make ${esc(p.by)} the admin`, () => modal(`<h2>Make ${esc(p.by)} the admin?</h2><p>From then on ${esc(p.by)} decides who joins ${esc(g.name)}. You stay a member with your players.</p>`, [['Cancel'], ['Pass on', () => bg(A.groupAdmin(g.id, p.id)), 'primary']]), 'wide']] : []),
+      ['Take out of the group', () => ACT.gkick({g: g.id, id: p.id, n: esc(p.name)}), 'danger wide'], ['Close', null, 'ghost wide']]);
+  },
+  gkick(d) { modal(`<h2>Take out ${d.n}?</h2><p>The group no longer sees this ${db.play.groups.find(g => g.id === d.g).seats?.some(v => v.id === d.id) ? 'phone, and it no longer sees the group' : 'player. Results and rating stay'}.</p>`, [['Cancel'], ['Take out', () => bg(sync().then(() => A.groupRemove(d.g, [d.id])).then(sync)), 'danger']]); },
+  gleave(d) { const g = db.play.groups.find(x => x.id === d.id); modal(`<h2>Leave ${esc(g.name)}?</h2><p>Your players leave the group, and its players leave this phone. All results stay saved.</p>`, [['Cancel'], ['Leave', () => bg(sync().then(() => A.groupRemove(d.id)).then(() => { grp = ''; go('players'); return sync(); })), 'danger']]); },
+  gdel(d) { const g = db.play.groups.find(x => x.id === d.id); modal(`<h2>Delete ${esc(g.name)}?</h2><p>The group is gone for everyone. Players and results stay with whoever manages them.</p>`, [['Cancel'], ['Delete', () => bg(sync().then(() => A.groupDelete(d.id)).then(() => { grp = ''; go('players'); return sync(); })), 'danger']]); },
+  // ---------- hand over a profile, play as a guest
+  give: d => bg((async () => {
+    const p = db.players.find(x => x.id === d.id), code = await A.giveStart(p.id);
+    await showCode('give', code, `Hand over ${esc(p.name)}`, `Let ${esc(p.name)} scan this with the camera. From then on ${esc(p.name)} manages this player with an own account. Rating and statistics stay.`, 'Works once, for 24 hours. You confirm at the end.');
+    watch(async () => { await A.refreshPlay(); const m = inbox().find(m => m.yes === 'giveyes' && m.id === p.id); if (m) modal(ask(m), [['Later', null, 'ghost wide']]); return m; });
+  })()),
+  giveyes(d) { dlg.close(); bg(sync().then(() => A.giveAnswer(d.id, true)).then(() => { toast('Handed over'); return sync(); })); },
+  giveno(d) { dlg.close(); bg(A.giveAnswer(d.id, false)); },
+  guest: d => bg((async () => {
+    const p = db.players.find(x => x.id === d.id), code = await A.guestStart(p.id);
+    await showCode('guest', code, 'Play as a guest', `Let the other phone scan this. ${esc(p.name)} can then play there for 24 hours.`, 'That phone sees the name and results. It cannot change the profile. Scan within 10 minutes.');
+    watch(() => A.codeInfo(code).then(() => false, e => { if (!/used up/.test(e.message)) return false; dlg.close(); toast(`${p.name} can play on the other phone now`); return true; }));
+  })()),
 };
+let grp = '';   // the group picked in Players
+const qrPic = async (kind, code) => { const {default: qr} = await import('./qr.js'), q = qr(0, 'M'); q.addData(`${SITE}open.html#${kind}=${code}`); q.make(); return `<div class="qr">${q.createSvgTag({cellSize: 4, margin: 0, scalable: true})}</div>`; };
+// A QR code with its text, the code to type and a button that shares the link.
+async function showCode(kind, code, title, text, note, more = []) {
+  const pic = await qrPic(kind, code), url = `${SITE}open.html#${kind}=${code}`, again = () => showCode(kind, code, title, text, note, more);
+  const send = () => { again(); (navigator.share ? navigator.share({title: 'Madhouse', url}) : navigator.clipboard.writeText(url).then(() => toast('Link copied'))).catch(() => {}); };
+  modal(`<div class="link" data-code="${code}"><h2>${title}</h2><p>${text}</p>${pic}<small>${note}<br>Or type it there: <b>${code.match(/.{4}/g).join(' ')}</b></small></div>`, [[navigator.share ? 'Share link' : 'Copy link', send, 'wide'], ...more, ['Close', null, more.length ? '' : 'wide']]);
+}
+// While the pop-up with this code (or this waiting note) is open: look every 3 seconds, until step returns something.
+async function watch(step, until = Date.now() + 6e5) {
+  const mark = $('.link')?.dataset.code, open = () => dlg.open && $('dialog .link')?.dataset.code === mark;
+  while (open() && Date.now() < until) { await pause(3000); if (open() && await Promise.resolve().then(step).catch(() => false)) return; }
+}
+// Which of my players join? Players that are only on this phone are saved to the cloud first. The admin's own players are in at once.
+function joinSheet({code = '', id = '', name, by = ''}) {
+  const has = db.play.groups.find(g => g.id === id || g.name === name && g.by === by)?.players.map(p => p.id) || [], ps = db.players.filter(p => (p.mine || !isCloud(p)) && !has.includes(p.id));
+  const tick = (n, v, l, s, on) => `<label class="tick"><span>${l}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" name="${n}" value="${v}" ${on ? 'checked' : ''}></label>`;
+  sheet('join', code ? `Join ${esc(name)}` : `Add to ${esc(name)}`, `<p>Who should be in this group?</p><input type="hidden" name="code" value="${esc(code)}"><input type="hidden" name="gid" value="${id}"><input type="hidden" name="by" value="${esc(by)}">
+    <div class="ticks">${ps.map(p => tick('who', p.id, esc(p.name), p.mine ? '' : 'Will be saved to the cloud', ps.length === 1)).join('')}${code ? tick('only', 1, 'Only play on this phone', 'For a shared phone, no player joins', !ps.length) : ''}</div>
+    <small>The group sees the rating and all statistics of these players. You can leave at any time.</small>`, code ? 'Ask to join' : 'Add');
+}
+document.addEventListener('change', e => { const f = e.target.closest?.('[data-form=join]'); if (f && e.target.checked) f.querySelectorAll('.ticks input').forEach(x => { if (x !== e.target && (x.name === 'only') !== (e.target.name === 'only')) x.checked = false; }); });
+// A code was scanned or typed: ask the cloud what it is, then the right question.
+async function useCode(code) {
+  const c = await A.codeInfo(code), account = [['Create account', () => { after = code; ACT.acnew({code}); }, 'primary wide'], ['Sign in', () => { after = code; ACT.acin(); }, 'wide']];
+  if (c.kind === 'link') return ACT.aclinked({code});
+  if (c.kind === 'group') return db.account ? joinSheet({code, name: c.name, by: c.by})
+    : modal(`<h2>Join ${esc(c.name)}</h2><p>${esc(c.by)} invites you. With an account your own players join the group. Without one, this phone can only play with the group’s players.</p>`, [...account, ['Only play on this phone', () => bg(A.groupJoin({code, device: device()}).then(() => asked(c.name, c.by))), 'wide'], ['Cancel', null, 'ghost wide']]);
+  if (c.kind === 'give') return modal(`<h2>Take over ${esc(c.name)}?</h2><p><b>${esc(c.name)}</b> · ${plural(c.games, 'game')}</p><p>${esc(c.by || 'Somebody')} hands this player over to you. ${db.account ? `Your account ${esc(db.account.name)} will manage it.` : 'You need an account to manage it. This code is your invitation.'}</p>`,
+    db.account ? [['Cancel'], ['Take over', () => bg(A.giveClaim(code).then(() => { (db.account.want ||= []).push(c.id); save('account'); taking(c); })), 'primary']] : [...account, ['Cancel', null, 'ghost wide']]);
+  if (db.players.some(p => p.id === c.id && !p.guest)) return modal(`<h2>${esc(c.name)} is here already</h2><p>You can start playing, no code needed.</p>`, [['OK']]);
+  modal(`<h2>${esc(c.name)} plays along</h2><p>Guest on this phone for 24 hours.</p><p>Results count for both of you and reach ${esc(c.name)}’s phone by themselves.</p>`, [['Cancel'], [`Add ${esc(c.name)}`, () => bg(A.guestClaim(code).then(() => { go('players'); toast(`${c.name} is here until ${clock(Date.now() + 864e5)} tomorrow`); return sync(); })), 'primary']]);
+}
+let after = null;   // the code that led to creating an account or signing in: goes on right after
+function asked(name, by) {
+  if (!db.play.waiting.some(w => w.name === name && w.by === by)) { go('players'); toast(`You are in ${name}`); return sync(); }
+  modal(`<div class="link"><h2>Almost there</h2><p><b>${esc(by)}</b> gets a message and lets you in. You can close this: ${esc(name)} then shows up by itself.</p></div>`, [['Close', null, 'wide']]);
+  watch(async () => { await A.refreshPlay(); if (db.play.waiting.some(w => w.name === name && w.by === by)) return; dlg.close(); go('players'); toast(db.play.groups.some(g => g.name === name) ? `You are in ${name}` : `${by} said no`); await sync(); render(); return true; });
+}
+function taking(c) {
+  modal(`<div class="link"><h2>Almost there</h2><p><b>${esc(c.by)}</b> has to confirm in the app. You can close this: ${esc(c.name)} then shows up by itself.</p></div>`, [['Close', null, 'wide']]);
+  watch(async () => { await A.refreshAccount(); if (!db.account.profiles.some(p => p.id === c.id)) return; dlg.close(); go('players'); toast(`You manage ${c.name} now`); await A.refreshPlay(); await sync(); render(); return true; });
+}
+// Pictures for "How it works": phones, people and arrows.
+const HELP = (() => {
+  const man = (x, y, c = '', t = '') => `<g class="${c}"><circle cx="${x}" cy="${y}" r="8"/><path d="M${x - 14} ${y + 28}a14 14 0 0 1 28 0"/></g>${t && `<text x="${x}" y="${y + 44}">${t}</text>`}`;
+  const cell = (x, c = '', t = '') => `<rect class="${c}" x="${x}" y="8" width="52" height="82" rx="8"/>${t && `<text x="${x + 26}" y="106">${t}</text>`}`, arrow = (a, b, y = 48) => `<path class="go" d="M${a} ${y}H${b}m-7-6 7 6-7 6"/>`;
+  return [
+    ['Account', `${man(50, 34, 'me', 'You')}${arrow(84, 128)}${man(170, 34)}${man(214, 34)}${man(258, 34)}<text x="214" y="78">Your players</text>`, 'Your name and password for the players you look after.', 'Settings → Account.', 'New phone? Sign in and everything is back.'],
+    ['Group', `<rect x="78" y="6" width="164" height="78" rx="16" class="soft"/>${man(112, 30)}${man(160, 30, 'me')}${man(208, 30)}${arrow(246, 282)}${man(300, 34)}<path class="go" d="M38 48H70m-7-6 7 6-7 6"/>${man(20, 34)}<text x="160" y="104">Friends, office, club</text>`, 'People who play together. Everyone sees the same players and statistics.', 'The admin shows a QR code, you scan it with the camera, the admin says yes.', 'Every phone has all players. Nobody types in names twice.'],
+    ['Hand over', `${cell(40, '', 'Dad')}${man(66, 38, 'me')}${arrow(112, 200)}${cell(220, 'me', 'Tim')}${man(246, 38, 'me')}`, 'A player gets into the hands of the real person.', 'Players → tap the name → Manage profile → Hand over to someone.', 'Tim looks after his own player. Rating and games come along.'],
+    ['Guest', `${cell(40, '', 'Tom’s phone')}${man(66, 38, 'me')}${arrow(112, 200)}<rect x="212" y="8" width="72" height="82" rx="8"/><text x="248" y="106">Jan’s phone</text>${man(231, 38)}${man(265, 38, 'me')}<text x="156" y="38">24 h</text>`, 'You play on a friend’s phone with your own player.', 'Players → tap your name → Manage profile → Play as a guest elsewhere. Your friend scans the code.', 'The game counts for both of you. A day later you are gone from that phone.'],
+  ];
+})();
 const moved = name => modal(`<h2>${esc(name)} is ready</h2><p>Your account and profiles are on the new phone. Do you still use this one?</p>`, [['Sign out this phone', () => bg((async () => { await sync(); await A.signOut(); go('settings'); toast('Signed out'); })()), 'primary wide'], ['Keep using both', null, 'ghost wide']]);
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const newPass = () => '<input name="pass" type="password" placeholder="New password, 8+ characters" minlength="8" autocomplete="new-password" required><input name="pass2" type="password" placeholder="Repeat password" autocomplete="new-password" required>';
@@ -739,17 +868,17 @@ const same = f => { if (f.pass.value !== f.pass2.value) throw Error('The two pas
 const device = () => /Android [\d.]+; (?!K\))([^;)]+?)(?: Build|\))/.exec(navigator.userAgent)?.[1] || (/Android/.test(navigator.userAgent) ? 'Android phone' : 'Browser');
 const deviceField = () => `<input name="device" value="${esc(device())}" maxlength="30">`;
 // The recovery code is shown once. It only closes with the button.
-function showRecovery(code) {
+function showRecovery(code, done) {
   const c = code.match(/.{4}/g).join('-');
   modal(`<h2>Your recovery code</h2><p>It is the only way back if you forget your password. Write it down or save it outside this phone. It is not shown again.</p><div class="code">${c}</div>`,
-    [['I have saved it', null, 'primary wide'], ['Copy', () => { navigator.clipboard?.writeText(c).then(() => toast('Copied'), () => toast('Please write it down')); showRecovery(code); }, 'ghost wide']]);
+    [['I have saved it', done, 'primary wide'], ['Copy', () => { navigator.clipboard?.writeText(c).then(() => toast('Copied'), () => toast('Please write it down')); showRecovery(code, done); }, 'ghost wide']]);
   dlg.oncancel = e => e.preventDefault();
 }
-// The QR code opens docs/open.html, whose button opens madhouse://link/<code>.
-function openLink(url) { const code = /^madhouse:\/\/link\/([A-Z0-9]{20})$/.exec(url || '')?.[1]; if (code) ACT.aclinked({code}); }
+// A QR code opens docs/open.html, whose button opens madhouse://<kind>/<code>.
+function openLink(url) { const [, kind, code] = /^madhouse:\/\/(link|group|give|guest)\/([A-Z0-9]{20})$/.exec(url || '') || []; if (code) kind === 'link' ? ACT.aclinked({code}) : bg(useCode(code)); }
 
 // After any sign-in: load the results, show the account. A form may return a function: it runs once the pop-up is closed.
-const signedIn = a => () => { go('account'); a.recovery ? showRecovery(a.recovery) : toast(`Signed in as ${a.name}`); sync().then(() => dlg.open || render()).catch(e => toast(e.message)); };
+const signedIn = a => () => { const code = after, next = code && (() => bg(useCode(code))); after = null; go('account'); a.recovery ? showRecovery(a.recovery, next) : (toast(`Signed in as ${a.name}`), next?.()); A.refreshPlay().then(sync).then(() => dlg.open || render()).catch(e => toast(e.message)); };
 const FORMS = {
   async feedback(f) { await sendFeedback(f.who.value || null, f.kind.value, f.text.value, fb.ctx); toast('Thanks! Feedback sent'); fb.list = null; loadFb(); },
   async fbreply(f) { await replyFeedback(f.dataset.id, f.text.value); fb.list = await myFeedback(); },
@@ -757,6 +886,16 @@ const FORMS = {
     const name = f.name.value.trim(), online = f.kind.value === 'cloud';
     if (taken(name)) throw Error('Name already on this device');
     addPlayer(online ? await A.createPlayer(uuid(), name) : {id: uuid(), name});
+  },
+  async code(f) { const c = f.code.value; await A.codeInfo(c); return () => bg(useCode(c)); },
+  async gnew(f) { const n = f.name.value.trim(); await A.groupCreate(n); const g = db.play.groups.find(g => g.admin && g.name === n); grp = g.id; return () => go('group', g.id); },
+  async join(f) {
+    const ids = [...f.querySelectorAll('[name=who]:checked')].map(x => x.value), name = f.querySelector('h2').textContent.replace(/^(Join|Add to) /, '');
+    if (!ids.length && !f.only?.checked) throw Error('Pick at least one');
+    for (const p of db.players.filter(p => ids.includes(p.id) && !isCloud(p))) await A.createPlayer(p.id, p.name).then(addPlayer, e => { throw Error(`${p.name}: ${e.message}`); });
+    await A.groupJoin({code: f.code.value || null, id: f.gid.value || null, players: ids, device: device()}); sync().catch(() => {});
+    if (f.code.value) return () => asked(name, f.by.value);
+    toast('Done');
   },
   async ppass(f) { await A.playerPassword(f.pid.value, f.pass.value); toast('Password saved'); },
   async acnew(f) { same(f); const a = await A.registerAccount(f.name.value, f.pass.value, f.code.value, device()); return signedIn(a); },
@@ -896,14 +1035,21 @@ const checkVersion = () => cloud() && appInfo().then(a => {
 
 const checkUpdate = () => U.check().then(yes => yes && $('nav') && !dlg.open && render()).catch(() => {});
 // The inbox asks at once: quietly when it opens, with an answer after a tap on "Check for updates".
-const lookUp = say => U.check(true).then(yes => { if (view.join() === 'settings,inbox' && !dlg.open) render(); say && toast(yes ? `Build ${U.offer().build} is available` : `Build ${BUILD} is the latest`); })
-  .catch(() => say && toast('Could not check. Please try again later'));
-document.addEventListener('visibilitychange', () => document.hidden || checkUpdate());
+const lookUp = say => { freshen(); return U.check(true).then(yes => { if (view.join() === 'settings,inbox' && !dlg.open) render(); say && toast(yes ? `Build ${U.offer().build} is available` : `Build ${BUILD} is the latest`); })
+  .catch(() => say && toast('Could not check. Please try again later')); };
+// Groups, requests and who manages what: asked for again when the app comes back to the front and when the inbox or the players open.
+let asked4 = Date.now();
+function freshen() {
+  if (Date.now() - asked4 < 1e4 || !cloud()) return;
+  asked4 = Date.now();
+  A.refreshAccount().catch(() => {}).then(A.refreshPlay).then(sync).then(() => ['stats', 'players', 'group', 'account', 'settings'].includes(view[0]) && !dlg.open && render()).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => document.hidden || (checkUpdate(), freshen()));
 
 render();
 checkVersion();
 checkUpdate();
-A.refreshAccount().catch(() => {}).then(sync).then(() => ['stats', 'players', 'account', 'settings'].includes(view[0]) && !dlg.open && render()).catch(() => {});
+A.refreshAccount().catch(() => {}).then(A.refreshPlay).catch(() => {}).then(sync).then(() => ['home', 'stats', 'players', 'group', 'account', 'settings'].includes(view[0]) && !dlg.open && render()).catch(() => {});
 // Opened by a QR code: at the start, or while the app is running.
 if (native) { native('App', 'getLaunchUrl').then(r => openLink(r?.url)); window.Capacitor.addListener?.('App', 'appUrlOpen', r => openLink(r?.url)); }
 if (db.settings.fb) loadFb();
