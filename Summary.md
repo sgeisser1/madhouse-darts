@@ -374,8 +374,12 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
-## Nach Build 68 (noch nicht veröffentlicht)
-- Gruppenseite: Abzeichen „Admin“ neben dem Gruppennamen, wenn man selbst Admin ist; sonst steht der Admin hervorgehoben darunter.
+## v1.68 / Build 69 (noch nicht veröffentlicht) — mehrere Admins, Nachrichten, neue Mitglieder
+- `groups.admin_id` = Owner (umbenennen, löschen, übergeben, Admins ernennen). `group_admins` = weitere Admins: einladen, annehmen, rausnehmen (nicht Owner oder andere Admins), Nachrichten beantworten. Gilt nur, solange das Konto einen Spieler in der Gruppe hat; wer geht und zurückkommt, ist wieder normales Mitglied.
+- `group_notes`: Mitglied (Konto oder Handy, das nur mitspielt) schreibt an die Admins, eine Antwort zurück; max. 300 Zeichen, 5 offene pro Absender, 60 Tage.
+- `group_news`: wer neu ist, 14 Tage in der Inbox aller; nur Admins sehen, wer angenommen hat.
+- Gruppenseite: Abzeichen „Admin“ rechtsbündig in der Kopfzeile.
+- Push gibt es nicht: bräuchte Firebase (eigenes Projekt) plus Versand vom Server. Offen.
 
 ## v1.67 / Build 68 (2026-12-25) — Handynamen, Nachricht beim Beitreten, Caller-Sprüche
 - Name des Handys (`settings.phone`) ist Pflicht bei Konto erstellen, Anmelden, Wiederherstellen, Umziehen und Gruppe beitreten. Das Modell als Vorschlag ist weg. Ändern: Settings → General oder Account. DB: `rename_device`.

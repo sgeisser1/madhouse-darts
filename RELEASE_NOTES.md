@@ -2,6 +2,13 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 69 · v1.68
+
+- Groups can have several admins: the owner names them, all of them get the requests to join
+- Message the admin: write ideas and questions from the group page, the answer comes to your inbox
+- The inbox tells everybody who is new in the group, admins also see who accepted
+- Admins have a clear badge on the group page
+
 ## Build 68 · v1.67
 
 - Every phone has a name: you enter it when you join a group and change it in Settings, General

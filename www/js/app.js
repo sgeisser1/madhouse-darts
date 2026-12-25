@@ -107,7 +107,7 @@ const DICON = {
 const dicon = () => DICON[db.settings.dicon] || DICON.dart;
 const sports = () => `<div class="sport">${[['darts', dicon(), 'Darts'], ['kicker', ICON.kicker, 'Kicker']].map(([k, i, l]) => `<button class="${(db.settings.sport || 'darts') === k ? 'on' : ''}" data-act="sport" data-k="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</div>`;
 const nav = on => `<nav>${[['home', 'Play'], ['players', 'Players'], ['stats', 'Stats'], ['records', 'Records'], ['settings', 'Settings']].map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="go" data-v="${v}">${ICON[v]}${l}${v === 'settings' && inbox().length ? '<i class="dot"></i>' : ''}</button>`).join('')}</nav>`;
-const bar = (title, back, sw) => `<header class="bar">${back ? `<button class="ghost" data-act="go" data-v="${back}">${ICON.back}</button>` : ''}<h2>${title}</h2>${sw ? sports() : ''}</header>`;
+const bar = (title, back, sw, tag = '') => `<header class="bar">${back ? `<button class="ghost" data-act="go" data-v="${back}">${ICON.back}</button>` : ''}<h2>${title}</h2>${tag}${sw ? sports() : ''}</header>`;
 
 // ---------- game screen pieces
 const chip = d => `<span class="dc m${d.n ? d.m : 0}">${label(d)}</span>`;
@@ -265,6 +265,9 @@ const inbox = () => {
   const u = U.offer();
   return [...(u ? [{act: 'update', icon: ICON.get, title: `Build ${u.build} available`, text: 'Tap to see what is new'}] : []),
     ...db.play.groups.flatMap(g => (g.asks || []).map(a => ({yes: 'gyes', no: 'gno', group: g.id, id: a.id, icon: a.kind === 'phone' ? ICON.phone : ICON.group, ...askText(a, g)}))),
+    ...db.play.groups.flatMap(g => (g.notes || []).map(n => ({yes: 'nreply', no: 'ndone', labels: ['Done', 'Reply'], group: g.id, id: n.id, icon: ICON.chat, title: `${esc(n.name)} · ${esc(g.name)}`, text: `<q>${esc(n.text)}</q>${ago(n.at)}`}))),
+    ...db.play.groups.flatMap(g => { const l = joined(g), n = l.length; return n ? [{act: 'gnews', id: g.id, icon: ICON.group, title: n === 1 ? `${esc(l[0].name)} is new in ${esc(g.name)}` : `${n} new in ${esc(g.name)}`, text: `${n > 1 ? `${l.map(x => esc(x.name)).join(', ')} · ` : ''}${l.at(-1).by ? `accepted by ${esc([...new Set(l.map(x => x.by))].filter(Boolean).join(', '))} · ` : ''}${ago(l.at(-1).at)}`}] : []; }),
+    ...(db.play.replies || []).map(n => ({act: 'nread', id: n.id, icon: ICON.chat, title: `${esc(n.by || 'The admin')} answered`, text: esc(n.reply.length > 50 ? n.reply.slice(0, 50) + '…' : n.reply)})),
     ...(nameless() ? [{act: 'pname', icon: ICON.phone, title: 'Name this phone', text: 'So that others know whose phone it is'}] : []),
     ...offers().filter(o => !(db.settings.notnow || []).includes(o.id)),
     ...db.play.gives.map(p => ({yes: 'giveyes', no: 'giveno', id: p.id, icon: ICON.give, title: `${esc(p.to)} takes over ${esc(p.name)}`, text: 'You no longer manage this player after that'})),
@@ -274,6 +277,7 @@ const inbox = () => {
 const offers = () => (db.play.offers || []).map(o => ({yes: 'oyes', no: 'ono', labels: ['Not now', 'Join'], id: o.id, icon: ICON.group, title: `Join ${esc(o.name)}`, text: `${o.n === 1 ? 'A player' : `${o.n} players`} on this phone ${o.n === 1 ? 'is' : 'are'} in this group now. Joining replaces the passwords.`}));
 const askText = (a, g) => a.kind === 'phone' ? {title: `${esc(a.name)} wants to play in ${esc(g.name)}`, text: `${said(a)}A phone that only plays · ${ago(a.at)}`} : {title: `${esc(a.name)} wants to join ${esc(g.name)}`, text: `${said(a)}${a.phone ? `${esc(a.phone)} · ` : ''}${a.by ? `managed by ${esc(a.by)} · ` : ''}${ago(a.at)}`};
 const said = a => a.note ? `<q>${esc(a.note)}</q>` : '';
+const joined = g => (g.news || []).filter(x => new Date(x.at) > new Date(db.settings.news?.[g.id] || 0));   // not seen on this phone yet
 const ago = at => { const m = Math.round((Date.now() - new Date(at)) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : date(at); };
 const ask = m => `<div class="req"><div class="t"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span></div><div class="row">${[['no', m.labels?.[0] || 'Decline'], ['yes', m.labels?.[1] || 'Accept']].map(([k, l]) => `<button type="button" class="${k}" data-act="${m[k]}" data-id="${m.id}" data-g="${m.group || ''}">${l}</button>`).join('')}</div></div>`;
 const letter = (m, end) => m.yes ? ask(m) : `<button type="button" class="mode mail" data-act="${m.act}" data-id="${m.id || ''}"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span>${end}</button>`;
@@ -410,14 +414,14 @@ const VIEWS = {
     const g = db.play.groups.find(x => x.id === id), off = cloud() ? '' : 'disabled';
     if (!g) return VIEWS.players();
     const own = g.players.some(p => p.mine), more = db.players.some(p => (p.mine || !isCloud(p)) && !g.players.some(x => x.id === p.id));
-    return `${bar(`${esc(g.name)}${g.admin ? '<em class="admin">Admin</em>' : ''}`, 'players')}<main><div class="who"><small>${plural(g.players.filter(p => !p.wait).length, 'player')} on ${plural(g.phones, 'phone')} · ${g.admin ? 'you decide who joins' : `Admin: <b class="by">${esc(g.by)}</b>`}</small></div>
-      ${g.admin ? `<button class="primary" data-act="ginvite" data-id="${id}" ${off}>${ICON.qr}Invite to this group</button>${inbox().filter(m => m.group === id).map(ask).join('')}` : ''}
-      <h2 class="sec">${ICON.players}Players</h2>${g.players.length ? `<ul class="list">${g.players.map(p => `<li data-act="gmem" data-g="${id}" data-id="${p.id}"><span>${esc(p.name)}<small>${p.wait ? `Waiting for ${esc(g.by)}` : p.mine ? 'You manage' : p.by ? `Managed by ${esc(p.by)}` : 'Nobody manages this player'}</small></span>${ICON.next}</li>`).join('')}</ul>` : '<small>Nobody yet. Add your players or invite others.</small>'}
+    return `${bar(esc(g.name), 'players', false, g.admin ? '<em class="admin">Admin</em>' : '')}<main><div class="who"><small>${plural(g.players.filter(p => !p.wait).length, 'player')} on ${plural(g.phones, 'phone')} · ${(g.admins || [g.by]).length > 1 ? 'Admins' : 'Admin'}: <b class="by">${(g.admins || [g.by]).map(esc).join(', ')}</b></small></div>
+      ${g.admin ? `<button class="primary" data-act="ginvite" data-id="${id}" ${off}>${ICON.qr}Invite to this group</button>${inbox().filter(m => m.group === id).map(ask).join('')}` : `<button data-act="gnote" data-id="${id}" ${off}>${ICON.chat}Message the ${(g.admins || []).length > 1 ? 'admins' : 'admin'}</button>`}
+      <h2 class="sec">${ICON.players}Players</h2>${g.players.length ? `<ul class="list">${g.players.map(p => `<li data-act="gmem" data-g="${id}" data-id="${p.id}"><span>${esc(p.name)}<small>${p.wait ? `Waiting for ${esc(g.by)}` : p.mine ? 'You manage' : p.by ? `Managed by ${esc(p.by)}` : 'Nobody manages this player'}${p.boss ? ' · Owner' : p.adm ? ' · Admin' : ''}</small></span>${ICON.next}</li>`).join('')}</ul>` : '<small>Nobody yet. Add your players or invite others.</small>'}
       ${db.account && more ? `<button data-act="gadd" data-id="${id}" ${off}>${ICON.plus}Add my players</button>` : ''}
       ${g.seats?.length ? `<h2 class="sec">${ICON.phone}Phones that only play</h2><ul class="list">${g.seats.map(v => `<li><span>${esc(v.name)}</span><button data-act="gkick" data-g="${id}" data-id="${v.id}" data-n="${esc(v.name)}" ${off}>Remove</button></li>`).join('')}</ul>` : ''}
-      ${g.admin ? `<button data-act="gname" data-id="${id}" ${off}>Rename group</button>` : ''}
-      <button class="danger" data-act="${g.admin ? 'gdel' : 'gleave'}" data-id="${id}" ${off}>${g.admin ? 'Delete group' : 'Leave group'}</button>
-      ${g.admin ? '<small>To pass on the admin role, tap a player.</small>' : own ? '' : '<small>This phone only plays in this group.</small>'}</main>${nav('players')}`;
+      ${g.owner ? `<button data-act="gname" data-id="${id}" ${off}>Rename group</button>` : ''}
+      <button class="danger" data-act="${g.owner ? 'gdel' : 'gleave'}" data-id="${id}" ${off}>${g.owner ? 'Delete group' : 'Leave group'}</button>
+      ${g.owner ? '<small>To make someone an admin, tap one of their players.</small>' : own ? '' : '<small>This phone only plays in this group.</small>'}</main>${nav('players')}`;
   },
 
   // What accounts, groups, hand-overs and guests are: a picture and three short lines each.
@@ -797,10 +801,16 @@ const ACT = {
   ginvite: d => bg((async () => {
     const g = db.play.groups.find(x => x.id === d.id), code = await A.groupCode(d.id, !!d.fresh);
     await showCode('group', code, `Invite to ${esc(g.name)}`, 'Scan this with the camera of the other phone. You confirm everyone who joins.', 'Works for 7 days.', [['New code', () => ACT.ginvite({id: d.id, fresh: 1})]]);
-    watch(async () => { await A.refreshPlay(); const m = inbox().find(m => m.group === d.id); if (m) modal(`${ask(m)}`, [['Later', null, 'ghost wide']]); return m; });
+    watch(async () => { await A.refreshPlay(); const m = inbox().find(m => m.group === d.id && m.yes === 'gyes'); if (m) modal(`${ask(m)}`, [['Later', null, 'ghost wide']]); return m; });
   })()),
   gyes(d) { dlg.close(); bg(A.groupAccept(d.g, d.id).then(sync)); },
   gno(d) { dlg.close(); bg(A.groupRemove(d.g, [d.id])); },
+  // Members write to the admins; an answer comes back into their inbox.
+  gnote(d) { const g = db.play.groups.find(x => x.id === d.id); sheet('gnote', `Message to ${g.admins?.length > 1 ? 'the admins' : esc(g.by)}`, `<p>An idea, a question, a request for ${esc(g.name)}. The answer comes to your inbox.</p><input type="hidden" name="gid" value="${g.id}"><textarea name="text" rows="4" maxlength="300" placeholder="Your message" required></textarea>`, 'Send'); },
+  nreply(d) { const n = db.play.groups.flatMap(g => g.notes || []).find(n => n.id === d.id); sheet('nreply', `Reply to ${esc(n.name)}`, `<p class="said">${esc(n.text)}</p><input type="hidden" name="nid" value="${n.id}"><textarea name="text" rows="4" maxlength="300" placeholder="Your answer" required></textarea>`, 'Send'); },
+  gnews(d) { (db.settings.news ||= {})[d.id] = db.play.groups.find(g => g.id === d.id).news.at(-1).at; save('settings'); go('group', d.id); },
+  ndone: d => bg(A.noteClose(d.id)),
+  nread(d) { const n = db.play.replies.find(n => n.id === d.id); modal(`<h2>${esc(n.group)}</h2><p>You wrote</p><p class="said">${esc(n.text)}</p><p>${esc(n.by || 'The admin')} answered</p><p class="said">${esc(n.reply)}</p>`, [['Keep'], ['Done', () => bg(A.noteClose(n.id)), 'primary']]); },
   oyes(d) {
     const o = db.play.offers.find(x => x.id === d.id);
     joinSheet({id: o.id, name: o.name, by: o.by});
@@ -812,8 +822,9 @@ const ACT = {
     const g = db.play.groups.find(x => x.id === d.g), p = g.players.find(x => x.id === d.id), here = db.players.some(x => x.id === p.id);
     if (!g.admin && !p.mine) return here && ACT.pmenu(d);
     modal(`<h2>${esc(p.name)}</h2><p>${p.mine ? 'You manage this player.' : p.by ? `Managed by ${esc(p.by)}.` : ''}</p>`, [...(here ? [['Ratings and games', () => ACT.pmenu(d), 'wide']] : []),
-      ...(g.admin && !p.mine && p.by ? [[`Make ${esc(p.by)} the admin`, () => modal(`<h2>Make ${esc(p.by)} the admin?</h2><p>From then on ${esc(p.by)} decides who joins ${esc(g.name)}. You stay a member with your players.</p>`, [['Cancel'], ['Pass on', () => bg(A.groupAdmin(g.id, p.id)), 'primary']]), 'wide']] : []),
-      ['Take out of the group', () => ACT.gkick({g: g.id, id: p.id, n: esc(p.name)}), 'danger wide'], ['Close', null, 'ghost wide']]);
+      ...(g.owner && !p.mine && p.by && !p.wait ? [[p.adm ? `${esc(p.by)} is no longer an admin` : `Make ${esc(p.by)} an admin`, () => modal(p.adm ? `<h2>Take back the admin rights?</h2><p>${esc(p.by)} stays a member with all players.</p>` : `<h2>Make ${esc(p.by)} an admin?</h2><p>Admins invite, let people in, take players and phones out and get the messages. Only you, the owner, can rename or delete the group and name admins.</p>`, [['Cancel'], [p.adm ? 'Take back' : 'Make admin', () => bg(A.groupDeputy(g.id, p.id, !p.adm)), 'primary']]), 'wide'],
+        ['Hand over the group', () => modal(`<h2>Make ${esc(p.by)} the owner?</h2><p>The group then belongs to ${esc(p.by)}. You stay a member with your players, without admin rights.</p>`, [['Cancel'], ['Hand over', () => bg(A.groupAdmin(g.id, p.id)), 'primary']]), 'wide']] : []),
+      ...(p.mine || g.owner || !p.adm ? [['Take out of the group', () => ACT.gkick({g: g.id, id: p.id, n: esc(p.name)}), 'danger wide']] : []), ['Close', null, 'ghost wide']]);
   },
   gkick(d) { modal(`<h2>Take out ${d.n}?</h2><p>The group no longer sees this ${db.play.groups.find(g => g.id === d.g).seats?.some(v => v.id === d.id) ? 'phone, and it no longer sees the group' : 'player. Results and rating stay'}.</p>`, [['Cancel'], ['Take out', () => bg(sync().then(() => A.groupRemove(d.g, [d.id])).then(sync)), 'danger']]); },
   gleave(d) { const g = db.play.groups.find(x => x.id === d.id); modal(`<h2>Leave ${esc(g.name)}?</h2><p>Your players leave the group, and its players leave this phone. All results stay saved.</p>`, [['Cancel'], ['Leave', () => bg(sync().then(() => A.groupRemove(d.id)).then(() => { grp = ''; go('players'); return sync(); })), 'danger']]); },
@@ -919,6 +930,8 @@ const FORMS = {
   },
   async code(f) { const c = f.code.value; await A.codeInfo(c); return () => bg(useCode(c)); },
   async gnew(f) { const n = f.name.value.trim(); await A.groupCreate(n); const g = db.play.groups.find(g => g.admin && g.name === n); grp = g.id; return () => go('group', g.id); },
+  async gnote(f) { await A.groupNote(f.gid.value, f.text.value); toast('Message sent'); },
+  async nreply(f) { await A.noteClose(f.nid.value, f.text.value); toast('Answer sent'); },
   async gname(f) { await A.groupRename(f.gid.value, f.name.value); },
   async join(f) {
     const ids = [...f.querySelectorAll('[name=who]:checked')].map(x => x.value), name = f.querySelector('h2').textContent.replace(/^(Join|Add to) /, '');

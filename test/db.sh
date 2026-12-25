@@ -114,7 +114,7 @@ count 'others stay'         "select count(*) from accounts" 1
 # groups: K2 (Other) runs one, KM (Mate) joins with a player, a tablet only plays, X is a stranger
 Q -c "insert into invites (code, uses, expires_at) values ('GROUPS22', 1, now() + interval '1 day'); update accounts set founder = true where name = 'Other'"
 KM=$(get key register_account "$(sed 's/Boss/Mate/; s/accounts/groups22/' <<<"$A")")
-for t in groups group_players group_phones guests codes; do ok "$t locked" "$t?select=*" '' 'permission denied'; done
+for t in groups group_players group_phones group_admins group_notes group_news guests codes; do ok "$t locked" "$t?select=*" '' 'permission denied'; done
 for f in 'playable {"a":null,"ph":"x"}' 'groups_of {"a":null,"ph":"x"}' 'new_code {"p_kind":"guest","p_group":null,"p_player":null,"p_uses":1,"p_for":"1 day"}' 'open_code {"p_code":"x","p_kind":null}' 'admin_of {"p_key":"x","p_group":null}'; do ok "helper ${f%% *} hidden" "rpc/${f%% *}" "${f#* }" 'permission denied'; done
 PA=00000000-0000-4000-8000-0000000000a1; PB=00000000-0000-4000-8000-0000000000b1; PC=00000000-0000-4000-8000-0000000000c1; TAB=tablet-tablet-tablet-tablet-tablet-1; X=strangestrangestrangestrangestrange; JAN=janjanjanjanjanjanjanjanjanjanjanjanjan
 ok 'Ada'  rpc/create_player "{\"p_key\": \"$K2\", \"p_id\": \"$PA\", \"p_name\": \"Ada\"}" '"Ada"'
@@ -132,7 +132,7 @@ sees 'wrong token'    '"p_off": 0' ", \"p_tokens\": {\"$PA\": \"$PB\"}" ''
 sees 'token'          '"p_off": 0' ", \"p_tokens\": {\"$PA\": \"$(Q -c "select token from players where id = '$PA'")\"}" A
 ok 'not a founder'    rpc/group_create "{\"p_key\": \"$KM\", \"p_name\": \"Club\"}" 'cannot start groups'
 GR=$(curl -s -H 'Content-Type: application/json' -d "{\"p_key\": \"$K2\", \"p_name\": \"Office\"}" 127.0.0.1:5498/rpc/group_create | tr -d '"')
-ok 'rename: admin only' rpc/group_rename "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_name\": \"Bad\"}" 'Only the admin'
+ok 'rename: admin only' rpc/group_rename "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_name\": \"Bad\"}" 'Only the owner'
 ok 'rename: too long' rpc/group_rename "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_name\": \"123456789012345678901\"}" '2 to 20'
 ok 'rename'           rpc/group_rename "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_name\": \" Heirs \"}" ' 204'
 count 'new name'      "select name from groups" Heirs; Q -c "update groups set name = 'Office'"
@@ -176,7 +176,7 @@ ok 'stranger: no'     rpc/delete_game "{\"p_game\": \"${G/%0a/21}\", \"p_id\": \
 ok 'tablet sees no asks' rpc/play_info "{\"p_key\": null, \"p_phone\": \"$TAB\"}" '"asks" : null, "seats" : null'
 ok 'member no kick'   rpc/group_remove "{\"p_group\": \"$GR\", \"p_ids\": [\"$PA\"], \"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" ' 204'
 count 'Ada stays'     "select count(*) from group_players where player_id = '$PA'" 1
-ok 'admin may not go' rpc/group_remove "{\"p_group\": \"$GR\", \"p_ids\": null, \"p_key\": \"$K2\", \"p_phone\": null}" 'someone else the admin'
+ok 'admin may not go' rpc/group_remove "{\"p_group\": \"$GR\", \"p_ids\": null, \"p_key\": \"$K2\", \"p_phone\": null}" 'someone else the owner'
 TK="{\"$PA\": \"$(Q -c "select token from players where id = '$PA'")\"}"; OLDPH=oldphoneoldphoneoldphoneoldphone1
 ok 'offer by token'   rpc/play_info "{\"p_key\": null, \"p_phone\": \"$OLDPH\", \"p_tokens\": $TK}" '"offers" : [{"id"'
 ok 'no offer: wrong'  rpc/play_info "{\"p_key\": null, \"p_phone\": \"$OLDPH\", \"p_tokens\": {\"$PA\": \"$PB\"}}" '"offers" : []'
@@ -184,7 +184,55 @@ ok 'no way in: wrong' rpc/group_join "$(join null "\"$GR\"" '' null $OLDPH | sed
 ok 'ask by token'     rpc/group_join "$(join null "\"$GR\"" '' null $OLDPH | sed "s/}\$/, \"p_tokens\": $TK}/")" '"Office"'
 ok 'still has to wait' rpc/play_info "{\"p_key\": null, \"p_phone\": \"$OLDPH\", \"p_tokens\": $TK}" '"groups" : [], "waiting" : [{"id"'
 Q -c "delete from group_phones where pending"
-ok 'delete: no'       rpc/group_delete "{\"p_key\": \"$KM\", \"p_group\": \"$GR\"}" 'Only the admin'
+# a second admin, named by the owner (K2). Tablet and Mate write to them
+dep() { echo "{\"p_key\": \"$1\", \"p_group\": \"$GR\", \"p_player\": \"$2\", \"p_on\": $3}"; }
+acc() { echo "{\"p_key\": \"$1\", \"p_group\": \"$GR\", \"p_id\": \"$2\"}"; }
+rem() { echo "{\"p_group\": \"$GR\", \"p_ids\": $1, \"p_key\": \"$2\", \"p_phone\": \"$JAN\"}"; }
+note() { echo "{\"p_group\": \"$GR\", \"p_text\": \"$1\", $2}"; }
+shut() { echo "{\"p_id\": \"$1\", \"p_reply\": $2, $3}"; }
+ok 'deputy: owner only' rpc/group_deputy "$(dep $KM $PB true)" 'Only the owner'
+ok 'deputy: not self' rpc/group_deputy "$(dep $K2 $PA true)" 'another member'
+ok 'note: stranger'   rpc/group_note "$(note hi "\"p_phone\": \"$X\"")" 'not in this group'
+ok 'note: empty'      rpc/group_note "$(note '  ' "\"p_phone\": \"$TAB\"")" '1 to 300'
+ok 'note: tablet'     rpc/group_note "$(note 'More darts please' "\"p_phone\": \"$TAB\"")" ' 204'
+ok 'note: member'     rpc/group_note "$(note 'Game on Friday?' "\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"")" ' 204'
+ok 'owner reads'      rpc/play_info "{\"p_key\": \"$K2\", \"p_phone\": null}" '"name" : "Bar tablet", "text" : "More darts please"'
+ok 'member reads not' rpc/play_info "{\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" '"notes" : null'
+N1=$(Q -c "select id from group_notes where account_id is null"); N2=$(Q -c "select id from group_notes where account_id is not null")
+ok 'answer: no admin' rpc/group_note_close "$(shut $N1 '"ha"' "\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"")" 'gone'
+ok 'answer own: no'   rpc/group_note_close "$(shut $N2 '"ha"' "\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"")" 'Only the admins'
+ok 'close: stranger'  rpc/group_note_close "$(shut $N1 null "\"p_phone\": \"$X\"")" 'gone'
+ok 'answer'           rpc/group_note_close "$(shut $N1 '"Coming"' "\"p_key\": \"$K2\", \"p_phone\": \"$OLDPH\"")" ' 204'
+ok 'tablet reads it'  rpc/play_info "{\"p_key\": null, \"p_phone\": \"$TAB\"}" '"reply" : "Coming", "by" : "Other"'
+ok 'only the tablet'  rpc/play_info "{\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" '"replies" : []'
+ok 'answered: over'   rpc/group_note_close "$(shut $N1 null "\"p_key\": \"$K2\", \"p_phone\": \"$OLDPH\"")" 'gone'
+ok 'tablet is done'   rpc/group_note_close "$(shut $N1 null "\"p_phone\": \"$TAB\"")" ' 204'
+ok 'name an admin'    rpc/group_deputy "$(dep $K2 $PB true)" ' 204'
+ok 'deputy sees'      rpc/play_info "{\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" '"admin" : true, "owner" : false'
+ok 'both listed'      rpc/play_info "{\"p_key\": null, \"p_phone\": \"$TAB\"}" '"Other", "Mate"'
+ok 'deputy: no names' rpc/group_deputy "$(dep $KM $PB false)" 'Only the owner'
+ok 'deputy: no hand-over' rpc/group_admin "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_player\": \"$PB\"}" 'Only the owner'
+ok 'deputy: no rename' rpc/group_rename "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_name\": \"Bad\"}" 'Only the owner'
+ok 'deputy invites'   rpc/group_code "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_new\": false}" '"code"'
+ok 'deputy: asks'     rpc/group_join "$(join null "\"$GR\"" '' null $OLDPH | sed "s/}\$/, \"p_tokens\": $TK}/")" '"Office"'
+ok 'deputy accepts'   rpc/group_accept "$(acc $KM $(Q -c 'select id from group_phones where pending'))" ' 204'
+ok 'too late'         rpc/group_accept "$(acc $K2 $(Q -c "select id from group_phones where key_hash = encode(sha256('$OLDPH'), 'hex')"))" 'request is gone'
+ok 'news: accepted by' rpc/play_info "{\"p_key\": \"$K2\", \"p_phone\": null}" '"name" : "Tab", "by" : "Mate"'
+ok 'news: member'     rpc/play_info "{\"p_key\": null, \"p_phone\": \"$TAB\"}" '"name" : "Tab", "by" : null'
+ok 'news: not own'    rpc/play_info "{\"p_key\": null, \"p_phone\": \"$OLDPH\"}" '"news" : []'
+ok 'deputy kicks'     rpc/group_remove "$(rem "[\"$(Q -c "select id from group_phones where key_hash = encode(sha256('$OLDPH'), 'hex')")\"]" $KM)" ' 204'
+ok 'deputy vs owner'  rpc/group_remove "$(rem "[\"$PA\"]" $KM)" ' 204'
+count 'owner stays'   "select count(*) from group_players where player_id = '$PA'" 1
+count 'phone is out'  "select count(*) from group_phones" 1
+ok 'deputy leaves'    rpc/group_remove "$(rem null $KM)" ' 204'
+count 'nobody else'   "select (select count(*) from group_players) || ',' || (select count(*) from group_phones)" 1,1
+ok 'no rights left'   rpc/group_code "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_new\": false}" 'Only the admins'
+ok 'comes back'       rpc/group_join "$(join "\"$(get code group_code "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_new\": false}")\"" null "\"$PB\"" "\"$KM\"" $JAN)" '"Office"'
+ok 'has to wait'      rpc/group_accept "$(acc $KM $PB)" 'Only the admins'
+ok 'accepted'         rpc/group_accept "$(acc $K2 $PB)" ' 204'
+ok 'a plain member'   rpc/play_info "{\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" '"admin" : false, "owner" : false'
+C=$(get code group_code "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_new\": false}"); Q -c "delete from group_notes"
+ok 'delete: no'       rpc/group_delete "{\"p_key\": \"$KM\", \"p_group\": \"$GR\"}" 'Only the owner'
 # a group code invites to an account
 ok 'account by code'  rpc/register_account "$(sed "s/Boss/Newbie/; s/accounts/$C/" <<<"$A")" '"recovery"'
 C2=$(get code group_code "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_new\": true}")
@@ -220,7 +268,7 @@ C=$(get code give_start "{\"p_key\": \"$K2\", \"p_player\": \"$PB\"}"); KN=$(get
 ok 'invited by it'    rpc/give_claim "{\"p_key\": \"$KN\", \"p_code\": \"$C\"}" ' 204'
 ok 'yes again'        rpc/give_answer "{\"p_key\": \"$K2\", \"p_player\": \"$PB\", \"p_ok\": true}" ' 204'
 ok 'pass on admin'    rpc/group_admin "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_player\": \"$PB\"}" ' 204'
-ok 'admin no more'    rpc/group_delete "{\"p_key\": \"$K2\", \"p_group\": \"$GR\"}" 'Only the admin'
+ok 'admin no more'    rpc/group_delete "{\"p_key\": \"$K2\", \"p_group\": \"$GR\"}" 'Only the owner'
 ok 'admin leaves'     rpc/delete_account "{\"p_key\": \"$KN\", \"p_pass\": \"longsecret\"}" '"ok"'
 count 'group lives on' "select a.name from groups g join accounts a on a.id = g.admin_id" Other
 ok 'delete group'     rpc/group_delete "{\"p_key\": \"$K2\", \"p_group\": \"$GR\"}" ' 204'

@@ -130,6 +130,30 @@ create table if not exists group_phones (   -- a phone that only plays, known by
 create index if not exists group_phones_key_idx on group_phones (key_hash);
 alter table group_players add column if not exists phone text, add column if not exists note text;   -- who asks to join: the name of the phone and a few words, gone once accepted
 alter table group_phones add column if not exists note text;
+create table if not exists group_admins (   -- named by the owner (groups.admin_id): they let people in and take them out. Counts only while the account has a player in the group (is_admin)
+  group_id uuid not null references groups on delete cascade,
+  account_id uuid not null references accounts on delete cascade,
+  primary key (group_id, account_id)
+);
+create table if not exists group_notes (   -- a member writes to the admins, one of them may answer once
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references groups on delete cascade,
+  account_id uuid references accounts on delete cascade,   -- from an account, or else from a phone that only plays
+  key_hash text,
+  name text not null,
+  text text not null,
+  reply text,
+  reply_by text,
+  at timestamptz not null default now()
+);
+create index if not exists group_notes_group_idx on group_notes (group_id);
+create table if not exists group_news (   -- who joined and who let them in, for everybody's inbox. Kept for 14 days
+  group_id uuid not null references groups on delete cascade,
+  name text not null,
+  by_id uuid references accounts on delete set null,
+  at timestamptz not null default now()
+);
+create index if not exists group_news_group_idx on group_news (group_id);
 -- A player on someone else's phone for a day. Kept a week longer, so that games played offline can still come in.
 create table if not exists guests (
   player_id uuid not null references players on delete cascade,
@@ -154,9 +178,12 @@ create table if not exists codes (
 alter table groups enable row level security;
 alter table group_players enable row level security;
 alter table group_phones enable row level security;
+alter table group_admins enable row level security;
+alter table group_notes enable row level security;
+alter table group_news enable row level security;
 alter table guests enable row level security;
 alter table codes enable row level security;
-revoke all on groups, group_players, group_phones, guests, codes from anon, authenticated, service_role;
+revoke all on groups, group_players, group_phones, group_admins, group_notes, group_news, guests, codes from anon, authenticated, service_role;
 
 alter table accounts enable row level security;
 alter table devices enable row level security;
@@ -235,10 +262,24 @@ begin
   if length(p_phone) < 32 then raise exception 'This phone has no key'; end if;
   return sha(p_phone);
 end $$;
+create or replace function is_admin(p_group uuid, a uuid) returns boolean language sql stable set search_path = public as $$
+  select exists (select 1 from groups where id = p_group and admin_id = a)
+    or exists (select 1 from group_admins where group_id = p_group and account_id = a) and exists (select 1 from group_players gp join players p on p.id = gp.player_id where gp.group_id = p_group and p.account_id = a and not gp.pending)
+$$;
+create or replace function tell_joined(p_group uuid, p_names text[], a uuid) returns void language sql set search_path = public as $$
+  delete from group_news where at < now() - interval '14 days';
+  insert into group_news (group_id, name, by_id) select p_group, x, a from unnest(p_names) x;
+$$;
+create or replace function owner_of(p_key text, p_group uuid) returns uuid language plpgsql set search_path = public as $$
+declare a uuid := (my_device(p_key)).account_id;
+begin
+  if not exists (select 1 from groups where id = p_group and admin_id = a) then raise exception 'Only the owner of the group can do this'; end if;
+  return a;
+end $$;
 create or replace function admin_of(p_key text, p_group uuid) returns uuid language plpgsql set search_path = public as $$
 declare a uuid := (my_device(p_key)).account_id;
 begin
-  if not exists (select 1 from groups where id = p_group and admin_id = a) then raise exception 'Only the admin of the group can do this'; end if;
+  if not is_admin(p_group, a) then raise exception 'Only the admins of the group can do this'; end if;
   return a;
 end $$;
 
@@ -315,14 +356,14 @@ begin
   return json_build_object('recovery', rec);
 end $$;
 
--- Deletes the account with every profile it manages and all their results. Its groups go to the member who has been in longest, or away.
+-- Deletes the account with every profile it manages and all their results. Its groups go to an admin, else the member who has been in longest, or away.
 create or replace function delete_account(p_key text, p_pass text) returns json
 language plpgsql security definer set search_path = public as $$
 declare d devices := my_device(p_key); err json := check_pass(d.account_id, p_pass);
 begin
   if err is not null then return err; end if;
   update groups g set admin_id = n.account_id from (select distinct on (gp.group_id) gp.group_id, p.account_id from group_players gp join players p on p.id = gp.player_id
-    where not gp.pending and p.account_id <> d.account_id order by gp.group_id, gp.at) n where n.group_id = g.id and g.admin_id = d.account_id;
+    where not gp.pending and p.account_id <> d.account_id order by gp.group_id, is_admin(gp.group_id, p.account_id) desc, gp.at) n where n.group_id = g.id and g.admin_id = d.account_id;
   delete from groups where admin_id = d.account_id;
   delete from players where account_id = d.account_id;
   delete from accounts where id = d.account_id;
@@ -526,7 +567,7 @@ end $$;
 
 create or replace function group_rename(p_key text, p_group uuid, p_name text) returns void
 language plpgsql security definer set search_path = public as $$
-declare a uuid := admin_of(p_key, p_group);
+declare a uuid := owner_of(p_key, p_group);
 begin
   if length(trim(p_name)) not between 2 and 20 then raise exception 'Name needs 2 to 20 characters'; end if;
   update groups set name = trim(p_name) where id = p_group;
@@ -546,21 +587,24 @@ create or replace function groups_by_token(p_tokens jsonb) returns table (group_
   select gp.group_id, count(*) from jsonb_each_text(coalesce(p_tokens, '{}')) t join players p on p.id::text = t.key and p.token::text = t.value join group_players gp on gp.player_id = p.id and not gp.pending group by 1
 $$;
 
--- Ask to join, with a code, with tokens of the group's players, or as a member who adds more players: own players (p_players), or only this phone (none given). The admin's own players are in at once.
+-- Ask to join, with a code, with tokens of the group's players, or as a member who adds more players: own players (p_players), or only this phone (none given). The admins' own players are in at once.
 drop function if exists group_join(text, uuid, uuid[], text, text, text, jsonb);
 create or replace function group_join(p_code text, p_group uuid, p_players uuid[], p_key text, p_phone text, p_device text, p_tokens jsonb default '{}', p_note text default '') returns json
 language plpgsql security definer set search_path = public as $$
-declare a uuid; g groups; ph text := phone_hash(p_phone); dn text := coalesce(nullif(left(trim(p_device), 30), ''), 'Phone'); nt text := nullif(left(trim(p_note), 120), '');
+declare a uuid; g groups; boss boolean; ph text := phone_hash(p_phone); dn text := coalesce(nullif(left(trim(p_device), 30), ''), 'Phone'); nt text := nullif(left(trim(p_note), 120), '');
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
   if p_code is not null then p_group := (open_code(p_code, 'group')).group_id;
   elsif p_group is null or p_group not in (select groups_of(a, ph) union select group_id from groups_by_token(p_tokens)) then raise exception 'You are not in this group'; end if;
   select * into g from groups where id = p_group;
+  boss := is_admin(p_group, a);
+  if not boss then delete from group_admins where group_id = p_group and account_id = a; end if;   -- left and came back: a plain member
   if (select count(*) from group_players where group_id = g.id) + (select count(*) from group_phones where group_id = g.id) + cardinality(p_players) >= 200
-    or a is distinct from g.admin_id and (select count(*) from group_players where group_id = g.id and pending) + (select count(*) from group_phones where group_id = g.id and pending) >= 40 then raise exception 'This group is full, or too many are waiting for the admin'; end if;
+    or not boss and (select count(*) from group_players where group_id = g.id and pending) + (select count(*) from group_phones where group_id = g.id and pending) >= 40 then raise exception 'This group is full, or too many are waiting for the admin'; end if;
   if cardinality(p_players) > 0 then
     if (select count(*) from players where id = any(p_players) and account_id = a) <> cardinality(p_players) then raise exception 'You can only add players you manage'; end if;
-    insert into group_players as m (group_id, player_id, pending, phone, note) select g.id, x, a <> g.admin_id, case when a <> g.admin_id then dn end, case when a <> g.admin_id then nt end from unnest(p_players) x
+    if boss then perform tell_joined(g.id, array(select name from players where id = any(p_players) and id not in (select player_id from group_players where group_id = g.id and not pending)), a); end if;
+    insert into group_players as m (group_id, player_id, pending, phone, note) select g.id, x, not boss, case when not boss then dn end, case when not boss then nt end from unnest(p_players) x
       on conflict (group_id, player_id) do update set phone = excluded.phone, note = excluded.note where m.pending;
   else
     insert into group_phones as m (group_id, key_hash, name, note) values (g.id, ph, dn, nt) on conflict (group_id, key_hash) do update set name = excluded.name, note = case when m.pending then excluded.note end;
@@ -579,39 +623,79 @@ begin
 end $$;
 create or replace function group_accept(p_key text, p_group uuid, p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare a uuid := admin_of(p_key, p_group);
+declare a uuid := admin_of(p_key, p_group); n text;
 begin
-  update group_players set pending = false, at = now(), phone = null, note = null where group_id = p_group and player_id = p_id and pending;
-  if not found then update group_phones set pending = false, note = null where group_id = p_group and id = p_id and pending; end if;
-  if not found then raise exception 'This request is gone'; end if;
+  update group_players set pending = false, at = now(), phone = null, note = null where group_id = p_group and player_id = p_id and pending returning (select name from players where id = p_id) into n;
+  if n is null then update group_phones set pending = false, at = now(), note = null where group_id = p_group and id = p_id and pending returning name into n; end if;
+  if n is null then raise exception 'This request is gone'; end if;   -- another admin was faster
+  perform tell_joined(p_group, array[n], a);
 end $$;
 
--- Takes players or phones out, waiting ones too: the admin anyone, everybody else their own players and this phone. No ids: everything of the caller.
+-- Takes players or phones out, waiting ones too: the owner anyone, an admin anyone but the owner's and other admins' players, everybody else their own players and this phone. No ids: everything of the caller.
 create or replace function group_remove(p_group uuid, p_ids uuid[], p_key text, p_phone text) returns void
 language plpgsql security definer set search_path = public as $$
-declare a uuid; boss boolean;
+declare a uuid; o uuid := (select admin_id from groups where id = p_group); boss boolean;
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
-  boss := exists (select 1 from groups where id = p_group and admin_id = a);
-  if boss and p_ids is null then raise exception 'Make someone else the admin first, or delete the group'; end if;
-  delete from group_players gp using players p where gp.group_id = p_group and p.id = gp.player_id and (p_ids is null or p.id = any(p_ids)) and (boss or p.account_id = a);
+  boss := p_ids is not null and is_admin(p_group, a);
+  if a = o and p_ids is null then raise exception 'Make someone else the owner first, or delete the group'; end if;
+  delete from group_players gp using players p where gp.group_id = p_group and p.id = gp.player_id and (p_ids is null or p.id = any(p_ids)) and (p.account_id = a or boss and (a = o or p.account_id is null or not is_admin(p_group, p.account_id)));
   delete from group_phones where group_id = p_group and (p_ids is null or id = any(p_ids)) and (boss or key_hash = phone_hash(p_phone));
 end $$;
 
--- The account that manages this member becomes the admin.
+-- The account that manages this member becomes the owner.
 create or replace function group_admin(p_key text, p_group uuid, p_player uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare a uuid := admin_of(p_key, p_group); n uuid;
+declare a uuid := owner_of(p_key, p_group); n uuid;
 begin
   select p.account_id into n from group_players gp join players p on p.id = gp.player_id where gp.group_id = p_group and p.id = p_player and not gp.pending;
-  if n is null then raise exception 'Only a member with an account can be the admin'; end if;
+  if n is null then raise exception 'Only a member with an account can be the owner'; end if;
   update groups set admin_id = n where id = p_group;
+  delete from group_admins where group_id = p_group and account_id = n;
   delete from codes where group_id = p_group;
+end $$;
+
+-- The owner makes the account that manages this member an admin, or a plain member again.
+create or replace function group_deputy(p_key text, p_group uuid, p_player uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid := owner_of(p_key, p_group); n uuid;
+begin
+  select p.account_id into n from group_players gp join players p on p.id = gp.player_id where gp.group_id = p_group and p.id = p_player and not gp.pending;
+  if n is null or n = a then raise exception 'Only another member with an account can be an admin'; end if;
+  if p_on then insert into group_admins values (p_group, n) on conflict do nothing; else delete from group_admins where group_id = p_group and account_id = n; end if;
+end $$;
+
+-- A member (account or phone that only plays) writes to the admins.
+create or replace function group_note(p_group uuid, p_text text, p_key text default null, p_phone text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid; ph text := phone_hash(p_phone); t text := trim(p_text);
+begin
+  if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  if p_group is null or p_group not in (select groups_of(a, ph)) then raise exception 'You are not in this group'; end if;
+  if t is null or length(t) not between 1 and 300 then raise exception 'Write 1 to 300 characters'; end if;
+  delete from group_notes where group_id = p_group and at < now() - interval '60 days';
+  if (select count(*) from group_notes where group_id = p_group and reply is null and (account_id = a or account_id is null and key_hash = ph)) >= 5 or (select count(*) from group_notes where group_id = p_group) >= 200 then raise exception 'Too many messages are waiting for an answer'; end if;
+  insert into group_notes (group_id, account_id, key_hash, name, text) values (p_group, a, case when a is null then ph end,
+    coalesce((select name from accounts where id = a), (select name from group_phones where group_id = p_group and key_hash = ph)), t);
+end $$;
+-- An admin answers (p_reply) or puts it away; the one who wrote it puts it away after reading the answer.
+create or replace function group_note_close(p_id uuid, p_reply text, p_key text default null, p_phone text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare a uuid; n group_notes; boss boolean; t text := nullif(trim(p_reply), '');
+begin
+  if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  select * into n from group_notes where id = p_id for update;
+  boss := is_admin(n.group_id, a) and n.reply is null;
+  if n.id is null or not (coalesce(boss, false) or coalesce(n.account_id = a, false) or n.account_id is null and n.key_hash = phone_hash(p_phone)) then raise exception 'This message is gone'; end if;
+  if t is null then delete from group_notes where id = p_id; return; end if;
+  if not coalesce(boss, false) then raise exception 'Only the admins of the group can do this'; end if;
+  if length(t) > 300 then raise exception 'Write 1 to 300 characters'; end if;
+  update group_notes set reply = t, reply_by = (select name from accounts where id = a), at = now() where id = p_id;
 end $$;
 
 create or replace function group_delete(p_key text, p_group uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare a uuid := admin_of(p_key, p_group);
+declare a uuid := owner_of(p_key, p_group);
 begin
   delete from groups where id = p_group;
 end $$;
@@ -675,21 +759,27 @@ declare a uuid; ph text := phone_hash(p_phone);
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
   return json_build_object(
-    'groups', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name, 'by', b.name, 'admin', g.admin_id is not distinct from a, 'only', m.id is not null and not exists (select 1 from groups_of(a, null) x where x = g.id),
+    'groups', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name, 'by', b.name, 'admin', is_admin(g.id, a), 'owner', g.admin_id is not distinct from a,
+      'admins', (select json_agg(x.name order by x.o, lower(x.name)) from (select b.name, 0 o union all select c.name, 1 from group_admins ga join accounts c on c.id = ga.account_id where ga.group_id = g.id and is_admin(g.id, c.id)) x), 'only', m.id is not null and not exists (select 1 from groups_of(a, null) x where x = g.id),
       'phones', (select count(*) from devices d where not d.pending and (d.account_id = g.admin_id or d.account_id in (select p.account_id from group_players gp join players p on p.id = gp.player_id where gp.group_id = g.id and not gp.pending)))
         + (select count(*) from group_phones where group_id = g.id and not pending),
-      'players', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'by', c.name, 'mine', p.account_id is not distinct from a, 'boss', p.account_id = g.admin_id, 'wait', gp.pending) order by lower(p.name))
+      'players', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'by', c.name, 'mine', p.account_id is not distinct from a, 'boss', p.account_id = g.admin_id, 'adm', is_admin(g.id, p.account_id), 'wait', gp.pending) order by lower(p.name))
         from group_players gp join players p on p.id = gp.player_id left join accounts c on c.id = p.account_id where gp.group_id = g.id and (not gp.pending or p.account_id = a)), '[]'),
-      'asks', case when g.admin_id = a then (select coalesce(json_agg(x order by x.at), '[]') from (
+      'asks', case when is_admin(g.id, a) then (select coalesce(json_agg(x order by x.at), '[]') from (
         select p.id, p.name, c.name "by", 'player' kind, gp.at, gp.phone, gp.note from group_players gp join players p on p.id = gp.player_id left join accounts c on c.id = p.account_id where gp.group_id = g.id and gp.pending
         union all select v.id, v.name, null, 'phone', v.at, null, v.note from group_phones v where v.group_id = g.id and v.pending) x) end,
-      'seats', case when g.admin_id = a then (select coalesce(json_agg(json_build_object('id', v.id, 'name', v.name) order by v.at), '[]') from group_phones v where v.group_id = g.id and not v.pending) end
+      'seats', case when is_admin(g.id, a) then (select coalesce(json_agg(json_build_object('id', v.id, 'name', v.name) order by v.at), '[]') from group_phones v where v.group_id = g.id and not v.pending) end,
+      'notes', case when is_admin(g.id, a) then (select coalesce(json_agg(json_build_object('id', v.id, 'name', v.name, 'text', v.text, 'at', v.at) order by v.at), '[]') from group_notes v where v.group_id = g.id and v.reply is null) end,
+      'news', (select coalesce(json_agg(json_build_object('name', v.name, 'by', case when is_admin(g.id, a) then c.name end, 'at', v.at) order by v.at), '[]') from group_news v left join accounts c on c.id = v.by_id   -- since the caller is in the group, without what the caller did
+        where v.group_id = g.id and v.by_id is distinct from a and (g.admin_id = a or v.at > least((select min(gp.at) from group_players gp join players p on p.id = gp.player_id where gp.group_id = g.id and p.account_id = a and not gp.pending), (select f.at from group_phones f where f.group_id = g.id and f.key_hash = ph and not f.pending))))
       ) order by lower(g.name))
       from groups g join accounts b on b.id = g.admin_id left join group_phones m on m.group_id = g.id and m.key_hash = ph where g.id in (select groups_of(a, ph))), '[]'),
     'waiting', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name, 'by', b.name) order by lower(g.name)) from groups g join accounts b on b.id = g.admin_id
       where g.id not in (select groups_of(a, ph)) and (exists (select 1 from group_phones v where v.group_id = g.id and v.key_hash = ph) or exists (select 1 from group_players gp join players p on p.id = gp.player_id where gp.group_id = g.id and p.account_id = a))), '[]'),
     'offers', coalesce((select json_agg(json_build_object('id', g.id, 'name', g.name, 'by', b.name, 'n', t.n) order by lower(g.name)) from groups_by_token(p_tokens) t join groups g on g.id = t.group_id join accounts b on b.id = g.admin_id
       where g.id not in (select groups_of(a, ph)) and not exists (select 1 from group_phones v where v.group_id = g.id and v.key_hash = ph) and not exists (select 1 from group_players gp join players p on p.id = gp.player_id where gp.group_id = g.id and p.account_id = a)), '[]'),
+    'replies', coalesce((select json_agg(json_build_object('id', v.id, 'group', g.name, 'text', v.text, 'reply', v.reply, 'by', v.reply_by, 'at', v.at) order by v.at) from group_notes v join groups g on g.id = v.group_id
+      where v.reply is not null and (v.account_id = a or v.account_id is null and v.key_hash = ph)), '[]'),
     'guests', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'until', g.until)) from guests g join players p on p.id = g.player_id where g.key_hash = ph and g.until > now()), '[]'),
     'gives', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'to', b.name)) from codes c join players p on p.id = c.player_id join accounts b on b.id = c.claimed_by where p.account_id = a and c.kind = 'give' and c.expires_at > now()), '[]'));
 end $$;
@@ -841,8 +931,8 @@ create trigger elo_gone after delete on results referencing old table as changed
 do $$ begin perform elo_rate(false, '-infinity'); perform elo_rate(true, '-infinity'); end $$;
 
 -- The helpers stay inside; everything the app calls is open and checks its key, token or password itself.
-revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, groups_by_token, playable, phone_hash, admin_of, new_code, open_code, elo_ahead, elo_before, elo_rate, elo_changed from public, anon, authenticated, service_role;
+revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, groups_by_token, playable, phone_hash, admin_of, owner_of, is_admin, tell_joined, new_code, open_code, elo_ahead, elo_before, elo_rate, elo_changed from public, anon, authenticated, service_role;
 grant execute on function register_account, login_account, recover_account, change_password, new_recovery, delete_account, account_info, remove_device, rename_device, link_start, link_claim, link_answer, create_player, set_player_password,
-  register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_delete,
+  register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_deputy, group_note, group_note_close, group_delete,
   give_start, give_claim, give_answer, guest_start, guest_claim, guest_end, play_info, send_feedback, reply_feedback, my_feedback to anon, authenticated;
 notify pgrst, 'reload schema';

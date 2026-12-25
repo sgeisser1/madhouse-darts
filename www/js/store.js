@@ -99,6 +99,9 @@ export const renamePhone = name => known() ? then(api('rpc/rename_device', {p_na
 export const groupAccept = (g, id) => then(api('rpc/group_accept', {p_key: key(), p_group: g, p_id: id}));
 export const groupRemove = (g, ids = null) => then(api('rpc/group_remove', {p_group: g, p_ids: ids, p_key: key() || null, p_phone: phone}));
 export const groupAdmin = (g, player) => then(api('rpc/group_admin', {p_key: key(), p_group: g, p_player: player}));
+export const groupDeputy = (g, player, on) => then(api('rpc/group_deputy', {p_key: key(), p_group: g, p_player: player, p_on: on}));
+export const groupNote = (g, text) => api('rpc/group_note', {p_group: g, p_text: text, ...me()});
+export const noteClose = (id, reply = null) => then(api('rpc/group_note_close', {p_id: id, p_reply: reply, ...me()}));   // answer it, or put it away
 export const groupDelete = g => then(api('rpc/group_delete', {p_key: key(), p_group: g}));
 export const giveStart = id => api('rpc/give_start', {p_key: key(), p_player: id}).then(r => r.code);
 export const giveClaim = code => api('rpc/give_claim', {p_key: key(), p_code: code});
