@@ -92,7 +92,9 @@ export const codeInfo = code => api('rpc/code_info', {p_code: code});
 export const groupCreate = name => then(api('rpc/group_create', {p_key: key(), p_name: name}));
 export const groupRename = (id, name) => then(api('rpc/group_rename', {p_key: key(), p_group: id, p_name: name}));
 export const groupCode = (id, fresh) => api('rpc/group_code', {p_key: key(), p_group: id, p_new: fresh}).then(r => r.code);
-export const groupJoin = ({code = null, id = null, players = [], device = ''}) => then(api('rpc/group_join', {p_code: code, p_group: id, p_players: players, p_key: key() || null, p_phone: phone, p_device: device, p_tokens: tokens()}));
+export const groupJoin = ({code = null, id = null, players = [], device = '', note = ''}) => then(api('rpc/group_join', {p_code: code, p_group: id, p_players: players, p_key: key() || null, p_phone: phone, p_device: device, p_note: note, p_tokens: tokens()}));
+export const known = () => !!db.account || db.play.waiting.length > 0 || db.play.groups.some(g => g.only);   // others see this phone in a list
+export const renamePhone = name => known() ? then(api('rpc/rename_device', {p_name: name, ...me()})).then(() => refreshAccount()) : Promise.resolve();
 export const groupAccept = (g, id) => then(api('rpc/group_accept', {p_key: key(), p_group: g, p_id: id}));
 export const groupRemove = (g, ids = null) => then(api('rpc/group_remove', {p_group: g, p_ids: ids, p_key: key() || null, p_phone: phone}));
 export const groupAdmin = (g, player) => then(api('rpc/group_admin', {p_key: key(), p_group: g, p_player: player}));

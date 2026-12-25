@@ -265,13 +265,15 @@ const inbox = () => {
   const u = U.offer();
   return [...(u ? [{act: 'update', icon: ICON.get, title: `Build ${u.build} available`, text: 'Tap to see what is new'}] : []),
     ...db.play.groups.flatMap(g => (g.asks || []).map(a => ({yes: 'gyes', no: 'gno', group: g.id, id: a.id, icon: a.kind === 'phone' ? ICON.phone : ICON.group, ...askText(a, g)}))),
+    ...(nameless() ? [{act: 'pname', icon: ICON.phone, title: 'Name this phone', text: 'So that others know whose phone it is'}] : []),
     ...offers().filter(o => !(db.settings.notnow || []).includes(o.id)),
     ...db.play.gives.map(p => ({yes: 'giveyes', no: 'giveno', id: p.id, icon: ICON.give, title: `${esc(p.to)} takes over ${esc(p.name)}`, text: 'You no longer manage this player after that'})),
     ...(fb.list || []).filter(t => unread(t) > 0).map(t => ({act: 'fbthread', id: t.id, icon: ICON.chat, title: 'Reply to your feedback', text: esc(t.text.length > 50 ? t.text.slice(0, 50) + '…' : t.text)}))];
 };
 // This phone loaded players with a password, now they are in a group: one tap asks to join it
 const offers = () => (db.play.offers || []).map(o => ({yes: 'oyes', no: 'ono', labels: ['Not now', 'Join'], id: o.id, icon: ICON.group, title: `Join ${esc(o.name)}`, text: `${o.n === 1 ? 'A player' : `${o.n} players`} on this phone ${o.n === 1 ? 'is' : 'are'} in this group now. Joining replaces the passwords.`}));
-const askText = (a, g) => a.kind === 'phone' ? {title: `${esc(a.name)} wants to play in ${esc(g.name)}`, text: `A phone that only plays · ${ago(a.at)}`} : {title: `${esc(a.name)} wants to join ${esc(g.name)}`, text: `${a.by ? `Managed by ${esc(a.by)} · ` : ''}${ago(a.at)}`};
+const askText = (a, g) => a.kind === 'phone' ? {title: `${esc(a.name)} wants to play in ${esc(g.name)}`, text: `${said(a)}A phone that only plays · ${ago(a.at)}`} : {title: `${esc(a.name)} wants to join ${esc(g.name)}`, text: `${said(a)}${a.phone ? `${esc(a.phone)} · ` : ''}${a.by ? `managed by ${esc(a.by)} · ` : ''}${ago(a.at)}`};
+const said = a => a.note ? `<q>${esc(a.note)}</q>` : '';
 const ago = at => { const m = Math.round((Date.now() - new Date(at)) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : date(at); };
 const ask = m => `<div class="req"><div class="t"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span></div><div class="row">${[['no', m.labels?.[0] || 'Decline'], ['yes', m.labels?.[1] || 'Accept']].map(([k, l]) => `<button type="button" class="${k}" data-act="${m[k]}" data-id="${m.id}" data-g="${m.group || ''}">${l}</button>`).join('')}</div></div>`;
 const letter = (m, end) => m.yes ? ask(m) : `<button type="button" class="mode mail" data-act="${m.act}" data-id="${m.id || ''}"><i>${m.icon}</i><span><b>${m.title}</b><small>${m.text}</small></span>${end}</button>`;
@@ -284,6 +286,7 @@ const SETPAGE = {
   inbox: () => (inbox().map(m => letter(m, ICON.next)).join('') || '<p class="mute">Nothing new.</p>') + (U.on ? `<button data-act="lookup">${ICON.get}Check for updates</button><p class="mute about">You have build ${BUILD}</p>` : ''),
   general: () => `
     <h3>Design</h3>${seg([['mono', 'Minimal'], ['classic', 'Classic']], db.settings.theme, 'theme')}
+    <h3>This phone <small>the name others see</small></h3><ul class="list"><li><span>${esc(db.settings.phone || 'No name yet')}</span><button data-act="pname">${db.settings.phone ? 'Rename' : 'Name it'}</button></li></ul>
     <h3>Cloud sync</h3>${seg([[true, 'On'], [false, 'Off']], db.settings.sync, 'syncset')}
     <small>${db.settings.sync ? 'Cloud profiles and their stats are kept up to date across devices.' : 'Paused. Nothing is deleted: games are kept on this device and uploaded when you switch it back on.'}</small>
     ${db.play.groups.length ? `<h3>Stats and Records <small>who they show first</small></h3>${groupSeg(groupOf(db.settings.group), 'mygroup')}` : ''}`,
@@ -382,7 +385,7 @@ const VIEWS = {
       ${off ? '<p class="mute">Cloud sync is off: switch it on in Settings → General.</p>' : ''}</main>${nav('settings')}`;
     return `${bar('Account', 'settings')}<main><div class="who"><b>${esc(a.name)}</b><small>manages ${plural(a.profiles.length, 'profile')}</small></div>
       <button data-act="aclink" ${off}>${ICON.phone}Move to a new phone</button>
-      <h2 class="sec">${ICON.phone}Signed-in phones</h2><ul class="list">${a.devices.filter(v => !v.pending).map(v => `<li><span>${esc(v.name)}<small>${v.me ? 'This phone' : `Last used ${new Date(v.seen).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}`}</small></span>${v.me ? '' : `<button data-act="acdev" data-id="${v.id}" ${off}>Sign out</button>`}</li>`).join('')}</ul>
+      <h2 class="sec">${ICON.phone}Signed-in phones</h2><ul class="list">${a.devices.filter(v => !v.pending).map(v => `<li><span>${esc(v.name)}<small>${v.me ? 'This phone' : `Last used ${new Date(v.seen).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'})}`}</small></span>${v.me ? `<button data-act="pname" ${off}>Rename</button>` : `<button data-act="acdev" data-id="${v.id}" ${off}>Sign out</button>`}</li>`).join('')}</ul>
       <h2 class="sec">${ICON.players}Profiles</h2>${a.profiles.length ? `<ul class="list">${a.profiles.map(p => `<li><span>${esc(p.name)}<small>${on.has(p.id) ? 'On this phone' : 'Not on this phone'}${p.password ? ' · other phones can load it' : ''}</small></span>${on.has(p.id) ? '' : `<button data-act="acload" data-id="${p.id}" ${off}>Load</button>`}</li>`).join('')}</ul>` : '<small>None yet. Create one in Players.</small>'}
       <h2 class="sec">${ICON.lock}Security</h2><div class="stack"><button data-act="acpass" ${off}>Change password</button><button data-act="acrec" ${off}>New recovery code</button><button data-act="acout" ${off}>Sign out</button><button class="danger" data-act="acdel" ${off}>Delete account</button></div>
       ${off ? '<p class="mute">Cloud sync is off: switch it on in Settings → General.</p>' : ''}</main>${nav('settings')}`;
@@ -742,13 +745,14 @@ const ACT = {
 
   // ---------- account (Settings → Account)
   acnew: d => sheet('acnew', 'Create account', `<p>One account for all the profiles you manage. By invitation only.</p>
-    <input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>${newPass()}${d?.code ? `<input type="hidden" name="code" value="${esc(d.code)}"><small>The code you scanned is your invitation.</small>` : codeField()}
+    <input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>${newPass()}${d?.code ? `<input type="hidden" name="code" value="${esc(d.code)}"><small>The code you scanned is your invitation.</small>` : codeField()}${deviceField()}
     <a class="quiet" data-act="acin">I have an account</a>`, 'Create'),
   acin: () => sheet('acin', 'Sign in', `<input name="name" placeholder="Account name" maxlength="30" autocomplete="username" required>
-    <input name="pass" type="password" placeholder="Password" autocomplete="current-password" required>
+    <input name="pass" type="password" placeholder="Password" autocomplete="current-password" required>${deviceField()}
     <a class="quiet" data-act="aclost">Forgot the password</a>`, 'Sign in'),
   aclost: () => sheet('aclost', 'Recover account', `<p>Your recovery code sets a new password. All other phones are signed out.</p>
-    <input name="name" placeholder="Account name" maxlength="30" required><input name="code" placeholder="Recovery code" maxlength="24" autocomplete="off" autocapitalize="characters" required>${newPass()}`, 'Recover'),
+    <input name="name" placeholder="Account name" maxlength="30" required><input name="code" placeholder="Recovery code" maxlength="24" autocomplete="off" autocapitalize="characters" required>${newPass()}${deviceField()}`, 'Recover'),
+  pname: () => sheet('pname', 'Name this phone', `<p>Others see this name when you join a group. You see it in the list of your phones.</p>${deviceField()}`, 'Save'),
   acpass: () => sheet('acpass', 'Change password', `<p>All other phones are signed out.</p><input name="old" type="password" placeholder="Current password" autocomplete="current-password" required>${newPass()}`, 'Change'),
   acrec: () => sheet('acrec', 'New recovery code', '<p>The old code stops working.</p><input name="pass" type="password" placeholder="Password" autocomplete="current-password" required>', 'New code'),
   acdel: () => sheet('acdel', 'Delete account?', `<p>Your account and ${db.account.profiles.length ? `<b>all ${db.account.profiles.length} profiles</b> it manages, with every result,` : 'its password'} are deleted for good, on all devices. This cannot be undone.</p>
@@ -779,7 +783,7 @@ const ACT = {
     if (open()) dlg.close();
   })()),
   aclinked: d => db.account ? modal(`<h2>Already signed in</h2><p>This phone uses the account ${esc(db.account.name)}. Sign out first to use another one.</p>`, [['OK']])
-    : sheet('aclinked', 'Move to this phone', `<p>${d?.code ? 'This phone takes over the account and profiles of your old phone.' : 'On your old phone, tap Settings → Account → Move to a new phone. Scan the QR code with the camera of this phone, or type the code here.'}</p><input name="code" value="${esc(d?.code || '')}" placeholder="Code" maxlength="30" autocomplete="off" autocapitalize="characters" required><label class="field">Name of this phone${deviceField()}</label>`, 'Continue'),
+    : sheet('aclinked', 'Move to this phone', `<p>${d?.code ? 'This phone takes over the account and profiles of your old phone.' : 'On your old phone, tap Settings → Account → Move to a new phone. Scan the QR code with the camera of this phone, or type the code here.'}</p><input name="code" value="${esc(d?.code || '')}" placeholder="Code" maxlength="30" autocomplete="off" autocapitalize="characters" required>${deviceField()}`, 'Continue'),
 
   // ---------- codes: scanned with the phone's camera (openLink) or typed here
   code: () => sheet('code', 'Use a code', `<p>Scan the QR code on the other phone with your <b>camera app</b>. Or type the code below it here.</p><input name="code" placeholder="Code" maxlength="30" autocomplete="off" autocapitalize="characters" required>
@@ -799,8 +803,7 @@ const ACT = {
   gno(d) { dlg.close(); bg(A.groupRemove(d.g, [d.id])); },
   oyes(d) {
     const o = db.play.offers.find(x => x.id === d.id);
-    if (db.account) return joinSheet({id: o.id, name: o.name, by: o.by});
-    bg(A.groupJoin({id: o.id, device: device()}).then(() => asked(o.name, o.by)));
+    joinSheet({id: o.id, name: o.name, by: o.by});
   },
   ono(d) { (db.settings.notnow ||= []).push(d.id); save('settings'); render(); },
   gcancel: d => bg(A.groupRemove(d.id)),
@@ -846,9 +849,10 @@ async function watch(step, until = Date.now() + 6e5) {
 function joinSheet({code = '', id = '', name, by = ''}) {
   const has = db.play.groups.find(g => g.id === id || g.name === name && g.by === by)?.players.map(p => p.id) || [], ps = db.players.filter(p => (p.mine || !isCloud(p)) && !has.includes(p.id));
   const tick = (n, v, l, s, on) => `<label class="tick"><span>${l}${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" name="${n}" value="${v}" ${on ? 'checked' : ''}></label>`;
-  sheet('join', by ? `Join ${esc(name)}` : `Add to ${esc(name)}`, `<p>Who should be in this group?</p><input type="hidden" name="code" value="${esc(code)}"><input type="hidden" name="gid" value="${id}"><input type="hidden" name="by" value="${esc(by)}">
-    <div class="ticks">${ps.map(p => tick('who', p.id, esc(p.name), p.mine ? '' : 'Will be saved to the cloud', ps.length === 1)).join('')}${by ? tick('only', 1, 'Only play on this phone', 'For a shared phone, no player joins', !ps.length) : ''}</div>
-    <small>The group sees the rating and all statistics of these players. You can leave at any time.</small>`, by ? 'Ask to join' : 'Add');
+  const who = `<p>Who should be in this group?</p><div class="ticks">${ps.map(p => tick('who', p.id, esc(p.name), p.mine ? '' : 'Will be saved to the cloud', ps.length === 1)).join('')}${by ? tick('only', 1, 'Only play on this phone', 'For a shared phone, no player joins', !ps.length) : ''}</div>
+    <small>The group sees the rating and all statistics of these players. You can leave at any time.</small>`;
+  sheet('join', by ? `Join ${esc(name)}` : `Add to ${esc(name)}`, `${db.account ? who : `<p>This phone can then play with the group’s players.</p><input type="hidden" name="solo" value="1">`}<input type="hidden" name="code" value="${esc(code)}"><input type="hidden" name="gid" value="${id}"><input type="hidden" name="by" value="${esc(by)}">
+    ${by ? `${deviceField()}<label class="field">Message to ${esc(by)}<input name="note" placeholder="e.g. Hello, it’s me, Max" maxlength="120" autocomplete="off"></label>` : ''}`, by ? 'Ask to join' : 'Add');
 }
 document.addEventListener('change', e => { const f = e.target.closest?.('[data-form=join]'); if (f && e.target.checked) f.querySelectorAll('.ticks input').forEach(x => { if (x !== e.target && (x.name === 'only') !== (e.target.name === 'only')) x.checked = false; }); });
 // A code was scanned or typed: ask the cloud what it is, then the right question.
@@ -856,7 +860,7 @@ async function useCode(code) {
   const c = await A.codeInfo(code), account = [['Create account', () => { after = code; ACT.acnew({code}); }, 'primary wide'], ['Sign in', () => { after = code; ACT.acin(); }, 'wide']];
   if (c.kind === 'link') return ACT.aclinked({code});
   if (c.kind === 'group') return db.account ? joinSheet({code, name: c.name, by: c.by})
-    : modal(`<h2>Join ${esc(c.name)}</h2><p>${esc(c.by)} invites you. With an account your own players join the group. Without one, this phone can only play with the group’s players.</p>`, [...account, ['Only play on this phone', () => bg(A.groupJoin({code, device: device()}).then(() => asked(c.name, c.by))), 'wide'], ['Cancel', null, 'ghost wide']]);
+    : modal(`<h2>Join ${esc(c.name)}</h2><p>${esc(c.by)} invites you. With an account your own players join the group. Without one, this phone can only play with the group’s players.</p>`, [...account, ['Only play on this phone', () => joinSheet({code, name: c.name, by: c.by}), 'wide'], ['Cancel', null, 'ghost wide']]);
   if (c.kind === 'give') return modal(`<h2>Take over ${esc(c.name)}?</h2><p><b>${esc(c.name)}</b> · ${plural(c.games, 'game')}</p><p>${esc(c.by || 'Somebody')} hands this player over to you. ${db.account ? `Your account ${esc(db.account.name)} will manage it.` : 'You need an account to manage it. This code is your invitation.'}</p>`,
     db.account ? [['Cancel'], ['Take over', () => bg(A.giveClaim(code).then(() => { (db.account.want ||= []).push(c.id); save('account'); taking(c); })), 'primary']] : [...account, ['Cancel', null, 'ghost wide']]);
   if (db.players.some(p => p.id === c.id && !p.guest)) return modal(`<h2>${esc(c.name)} is here already</h2><p>You can start playing, no code needed.</p>`, [['OK']]);
@@ -888,9 +892,11 @@ const moved = name => modal(`<h2>${esc(name)} is ready</h2><p>Your account and p
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const newPass = () => '<input name="pass" type="password" placeholder="New password, 8+ characters" minlength="8" autocomplete="new-password" required><input name="pass2" type="password" placeholder="Repeat password" autocomplete="new-password" required>';
 const same = f => { if (f.pass.value !== f.pass2.value) throw Error('The two passwords are not the same'); };
-// "Pixel 8" from the browser's own description, where it tells
-const device = () => /Android [\d.]+; (?!K\))([^;)]+?)(?: Build|\))/.exec(navigator.userAgent)?.[1] || (/Android/.test(navigator.userAgent) ? 'Android phone' : 'Browser');
-const deviceField = () => `<input name="device" value="${esc(device())}" maxlength="30">`;
+// The user names the phone, so that others know whose it is. Asked for before anybody gets to see it.
+const deviceField = () => `<label class="field">Name of this phone<input name="device" value="${esc(db.settings.phone || '')}" placeholder="e.g. Max’s phone" minlength="2" maxlength="30" autocomplete="off" required></label>`;
+const device = f => { const n = f.device.value.trim(); if (n.length < 2) throw Error('Give this phone a name'); return n; };
+const named = n => { db.settings.phone = n; save('settings'); };
+const nameless = () => !db.settings.phone && A.known() && cloud();
 // The recovery code is shown once. It only closes with the button.
 function showRecovery(code, done) {
   const c = code.match(/.{4}/g).join('-');
@@ -916,21 +922,22 @@ const FORMS = {
   async gname(f) { await A.groupRename(f.gid.value, f.name.value); },
   async join(f) {
     const ids = [...f.querySelectorAll('[name=who]:checked')].map(x => x.value), name = f.querySelector('h2').textContent.replace(/^(Join|Add to) /, '');
-    if (!ids.length && !f.only?.checked) throw Error('Pick at least one');
+    if (!ids.length && !f.only?.checked && !f.solo) throw Error('Pick at least one');
     for (const p of db.players.filter(p => ids.includes(p.id) && !isCloud(p))) await A.createPlayer(p.id, p.name).then(addPlayer, e => { throw Error(`${p.name}: ${e.message}`); });
-    await A.groupJoin({code: f.code.value || null, id: f.gid.value || null, players: ids, device: device()}); sync().catch(() => {});
+    await A.groupJoin({code: f.code.value || null, id: f.gid.value || null, players: ids, ...(f.by.value && {device: device(f), note: f.note.value})}); if (f.by.value) named(device(f)); sync().catch(() => {});
     if (f.by.value) return () => asked(name, f.by.value);
     toast('Done');
   },
   async ppass(f) { await A.playerPassword(f.pid.value, f.pass.value); toast('Password saved'); },
-  async acnew(f) { same(f); const a = await A.registerAccount(f.name.value, f.pass.value, f.code.value, device()); return signedIn(a); },
-  async acin(f) { return signedIn(await A.loginAccount(f.name.value, f.pass.value, device())); },
-  async aclost(f) { same(f); return signedIn(await A.recoverAccount(f.name.value, f.code.value, f.pass.value, device())); },
+  async acnew(f) { same(f); const a = await A.registerAccount(f.name.value, f.pass.value, f.code.value, device(f)); named(device(f)); return signedIn(a); },
+  async acin(f) { const a = await A.loginAccount(f.name.value, f.pass.value, device(f)); named(device(f)); return signedIn(a); },
+  async aclost(f) { same(f); const a = await A.recoverAccount(f.name.value, f.code.value, f.pass.value, device(f)); named(device(f)); return signedIn(a); },
   async acpass(f) { same(f); await A.changePassword(f.old.value, f.pass.value); toast('Password changed'); },
   async acrec(f) { const c = await A.newRecovery(f.pass.value); return () => showRecovery(c); },
   async acdel(f) { await A.deleteAccount(f.pass.value); view = ['settings']; toast('Account deleted'); },
+  async pname(f) { const n = device(f); await A.renamePhone(n); named(n); toast('Name saved'); },
   async aclinked(f) {
-    const a = await A.linkClaim(f.code.value, f.device.value);
+    const a = await A.linkClaim(f.code.value, device(f)); named(device(f));
     return async () => {
       modal(`<div class="link"><h2>Almost there</h2><p>Tap <b>Allow</b> on your old phone. Then the account <b>${esc(a.name)}</b> is on this phone.</p></div>`, [['Cancel']]);
       for (const until = Date.now() + 6e5; Date.now() < until;) {
@@ -1074,7 +1081,9 @@ document.addEventListener('visibilitychange', () => document.hidden || (checkUpd
 render();
 checkVersion();
 checkUpdate();
-A.refreshAccount().catch(() => {}).then(A.refreshPlay).catch(() => {}).then(sync).then(() => ['home', 'stats', 'players', 'group', 'account', 'settings'].includes(view[0]) && !dlg.open && render()).catch(() => {});
+A.refreshAccount().catch(() => {}).then(A.refreshPlay).catch(() => {}).then(sync).then(() => ['home', 'stats', 'players', 'group', 'account', 'settings'].includes(view[0]) && !dlg.open && render()).then(() => {
+  if (nameless() && !db.settings.phoneAsked && !dlg.open && $('nav')) { db.settings.phoneAsked = true; save('settings'); ACT.pname(); }   // once by itself, after that the inbox reminds
+}).catch(() => {});
 // Opened by a QR code: at the start, or while the app is running.
 if (native) { native('App', 'getLaunchUrl').then(r => openLink(r?.url)); window.Capacitor.addListener?.('App', 'appUrlOpen', r => openLink(r?.url)); }
 if (db.settings.fb) loadFb();

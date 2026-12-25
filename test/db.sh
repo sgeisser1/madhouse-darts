@@ -150,6 +150,8 @@ sees 'waiting: no'    "\"p_key\": \"$KM\"" '' BC
 sees 'admin: not yet' "\"p_key\": \"$K2\"" '' A
 ok 'shown as waiting' rpc/play_info "{\"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" '"waiting" : [{"id"'
 ok 'admin is asked'   rpc/play_info "{\"p_key\": \"$K2\", \"p_phone\": null}" '"name":"Bob","by":"Mate","kind":"player"'
+ok 'ask with a note'  rpc/group_join "$(join "\"$C\"" null "\"$PB\"" "\"$KM\"" $JAN | sed 's/}$/, "p_note": " Hello, it is me "}/')" '"Office"'
+ok 'note and phone'   rpc/play_info "{\"p_key\": \"$K2\", \"p_phone\": null}" '"phone":"Tab","note":"Hello, it is me"'
 ok 'no self-accept'   rpc/group_accept "{\"p_key\": \"$KM\", \"p_group\": \"$GR\", \"p_id\": \"$PB\"}" 'Only the admin'
 ok 'accept'           rpc/group_accept "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_id\": \"$PB\"}" ' 204'
 sees 'member'         "\"p_key\": \"$KM\"" '' ABC
@@ -160,6 +162,12 @@ ok 'member: no reset' rpc/reset_results "{\"p_id\": \"$PA\", \"p_key\": \"$KM\"}
 ok 'tablet asks'      rpc/group_join "$(join "\"$C\"" null '' null $TAB)" '"Office"'
 sees 'tablet waits'   "\"p_phone\": \"$TAB\"" '' ''
 ok 'accept tablet'    rpc/group_accept "{\"p_key\": \"$K2\", \"p_group\": \"$GR\", \"p_id\": \"$(Q -c 'select id from group_phones')\"}" ' 204'
+count 'note is gone'  "select count(*) from group_players where note is not null or phone is not null" 0
+ok 'rename: short'    rpc/rename_device "{\"p_name\": \" x \", \"p_phone\": \"$TAB\"}" '2 to 30'
+ok 'rename: signed out' rpc/rename_device '{"p_name": "Thief", "p_key": "nope"}' 'signed out'
+ok 'rename tablet'    rpc/rename_device "{\"p_name\": \" Bar tablet \", \"p_phone\": \"$TAB\"}" ' 204'
+ok 'rename phone'     rpc/rename_device "{\"p_name\": \"Mates phone\", \"p_key\": \"$KM\", \"p_phone\": \"$JAN\"}" ' 204'
+count 'only its own'  "select (select string_agg(name, ',') from group_phones) || (select count(*) from devices where name = 'Mates phone')" 'Bar tablet1'
 sees 'tablet sees'    "\"p_phone\": \"$TAB\"" '' AABB
 ok 'tablet plays'     rpc/save_results "{\"p_rows\": [$(row "${G/%0a/22}" $PA), $(row "${G/%0a/22}" $PC)], \"p_phone\": \"$TAB\"}" ' 204'
 count 'group only'    "select count(*) from results where game_id = '${G/%0a/22}'" 1

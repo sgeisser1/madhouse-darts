@@ -128,6 +128,8 @@ create table if not exists group_phones (   -- a phone that only plays, known by
   unique (group_id, key_hash)
 );
 create index if not exists group_phones_key_idx on group_phones (key_hash);
+alter table group_players add column if not exists phone text, add column if not exists note text;   -- who asks to join: the name of the phone and a few words, gone once accepted
+alter table group_phones add column if not exists note text;
 -- A player on someone else's phone for a day. Kept a week longer, so that games played offline can still come in.
 create table if not exists guests (
   player_id uuid not null references players on delete cascade,
@@ -545,9 +547,10 @@ create or replace function groups_by_token(p_tokens jsonb) returns table (group_
 $$;
 
 -- Ask to join, with a code, with tokens of the group's players, or as a member who adds more players: own players (p_players), or only this phone (none given). The admin's own players are in at once.
-create or replace function group_join(p_code text, p_group uuid, p_players uuid[], p_key text, p_phone text, p_device text, p_tokens jsonb default '{}') returns json
+drop function if exists group_join(text, uuid, uuid[], text, text, text, jsonb);
+create or replace function group_join(p_code text, p_group uuid, p_players uuid[], p_key text, p_phone text, p_device text, p_tokens jsonb default '{}', p_note text default '') returns json
 language plpgsql security definer set search_path = public as $$
-declare a uuid; g groups; ph text := phone_hash(p_phone);
+declare a uuid; g groups; ph text := phone_hash(p_phone); dn text := coalesce(nullif(left(trim(p_device), 30), ''), 'Phone'); nt text := nullif(left(trim(p_note), 120), '');
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
   if p_code is not null then p_group := (open_code(p_code, 'group')).group_id;
@@ -557,19 +560,29 @@ begin
     or a is distinct from g.admin_id and (select count(*) from group_players where group_id = g.id and pending) + (select count(*) from group_phones where group_id = g.id and pending) >= 40 then raise exception 'This group is full, or too many are waiting for the admin'; end if;
   if cardinality(p_players) > 0 then
     if (select count(*) from players where id = any(p_players) and account_id = a) <> cardinality(p_players) then raise exception 'You can only add players you manage'; end if;
-    insert into group_players (group_id, player_id, pending) select g.id, x, a <> g.admin_id from unnest(p_players) x on conflict do nothing;
+    insert into group_players as m (group_id, player_id, pending, phone, note) select g.id, x, a <> g.admin_id, case when a <> g.admin_id then dn end, case when a <> g.admin_id then nt end from unnest(p_players) x
+      on conflict (group_id, player_id) do update set phone = excluded.phone, note = excluded.note where m.pending;
   else
-    insert into group_phones (group_id, key_hash, name) values (g.id, ph, coalesce(nullif(left(trim(p_device), 30), ''), 'Phone')) on conflict (group_id, key_hash) do update set name = excluded.name;
+    insert into group_phones as m (group_id, key_hash, name, note) values (g.id, ph, dn, nt) on conflict (group_id, key_hash) do update set name = excluded.name, note = case when m.pending then excluded.note end;
   end if;
   return json_build_object('id', g.id, 'name', g.name);
 end $$;
 
+-- The name others see for this phone: signed in to an account, or a phone that only plays in groups.
+create or replace function rename_device(p_name text, p_key text default null, p_phone text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare d devices;
+begin
+  if length(trim(p_name)) not between 2 and 30 or p_name is null then raise exception 'Name needs 2 to 30 characters'; end if;
+  if p_key is not null then d := my_device(p_key); update devices set name = trim(p_name) where id = d.id; end if;
+  if p_phone is not null then update group_phones set name = trim(p_name) where key_hash = phone_hash(p_phone); end if;
+end $$;
 create or replace function group_accept(p_key text, p_group uuid, p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare a uuid := admin_of(p_key, p_group);
 begin
-  update group_players set pending = false, at = now() where group_id = p_group and player_id = p_id and pending;
-  if not found then update group_phones set pending = false where group_id = p_group and id = p_id and pending; end if;
+  update group_players set pending = false, at = now(), phone = null, note = null where group_id = p_group and player_id = p_id and pending;
+  if not found then update group_phones set pending = false, note = null where group_id = p_group and id = p_id and pending; end if;
   if not found then raise exception 'This request is gone'; end if;
 end $$;
 
@@ -668,8 +681,8 @@ begin
       'players', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'by', c.name, 'mine', p.account_id is not distinct from a, 'boss', p.account_id = g.admin_id, 'wait', gp.pending) order by lower(p.name))
         from group_players gp join players p on p.id = gp.player_id left join accounts c on c.id = p.account_id where gp.group_id = g.id and (not gp.pending or p.account_id = a)), '[]'),
       'asks', case when g.admin_id = a then (select coalesce(json_agg(x order by x.at), '[]') from (
-        select p.id, p.name, c.name "by", 'player' kind, gp.at from group_players gp join players p on p.id = gp.player_id left join accounts c on c.id = p.account_id where gp.group_id = g.id and gp.pending
-        union all select v.id, v.name, null, 'phone', v.at from group_phones v where v.group_id = g.id and v.pending) x) end,
+        select p.id, p.name, c.name "by", 'player' kind, gp.at, gp.phone, gp.note from group_players gp join players p on p.id = gp.player_id left join accounts c on c.id = p.account_id where gp.group_id = g.id and gp.pending
+        union all select v.id, v.name, null, 'phone', v.at, null, v.note from group_phones v where v.group_id = g.id and v.pending) x) end,
       'seats', case when g.admin_id = a then (select coalesce(json_agg(json_build_object('id', v.id, 'name', v.name) order by v.at), '[]') from group_phones v where v.group_id = g.id and not v.pending) end
       ) order by lower(g.name))
       from groups g join accounts b on b.id = g.admin_id left join group_phones m on m.group_id = g.id and m.key_hash = ph where g.id in (select groups_of(a, ph))), '[]'),
@@ -829,7 +842,7 @@ do $$ begin perform elo_rate(false, '-infinity'); perform elo_rate(true, '-infin
 
 -- The helpers stay inside; everything the app calls is open and checks its key, token or password itself.
 revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, groups_by_token, playable, phone_hash, admin_of, new_code, open_code, elo_ahead, elo_before, elo_rate, elo_changed from public, anon, authenticated, service_role;
-grant execute on function register_account, login_account, recover_account, change_password, new_recovery, delete_account, account_info, remove_device, link_start, link_claim, link_answer, create_player, set_player_password,
+grant execute on function register_account, login_account, recover_account, change_password, new_recovery, delete_account, account_info, remove_device, rename_device, link_start, link_claim, link_answer, create_player, set_player_password,
   register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_delete,
   give_start, give_claim, give_answer, guest_start, guest_claim, guest_end, play_info, send_feedback, reply_feedback, my_feedback to anon, authenticated;
 notify pgrst, 'reload schema';

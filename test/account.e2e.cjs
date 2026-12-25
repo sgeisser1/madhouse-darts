@@ -9,7 +9,7 @@ const assert = require('assert/strict'), {sql, start} = require('./phones.cjs');
   await one.act('newp'); await one.shot('0-new-player-no-account'); await one.fill1({name: 'Mia'}); await one.ok(); await one.waitForSelector('dialog', {state: 'hidden'});
 
   await one.tab('settings'); await one.shot('1-settings'); await one.click('main [data-v=account]'); await one.shot('1b-account'); await one.act('acnew'); await one.shot('2-create');
-  await one.fill1({name: 'Stephan', pass: 'longsecret', pass2: 'longsecert', code: 'WRONG'}); await one.ok(); await one.text('are not the same'); await one.shot('2b-typo'); await one.fill1({pass2: 'longsecret'}); await one.ok(); await one.text('not valid');
+  await one.fill1({name: 'Stephan', pass: 'longsecret', pass2: 'longsecert', code: 'WRONG', device: 'Stephans phone'}); await one.ok(); await one.text('are not the same'); await one.shot('2b-typo'); await one.fill1({pass2: 'longsecret'}); await one.ok(); await one.text('not valid');
   await one.fill1({code: 'test-code'}); await one.ok(); await one.text('Your recovery code'); await one.shot('3-recovery');
   const rec = await one.textContent('.code'); await one.keyboard.press('Escape'); assert(await one.isVisible('.code'), 'the recovery code must not close by accident');
   await one.ok();
@@ -30,14 +30,14 @@ const assert = require('assert/strict'), {sql, start} = require('./phones.cjs');
   const code = (await one.textContent('.link small b')).replace(/ /g, '');
   await two.tab('settings'); await two.click('main [data-v=account]'); await two.act('aclinked'); await two.shot('7-type'); await two.click('dialog [data-act=closedlg]'); await two.act('acin'); await two.shot('7-sign-in'); await two.click('dialog [data-act=closedlg]');
   await two.evaluate(c => { const el = document.createElement('i'); el.dataset.act = 'aclinked'; el.dataset.code = c; el.id = 'fake'; document.querySelector('main').append(el); el.click(); }, code);   // what openLink does in the app
-  await two.shot('9-new-phone'); assert.equal(await two.inputValue('dialog [name=device]'), 'SM-S921B'); await two.ok(); await two.text('Almost there'); await two.shot('10-waiting');
+  await two.shot('9-new-phone'); await two.fill1({device: 'New phone'}); await two.ok(); await two.text('Almost there'); await two.shot('10-waiting');
   await one.text('Is this your new phone'); await one.shot('11-allow'); await one.ok(); await one.text('is ready'); await one.shot('11b-ready'); await one.click('dialog button.ghost');
   await two.text('Signed in as Stephan'); await two.waitForTimeout(500); await two.shot('12-account');
   assert.deepEqual((await two.store('players')).map(p => p.name).sort(), ['Jan', 'Mia', 'Roland', 'Tom']); assert.equal((await two.store('results')).length, 3);
 
   // sign it out from the first phone: profiles and results leave it, results that were not uploaded wait
   await two.evaluate(() => { const r = JSON.parse(localStorage['madhouse.results']); r.push({...r[0], game_id: crypto.randomUUID(), synced: undefined}); localStorage['madhouse.results'] = JSON.stringify(r); });
-  await one.waitForSelector('[data-act=acdev]'); await one.act('acdev'); await one.click('dialog button.danger'); await one.waitForTimeout(400);
+  await one.waitForSelector('[data-act=acdev]'); await one.act('pname'); await one.fill1({device: 'Office phone'}); await one.ok(); await one.waitForSelector('li:has-text("Office phone")'); await one.shot('12b-renamed'); await one.act('acdev'); await one.click('dialog button.danger'); await one.waitForTimeout(400);
   await two.reload(); await two.waitForTimeout(600);
   assert.equal(await two.store('account'), null); assert.deepEqual(await two.store('players'), []); assert.equal((await two.store('results')).length, 1);
 
