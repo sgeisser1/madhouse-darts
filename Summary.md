@@ -374,7 +374,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
-## v1.66 / Build 67 (noch nicht veröffentlicht) — Ansagen nach Situation
+## v1.66 / Build 67 (2026-12-25) — Ansagen nach Situation
 - Etappe 5 (Store) ist auf später verschoben, zuerst wird getestet.
 - `www/js/moment.js` beurteilt die X01-Aufnahme: hingestellt, Doppel verpasst, Dürre (9+ Darts auf Doppel), Rest 2, Rest 4/32/40/50/170/Bogey, hoher Checkout, Sieg (Aufholjagd, knapp, klar, aus dem Madhouse). `voice.js` wählt danach Spruch (`CHANCE`) und Ton: `calm<n>` = kleine Zahl ohne Enttäuschung, beide Stimmen.
 - Serie unter 20 → `rslump`, danach 100+ → `rwake`. Schlechte Würfe werden öfter kommentiert (25 % statt 10 %). Seltene Momente (ab 0.8) durchbrechen die Pause nach einem Spruch.
