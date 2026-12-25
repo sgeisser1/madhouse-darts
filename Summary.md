@@ -374,8 +374,15 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
+## v1.67 / Build 68 (noch nicht veröffentlicht) — Handynamen, Nachricht beim Beitreten, Caller-Sprüche
+- Name des Handys (`settings.phone`) ist Pflicht bei Konto erstellen, Anmelden, Wiederherstellen, Umziehen und Gruppe beitreten. Das Modell als Vorschlag ist weg. Ändern: Settings → General oder Account. DB: `rename_device`.
+- Handys aus älteren Versionen, die andere sehen (Konto oder Gruppe): einmal beim Start gefragt, danach erinnert die Inbox.
+- Beitreten hat ein freiwilliges Feld „Message to <Admin>“ (`group_join.p_note`, max. 120 Zeichen); wird beim Annehmen gelöscht. Alte Apps können weiter beitreten, nur ohne Nachricht.
+- Standard: Erzähler und Vibration Light. „caller“ war bisher auch ohne Wahl gespeichert, darum stellt `settings.v` 5 alle einmalig auf den Erzähler um; ein gewähltes Vibration „Off“ bleibt.
+- Caller: 57 eigene Sprüche für die Situationen aus `moment.js`.
+
 ## v1.66 / Build 67 (2026-12-25) — Ansagen nach Situation
 - Etappe 5 (Store) ist auf später verschoben, zuerst wird getestet.
 - `www/js/moment.js` beurteilt die X01-Aufnahme: hingestellt, Doppel verpasst, Dürre (9+ Darts auf Doppel), Rest 2, Rest 4/32/40/50/170/Bogey, hoher Checkout, Sieg (Aufholjagd, knapp, klar, aus dem Madhouse). `voice.js` wählt danach Spruch (`CHANCE`) und Ton: `calm<n>` = kleine Zahl ohne Enttäuschung, beide Stimmen.
 - Serie unter 20 → `rslump`, danach 100+ → `rwake`. Schlechte Würfe werden öfter kommentiert (25 % statt 10 %). Seltene Momente (ab 0.8) durchbrechen die Pause nach einem Spruch.
-- Erzähler: 100 schwache Sprüche raus, 102 neue (76 von Stephan behalten, 26 ergänzt, weil bei Madhouse/Sieg wenig übrig blieb). Neue Texte ohne „he“, rund 100 alte sagen noch „he“/„man“. Der Caller hat noch keine Sprüche für die Situationen, er schweigt dort.
+- Erzähler: 100 schwache Sprüche raus, 102 neue (76 von Stephan behalten, 26 ergänzt, weil bei Madhouse/Sieg wenig übrig blieb). Neue Texte ohne „he“, rund 100 alte sagen noch „he“/„man“.

@@ -456,3 +456,22 @@ more(narrator, {
 });
 // Small scores that were not poor at all (a double is set up): calm<n>, without the disappointed tone.
 for (let n = 1; n <= 39; n++) { const w = cap(word(n)); caller['calm' + n] = [`[confident] ${w}.`, ...(n < 20 ? [`[warmly] ${w}.`] : [])]; if (n < 20) narrator['calm' + n] = [`[calmly] ${w}.`, `[warmly] ${w}.`]; }
+
+// The caller's own remarks for a moment in the game. They fit every player as well.
+more(caller, {
+  rslump: ['[sighs] Shall we just turn the scoreboard off?', '[deadpan] Three in a row. That\'s not a slump, that\'s a lifestyle.', '[mocking] Do you want the board a bit closer?', '[laughs] Somebody fetch a chair. This could take a while.', '[groans] I shouted for this? I trained for years!'],
+  rsetup: ['[impressed] Ooh, tidy. Very tidy.', '[warmly] Lovely set-up. Now comes the hard bit.', '[whispering] That was actually clever. Don\'t tell anyone.', '[confident] Job done. Now find the double.', '[laughs] Look at that! There\'s a brain in there after all!'],
+  rmissed: ['[groans] Ohhh! The double was right there!', '[mocking] Doubles, love. The thin bit on the outside.', '[sighs] Never mind. The double\'s not going anywhere.', '[laughs] So close I could smell it!', '[deadpan] Everyone\'s a champion until the double.', '[whispering] Don\'t panic. Everyone else, please panic.'],
+  rdrought: ['[groans] Hit it! Somebody! Anybody! Hit it!', '[deadpan] I\'ve grown a beard since the first dart at that double.', '[sighs] My shift ends at some point, you know.', '[mocking] Last orders, please! Last orders at the double!'],
+  rmad: ['[ominous] Welcome... to the MADHOUSE!', '[excited] It\'s the madhouse, ladies and gentlemen!', '[laughs] Double one! Get comfy, you live here now.', '[whispering] The madhouse. Nobody breathe.', '[groans] Oh no. Not the madhouse. Anything but the madhouse.', '[mocking] Madhouse! Population: you.'],
+  rstillmad: ['[sighs] Still in the madhouse.', '[laughs] Shall we have your post sent there?', '[deadpan] The madhouse sends its regards. And the bill.'],
+  rmadwin: ['[screaming] OUT OF THE MADHOUSE! WHAT A FINISH!', '[shouting] DOUBLE ONE! THE BRAVEST DOUBLE OF THEM ALL!', '[laughing hysterically] Double one! You absolute lunatic!'],
+  left170: ['[excited] One hundred and seventy left. The big fish is in the water!'], left50: ['[excited] Fifty left. Bullseye for the glory!'], left40: ['[confident] Forty left. Double top! The people\'s favourite!'], left32: ['[confident] Thirty-two left. Double sixteen. The professionals\' choice. And yours, apparently.'], left4: ['[warning] Four left. Double two. Careful, the madhouse is next door!'],
+  leftbogey: ['[laughs] That\'s a bogey number! No way out from there!', '[mocking] Of all the numbers you could\'ve left. That one.'],
+  rwake: ['[screaming] WHERE HAS THAT BEEN ALL NIGHT?', '[laughing] It\'s alive! IT\'S ALIVE!', '[shocked] Hang on. Who swapped the player?'],
+  rfinish: ['[screaming] WHAT A CHECKOUT! WHAT A CHECKOUT!', '[shouting] FROM MILES OUT! ABSOLUTELY MILES OUT!', '[ecstatic screaming] GET IN! GET! IN!', '[losing his mind] THAT\'S GOING ON THE OFFICE WALL!'],
+  rfish: ['[screaming at the top of his lungs] THE BIG FISH! THE BIG FISH! ONE HUNDRED AND SEVENTY!'],
+  rclose: ['[breathless] Oh, that was close! My poor heart!', '[laughs] Robbed! Absolutely robbed! Unlucky, you lot.', '[excited] By a whisker! By a single whisker!', '[mocking] So close, losers. History won\'t remember it.'],
+  rcomeback: ['[screaming] THE COMEBACK! OH, THE COMEBACK!', '[excited] Dead and buried! And now look!', '[laughing] And you all thought it was over! So did I!'],
+  rthrash: ['[laughs] That wasn\'t a match, that was a mugging!', '[mocking] Did the others know we\'d started?', '[deadpan] Somebody ring their mums.'],
+});

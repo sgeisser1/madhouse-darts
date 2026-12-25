@@ -10,7 +10,7 @@ export const db = {
   results: ls('results') || [],   // one row per player per finished game
   game: ls('game'),               // game in progress
   setup: {sel: [], random: true, cfg: {}, ...ls('setup')},
-  settings: {voice: true, caller: 'caller', theme: 'mono', layout: 'list', sync: true, c26: true, c29: true, ...ls('settings'), ...CONFIG},   // the cloud connection is built in, not user-editable
+  settings: {voice: true, caller: 'narrator', haptic: 'light', theme: 'mono', layout: 'list', sync: true, c26: true, c29: true, ...ls('settings'), ...CONFIG},   // the cloud connection is built in, not user-editable
 };
 export const save = k => ls(k, db[k]);
 let dev = ls('device');   // random id of this install: owns its feedback threads (there is no login)
@@ -22,6 +22,7 @@ if (!(db.settings.v >= 3)) {   // new defaults reach existing installs too, once
   Object.assign(db.settings, {theme: 'mono', v: 3}); save('settings');
 }
 if (!(db.settings.v >= 4)) { (db.setup.cfg.atc ||= {}).skip = true; save('setup'); db.settings.v = 4; save('settings'); }   // skip ahead is the default now (build 39)
+if (!(db.settings.v >= 5)) { db.settings.caller = 'narrator'; db.settings.v = 5; save('settings'); }   // the narrator is the default now (build 68); the old default was stored like a choice, so everyone moves once
 if (!['mono', 'classic'].includes(db.settings.theme)) { db.settings.theme = 'mono'; save('settings'); }   // the neon designs are gone (build 37)
 export const cloud = () => !!(db.settings.sync && db.settings.url && db.settings.key);   // off = paused: nothing is deleted, results queue up
 

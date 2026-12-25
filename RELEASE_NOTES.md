@@ -2,6 +2,14 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 68 · v1.67
+
+- Every phone has a name: you enter it when you join a group and change it in Settings, General
+- Write a short message when you ask to join, the admin sees it in the inbox
+- Phones without a name are asked once
+- The narrator is the standard voice now and every dart gives a light buzz, both can be changed in Settings, Darts
+- Darts caller: own lines for the madhouse, missed doubles, big checkouts, comebacks and close wins
+
 ## Build 67 · v1.66
 
 - The voice understands the game: a small score that leaves a double is no longer called a bad visit
