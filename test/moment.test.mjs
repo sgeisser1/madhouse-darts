@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {replay} from '../www/js/engine.js';
+import {moment} from '../www/js/moment.js';
+
+// play(visits, cfg): "T20 T20 20", players take turns; → the moment of the last visit
+const dart = t => { const [, m, n] = t.match(/^([SDT]?)(\d+)$/); return {n: +n, m: {'': 1, S: 1, D: 2, T: 3}[m]}; };
+const play = (visits, cfg = {}, players = 1) => moment(replay({mode: 'x01', cfg: {start: 501, in: 'straight', out: 'double', legs: 1, ...cfg}, players: Array.from({length: players}, (_, i) => ({id: 'p' + i, name: 'P' + i})), darts: visits.flatMap(v => v.split(' ').map(dart))}));
+const is = (m, pool, calm) => { assert.equal(m.pool, pool); assert.equal(!!m.calm, !!calm); };
+
+test('far from a finish only the score counts', () => is(play(['1 1 1']), undefined));
+test('two from four is no poor visit: it is the madhouse', () => is(play(['2 0 0'], {start: 4}), 'rmad', true));
+test('still two left', () => { is(play(['0 0 0'], {start: 2}), 'rstillmad', true); is(play(['20'], {start: 2}), 'rstillmad', true); });
+test('a small score that leaves a double', () => is(play(['0 0 1'], {start: 37}), 'rsetup', true));
+test('famous numbers left', () => { is(play(['0 0 5'], {start: 45}), 'left40', true); is(play(['T20 T20 T20'], {start: 350}), 'left170', true); is(play(['20 1 0'], {start: 190}), 'leftbogey'); });
+test('darts at a double: missed, then a drought', () => { is(play(['0 0 0'], {start: 40}), 'rmissed', true); is(play(['0 0 0', '0 0 0', '0 0 0'], {start: 40}), 'rdrought', true); });
+test('bust', () => is(play(['T20'], {start: 41}), 'rbust'));
+test('wins', () => {
+  is(play(['D1'], {start: 2}), 'rmadwin');
+  is(play(['T20 T20 D25'], {start: 170}), 'rfish');
+  is(play(['T20 D20'], {start: 100}), 'rfinish');
+  is(play(['1 0 0', '20 20 21', 'T20 0 0', '0 0 0', 'D20'], {start: 101}, 2), 'rclose');
+  is(play(['T20 0 0', '1 1 1', '1 0 D20'], {start: 101}, 2), 'rthrash');
+  is(play(['1 1 1', 'T20 T20 T20', 'T20 T20 T20', '1 1 1', 'T20 T17 D18'], {start: 330}, 2), 'rfinish');
+  is(play(['1 1 1', 'T20 T20 20', 'T20 T20 0', '1 1 1', '20 20 D9'], {start: 181}, 2), 'rcomeback');
+});
+test('other out rules', () => { is(play(['1 0 0'], {start: 3, out: 'straight'}), 'rmissed', true); is(play(['0 0 0'], {start: 60, out: 'master'}), 'rmissed', true); });
+test('other games keep judging by the score', () => assert.equal(moment({mode: 'elimination', cfg: {}, ev: {total: 5}}).pool, undefined));
+test('double in: nothing opened yet', () => is(play(['1 1 1'], {start: 101, in: 'double'}), undefined));

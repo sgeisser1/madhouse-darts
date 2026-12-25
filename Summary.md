@@ -374,7 +374,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
-## Ansagen smarter (Entwurf, 2026-12-25)
+## v1.66 / Build 67 (noch nicht veröffentlicht) — Ansagen nach Situation
 - Etappe 5 (Store) ist auf später verschoben, zuerst wird getestet.
-- Ziel: Ansage nach Situation statt nur nach Punkten (hingestellt, Doppel verpasst, Rest 2 = Madhouse, hoher Checkout, Aufholjagd …), Zahlen in der Schlussphase neutral statt enttäuscht. Smarte Beurteilung für beide Stimmen, neue Sprüche zuerst für den Erzähler.
-- Entwurf der 102 neuen Sprüche: `tools/lines.next.mjs` (ohne „he“, nicht aufgenommen). Stephan streicht auf der Seite „Sprüche streichen“, dort sind 100 der 362 bisherigen als schwach vorgemerkt. Erst danach vertonen.
+- `www/js/moment.js` beurteilt die X01-Aufnahme: hingestellt, Doppel verpasst, Dürre (9+ Darts auf Doppel), Rest 2, Rest 4/32/40/50/170/Bogey, hoher Checkout, Sieg (Aufholjagd, knapp, klar, aus dem Madhouse). `voice.js` wählt danach Spruch (`CHANCE`) und Ton: `calm<n>` = kleine Zahl ohne Enttäuschung, beide Stimmen.
+- Serie unter 20 → `rslump`, danach 100+ → `rwake`. Schlechte Würfe werden öfter kommentiert (25 % statt 10 %). Seltene Momente (ab 0.8) durchbrechen die Pause nach einem Spruch.
+- Erzähler: 100 schwache Sprüche raus, 102 neue (76 von Stephan behalten, 26 ergänzt, weil bei Madhouse/Sieg wenig übrig blieb). Neue Texte ohne „he“, rund 100 alte sagen noch „he“/„man“. Der Caller hat noch keine Sprüche für die Situationen, er schweigt dort.

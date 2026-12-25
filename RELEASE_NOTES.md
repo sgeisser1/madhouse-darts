@@ -2,6 +2,13 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 67 · v1.66
+
+- The voice understands the game: a small score that leaves a double is no longer called a bad visit
+- Narrator: about 100 new lines, 100 weak ones are gone
+- Own lines for the madhouse, missed doubles, big checkouts, comebacks and close wins
+- Three bad visits in a row: he gets meaner
+
 ## Build 66 · v1.65
 
 - One rating per player: the same number on every phone, also for guests

@@ -1,5 +1,6 @@
 // The caller: recorded clips of a darts referee, with the device's speech engine as fallback.
 import {db} from './store.js';
+import {moment} from './moment.js';
 
 // Inside the Android app the WebView has no speech synthesis, so native plugins are called through the Capacitor bridge.
 export const native = window.Capacitor?.isNativePlatform?.() ? (plugin, method, opts) => window.Capacitor.nativePromise(plugin, method, opts).catch(() => {}) : null;
@@ -30,6 +31,7 @@ let audio;
 for (const p of Object.values(packs)) fetch(`voice/${p.dir}index.json`).then(r => r.json()).then(l => p.clips = Array.isArray(l) ? Object.fromEntries(l.map(k => [k, 1])) : l).catch(() => {});
 const pack = k => db.settings.caller === 'narrator' && packs.narrator.clips[k] ? packs.narrator : packs.caller;
 const has = k => k !== '_rare' && !!pack(k).clips[k];
+const own = k => !!(packs[db.settings.caller] || packs.caller).clips[k];   // without borrowing from the other voice
 function take(k) {   // a random take, never the same one twice in a row; "rare" takes (throat clearing) only 20 % of the time
   const p = pack(k), n = p.clips[k], id = p.dir + k, rare = p.clips._rare?.[k] || [];
   const free = Array.from({length: n}, (_, i) => i + 1).filter(i => i !== last[id] || n === 1);
@@ -46,25 +48,28 @@ function play(files, fallback) {   // one clip, or several back to back
   if (rest.length) a.onended = () => audio === a && play(rest);
   a.play().catch(() => fallback?.());
 }
-// Remarks: a line without numbers after the score, from the pool of its band. Kept short and rare: mostly at moments
-// that deserve it (nothing, a big score, 180, a bust, the win, a player stuck low three visits running), otherwise now
-// and then an anecdote (rfun). After a remark the next three calls stay plain. The narrator talks a bit more than the caller.
+// Remarks: a line without numbers after the score. The moment in the game comes first (moment.js: set up, missed, madhouse …), then the
+// band of the score. Kept short and rare: likely where it is deserved, otherwise now and then an anecdote (rfun). After a remark the
+// next three calls stay plain, except for the rare moments (chance from .8). The narrator talks a bit more than the caller.
 const BANDS = [0, 19, 39, 59, 79, 99, 139, 179, 180], low = {};
+const CHANCE = {rwin: .8, rcomeback: 1, rclose: .9, rthrash: .9, rmadwin: 1, rfish: 1, rfinish: .9, rmad: .8, rstillmad: .4, rbust: .5, rmissed: .35, rdrought: .5, rsetup: .35, rslump: .7, rwake: .9, left4: .7, left32: .4, left40: .4, left50: .4, left170: .8, leftbogey: .5};
+const WIN = ['rcomeback', 'rclose', 'rthrash', 'rmadwin', 'rfish', 'rfinish'];
 let quiet = 0;
-function remark(pool, eq, pi) {
-  if (pi != null) low[pi] = eq < 20 ? (low[pi] || 0) + 1 : 0;
-  if (quiet > 0) { quiet--; return []; }
-  const streak = pi != null && low[pi] >= 3;
-  const chance = pool === 'rwin' ? .8 : pool ? .5 : eq === 180 ? .9 : streak ? .7 : eq >= 140 ? .5 : eq >= 100 ? .3 : eq === 0 ? .35 : .1;
-  const special = pool || eq === 0 || eq >= 100 || streak;
+function remark(pool, eq, pi) {   // pool null: this visit needs no comment
+  let bad = 0;
+  if (pi != null && pool === undefined) { bad = low[pi] || 0; low[pi] = eq < 20 ? bad + 1 : 0; }
+  if (pool === undefined) pool = eq >= 100 && bad >= 2 && has('rwake') ? 'rwake' : low[pi] >= 3 && has('rslump') ? 'rslump' : undefined;
+  if (pool && !has(pool)) pool = WIN.includes(pool) ? 'rwin' : null;
+  const chance = pool ? CHANCE[pool] : pool === null ? 0 : eq === 180 ? .9 : low[pi] >= 3 ? .7 : eq >= 140 ? .5 : eq >= 100 ? .3 : eq === 0 ? .35 : eq < 20 ? .25 : .1;
+  if (quiet > 0 && chance < .8) { quiet--; return []; }
   if (Math.random() >= chance * (db.settings.caller === 'narrator' ? 1 : .8)) return [];
-  const k = pool || (!special && has('rfun') && Math.random() < .4 ? 'rfun' : 'r' + BANDS.findIndex(m => eq <= m));
+  const k = pool || (eq >= 20 && eq < 100 && has('rfun') && Math.random() < .4 ? 'rfun' : 'r' + BANDS.findIndex(m => eq <= m));
   if (!has(k)) return [];
-  quiet = 3; if (streak) low[pi] = 0;
+  quiet = 3; if (low[pi] >= 3) low[pi] = 0;
   return [take(k)];
 }
 // keys: a clip name, or a list of clip names spoken one after the other; eq: the visit as an X01 score, for the remark
-function call(keys, text, mood, eq, pool, pi) {
+function call(keys, text, mood, eq, pool, pi) {   // pool: undefined = by the score, null = no remark
   keys = [keys].flat().map(String);
   keys.every(has) ? play([...keys.map(take), ...(eq != null || pool ? remark(pool, eq, pi) : [])], () => say(text, mood)) : say(text, mood);
 }
@@ -79,18 +84,19 @@ export const eliminated = () => call('eliminated', 'Eliminated!', 1);
 export function announce(s, kill = true) {   // kill: false when the elimination was already called earlier in the visit
   const e = s.ev, n = e.total;
   if (e.quiet) return;
-  if (e.win) return call('gameshot', `Game shot, and the match, ${s.ps[s.winner].name}!`, 1, null, 'rwin');
-  if (e.leg) return call('leg', `Game shot, and the leg, ${e.name}!`, .8);
+  const {pool, calm} = moment(s);
+  if (e.win) return call('gameshot', `Game shot, and the match, ${s.ps[s.winner].name}!`, 1, null, pool);
+  if (e.leg) return call('leg', `Game shot, and the leg, ${e.name}!`, .8, null, pool);
   if (e.co) return call('gameshot', 'Game shot!', 1);
-  if (e.bust) return play(['bust', ...remark('rbust')]);
+  if (e.bust) return play(['bust', ...remark(pool)]);
   if (e.mute) return;
   if (e.shanghai) return call('shanghai', 'Shanghai!', 1);
   if (e.killed?.length && kill) return call([n, 'eliminated'], `${n}. ${e.killed.join(' and ')} eliminated!`, 1);
-  if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180, null, e.pi);
-  if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n], [0, 30, 70, 120][n] ?? 120, null, e.pi);
+  if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180, undefined, e.pi);
+  if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n], [0, 30, 70, 120][n] ?? 120, undefined, e.pi);
   if (s.mode === 'shanghai') {   // judged by marks in the round, not the raw score: three 1s is a top visit
     const m = e.marks ?? e.hits, k = m >= 4 ? 'hype' + n : m >= 2 ? 'up' + n : n;
-    return call(has(k) ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1, m >= 4 ? 120 : m >= 2 ? 60 : m ? 10 : 0, null, e.pi);
+    return call(has(k) ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1, m >= 4 ? 120 : m >= 2 ? 60 : m ? 10 : 0, undefined, e.pi);
   }
-  call(n, words(n), mood(n), n, null, e.pi);
+  call(calm && n && own('calm' + n) ? 'calm' + n : n, words(n), calm ? Math.max(.15, mood(n)) : mood(n), n, pool, e.pi);
 }
