@@ -374,7 +374,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
-## v1.67 / Build 68 (noch nicht veröffentlicht) — Handynamen, Nachricht beim Beitreten, Caller-Sprüche
+## v1.67 / Build 68 (2026-12-25) — Handynamen, Nachricht beim Beitreten, Caller-Sprüche
 - Name des Handys (`settings.phone`) ist Pflicht bei Konto erstellen, Anmelden, Wiederherstellen, Umziehen und Gruppe beitreten. Das Modell als Vorschlag ist weg. Ändern: Settings → General oder Account. DB: `rename_device`.
 - Handys aus älteren Versionen, die andere sehen (Konto oder Gruppe): einmal beim Start gefragt, danach erinnert die Inbox.
 - Beitreten hat ein freiwilliges Feld „Message to <Admin>“ (`group_join.p_note`, max. 120 Zeichen); wird beim Annehmen gelöscht. Alte Apps können weiter beitreten, nur ohne Nachricht.
