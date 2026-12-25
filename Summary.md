@@ -373,3 +373,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gegner nur auf dem Gerät: Darts zählt nicht für das Cloud-Profil, Kicker zählt ihn als 1000.
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
+
+## Ansagen smarter (Entwurf, 2026-12-25)
+- Etappe 5 (Store) ist auf später verschoben, zuerst wird getestet.
+- Ziel: Ansage nach Situation statt nur nach Punkten (hingestellt, Doppel verpasst, Rest 2 = Madhouse, hoher Checkout, Aufholjagd …), Zahlen in der Schlussphase neutral statt enttäuscht. Smarte Beurteilung für beide Stimmen, neue Sprüche zuerst für den Erzähler.
+- Entwurf der 102 neuen Sprüche: `tools/lines.next.mjs` (ohne „he“, nicht aufgenommen). Stephan streicht auf der Seite „Sprüche streichen“, dort sind 100 der 362 bisherigen als schwach vorgemerkt. Erst danach vertonen.
