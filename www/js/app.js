@@ -410,7 +410,7 @@ const VIEWS = {
     const g = db.play.groups.find(x => x.id === id), off = cloud() ? '' : 'disabled';
     if (!g) return VIEWS.players();
     const own = g.players.some(p => p.mine), more = db.players.some(p => (p.mine || !isCloud(p)) && !g.players.some(x => x.id === p.id));
-    return `${bar(esc(g.name), 'players')}<main><div class="who"><small>${plural(g.players.filter(p => !p.wait).length, 'player')} on ${plural(g.phones, 'phone')} · ${g.admin ? 'you are the admin' : `admin: ${esc(g.by)}`}</small></div>
+    return `${bar(`${esc(g.name)}${g.admin ? '<em class="admin">Admin</em>' : ''}`, 'players')}<main><div class="who"><small>${plural(g.players.filter(p => !p.wait).length, 'player')} on ${plural(g.phones, 'phone')} · ${g.admin ? 'you decide who joins' : `Admin: <b class="by">${esc(g.by)}</b>`}</small></div>
       ${g.admin ? `<button class="primary" data-act="ginvite" data-id="${id}" ${off}>${ICON.qr}Invite to this group</button>${inbox().filter(m => m.group === id).map(ask).join('')}` : ''}
       <h2 class="sec">${ICON.players}Players</h2>${g.players.length ? `<ul class="list">${g.players.map(p => `<li data-act="gmem" data-g="${id}" data-id="${p.id}"><span>${esc(p.name)}<small>${p.wait ? `Waiting for ${esc(g.by)}` : p.mine ? 'You manage' : p.by ? `Managed by ${esc(p.by)}` : 'Nobody manages this player'}</small></span>${ICON.next}</li>`).join('')}</ul>` : '<small>Nobody yet. Add your players or invite others.</small>'}
       ${db.account && more ? `<button data-act="gadd" data-id="${id}" ${off}>${ICON.plus}Add my players</button>` : ''}

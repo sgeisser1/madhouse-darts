@@ -16,7 +16,7 @@ const assert = require('assert/strict'), {sql, start} = require('./phones.cjs');
 
   await account(boss, 'geistx'); await player(boss, 'Stephan'); await player(boss, 'Roland');
   assert.equal(await boss.isVisible('[data-act=gnew]'), false, 'only founders start groups'); sql('update accounts set founder = true'); await again(boss);
-  await boss.tab('players'); await boss.act('gnew'); await boss.shot('g1-new'); await boss.fill1({name: 'Office'}); await boss.ok(); await boss.text('you are the admin'); await boss.shot('g2-empty');
+  await boss.tab('players'); await boss.act('gnew'); await boss.shot('g1-new'); await boss.fill1({name: 'Office'}); await boss.ok(); await boss.waitForSelector('.bar .admin'); await boss.shot('g2-empty');
   await boss.act('gadd'); await boss.shot('g3-add'); await boss.check('.tick:has-text("Stephan") input'); await boss.check('.tick:has-text("Roland") input'); await boss.ok(); await shut(boss); await boss.text('2 players on 1 phone');
   await boss.act('ginvite'); const c = await code(boss); await boss.shot('g4-invite');
 
@@ -71,7 +71,7 @@ const assert = require('assert/strict'), {sql, start} = require('./phones.cjs');
   await boss.tab('records'); await boss.shot('g22c-records'); await boss.tab('settings'); await boss.click('[data-v="settings,general"]'); await boss.click('[data-act=mygroup]:has-text("Office")'); await boss.shot('g22d-general');
   await again(boss); await boss.tab('stats'); assert.equal(await boss.locator('.chips button').count(), 3, 'remembered'); sql("delete from players where name = 'Solo'"); await boss.evaluate(() => { localStorage['madhouse.players'] = JSON.stringify(JSON.parse(localStorage['madhouse.players']).filter(p => p.name !== 'Solo')); }); await again(boss);
   await boss.tab('players'); await boss.shot('g23-all'); await boss.click('.chips button:has-text("Office")'); await boss.shot('g24-filter'); await boss.click('main [data-act=go2]'); await boss.text('4 phones'); await boss.shot('g25-group');
-  await boss.click('.list li:has-text("Jan")'); await boss.shot('g26-member'); await boss.click('dialog button:has-text("Make Jan S")'); await boss.click('dialog button:has-text("Pass on")'); await boss.text('admin: Jan S');
+  await boss.click('.list li:has-text("Jan")'); await boss.shot('g26-member'); await boss.click('dialog button:has-text("Make Jan S")'); await boss.click('dialog button:has-text("Pass on")'); await boss.waitForSelector('.who .by:has-text("Jan S")'); assert.equal(await boss.isVisible('.bar .admin'), false); await boss.shot('g26b-not-admin');
   await boss.act('gleave'); await boss.click('dialog button:has-text("Leave")'); await boss.waitForTimeout(600); assert.equal(await names(boss), 'Stephan');
   await again(jan); await jan.tab('players'); await jan.click('.chips button:has-text("Office")'); await jan.click('main [data-act=go2]'); await jan.act('gkick'); await jan.click('dialog button:has-text("Take out")'); await jan.waitForTimeout(500); await again(tab); assert.deepEqual([await names(tab), (await tab.store('results')).length], ['', 0]);
   await jan.act('gdel').catch(async () => { await jan.tab('players'); await jan.click('.chips button:has-text("Office")'); await jan.click('main [data-act=go2]'); await jan.act('gdel'); }); await jan.click('dialog button:has-text("Delete")'); await jan.waitForTimeout(500); assert.equal(await names(jan), 'Jan'); assert.equal(sql('select count(*) from players'), '4'); assert.equal(sql('select count(*) from results'), '11');
