@@ -1,5 +1,5 @@
 // Records the lines with a player's name and puts them into the cloud table player_clips. Names never go into this repository: it is public.
-// names.local.json (ignored by git): {"<player id>": "<name, the way it is spoken>"}. "de:Jan" = read it as German, "/ˈjan/" = IPA. Both keep the English voice.
+// names.local.json (ignored by git): {"<player id>": "<name, the way it is spoken>"}. "de:Jan" = read it as German, "/ˈjan/" = IPA. Both keep the English voice. Different per voice: {"caller": …, "narrator": …}
 // Usage (repo root): NODE_USE_ENV_PROXY=1 node tools/names.mjs <record|upload> [--cost]   · record keeps existing files in names.local/, delete one to redo it
 // upload needs the secret key: SUPABASE_SECRET=… (or a proxy that adds it)
 import {readFileSync, writeFileSync, existsSync, mkdirSync} from 'node:fs';
@@ -11,10 +11,10 @@ const up = n => n[0] === '/' ? n : n.toUpperCase();   // capitals would break th
 // Only short openings: the app plays them in front of a normal remark, so the variety stays. you = before "You require 40", good = 100+, bad = under 20.
 const LINES = {
   caller: {you: n => `[confident] ${n}...`, win: n => `[screaming] GAME SHOT, ${up(n)}!!!`, good: n => `[shouting] OH, ${up(n)}!!!`, bad: n => `[groans] Oh, ${n}...`, bust: n => `[sighs] No, ${n}. No.`},
-  narrator: {win: n => `And the winner… is ${n}.`, good: n => `[in awe] And this… is ${n}!`, bad: n => `[pitying] And this… is ${n}.`, bust: n => `[sighs] Oh… ${n}.`},
+  narrator: {win: n => `And the winner… is ${n}.`, good: n => `[in awe] And this… is ${n}!`, bad: n => `And this… is ${n}.`, bust: n => `[sighs] Oh… ${n}.`},
 };
 const names = JSON.parse(readFileSync('names.local.json')), file = (id, v, k) => `names.local/${id}/${v}-${k}.mp3`;
-const all = Object.entries(names).flatMap(([id, n]) => Object.entries(LINES).flatMap(([v, l]) => Object.entries(l).map(([k, f]) => ({id, v, k, de: n.startsWith('de:'), say: f(n.replace(/^de:/, '')), path: file(id, v, k)}))));
+const all = Object.entries(names).flatMap(([id, name]) => Object.entries(LINES).flatMap(([v, l], _, __, n = name[v] || name) => Object.entries(l).map(([k, f]) => ({id, v, k, de: n.startsWith('de:'), say: f(n.replace(/^de:/, '')), path: file(id, v, k)}))));
 if (process.argv[2] === 'record') {
   const jobs = all.filter(j => !existsSync(j.path));
   console.log(jobs.length, 'clips,', jobs.reduce((a, j) => a + j.say.length, 0), 'credits');
