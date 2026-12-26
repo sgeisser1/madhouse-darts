@@ -1,25 +1,27 @@
 // Records the lines with a player's name and puts them into the cloud table player_clips. Names never go into this repository: it is public.
-// names.local.json (ignored by git): {"<player id>": "<name, spelled the way it is spoken>"}
+// names.local.json (ignored by git): {"<player id>": "<name, the way it is spoken>"}. "de:Jan" = read it as German, "/ˈjan/" = IPA. Both keep the English voice.
 // Usage (repo root): NODE_USE_ENV_PROXY=1 node tools/names.mjs <record|upload> [--cost]   · record keeps existing files in names.local/, delete one to redo it
 // upload needs the secret key: SUPABASE_SECRET=… (or a proxy that adds it)
 import {readFileSync, writeFileSync, existsSync, mkdirSync} from 'node:fs';
 import {VOICES} from './lines.mjs';
 import {CONFIG} from '../www/js/config.js';
 
+const up = n => n[0] === '/' ? n : n.toUpperCase();   // capitals would break the IPA
+
 // Only short openings: the app plays them in front of a normal remark, so the variety stays. you = before "You require 40", good = 100+, bad = under 20.
 const LINES = {
-  caller: {you: n => `[confident] ${n}...`, win: n => `[screaming] GAME SHOT, ${n.toUpperCase()}!!!`, good: n => `[shouting] OH, ${n.toUpperCase()}!!!`, bad: n => `[groans] Oh, ${n}...`, bust: n => `[sighs] No, ${n}. No.`},
+  caller: {you: n => `[confident] ${n}...`, win: n => `[screaming] GAME SHOT, ${up(n)}!!!`, good: n => `[shouting] OH, ${up(n)}!!!`, bad: n => `[groans] Oh, ${n}...`, bust: n => `[sighs] No, ${n}. No.`},
   narrator: {win: n => `And the winner… is ${n}.`, good: n => `[in awe] And this… is ${n}!`, bad: n => `[pitying] And this… is ${n}.`, bust: n => `[sighs] Oh… ${n}.`},
 };
 const names = JSON.parse(readFileSync('names.local.json')), file = (id, v, k) => `names.local/${id}/${v}-${k}.mp3`;
-const all = Object.entries(names).flatMap(([id, n]) => Object.entries(LINES).flatMap(([v, l]) => Object.entries(l).map(([k, f]) => ({id, v, k, say: f(n), path: file(id, v, k)}))));
+const all = Object.entries(names).flatMap(([id, n]) => Object.entries(LINES).flatMap(([v, l]) => Object.entries(l).map(([k, f]) => ({id, v, k, de: n.startsWith('de:'), say: f(n.replace(/^de:/, '')), path: file(id, v, k)}))));
 if (process.argv[2] === 'record') {
   const jobs = all.filter(j => !existsSync(j.path));
   console.log(jobs.length, 'clips,', jobs.reduce((a, j) => a + j.say.length, 0), 'credits');
   if (!process.argv.includes('--cost')) await Promise.all([1, 2, 3, 4].map(async () => { for (let j; (j = jobs.shift());) {
     let r;
     for (let i = 0; i < 5; i++) {
-      r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICES[j.v].id}?output_format=mp3_44100_64`, {method: 'POST', headers: {'xi-api-key': process.env.ELEVEN_KEY || 'x', 'Content-Type': 'application/json'}, body: JSON.stringify({text: j.say, model_id: 'eleven_v3', voice_settings: {stability: .5}})});
+      r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICES[j.v].id}?output_format=mp3_44100_64`, {method: 'POST', headers: {'xi-api-key': process.env.ELEVEN_KEY || 'x', 'Content-Type': 'application/json'}, body: JSON.stringify({text: j.say, model_id: 'eleven_v3', voice_settings: {stability: .5}, ...(j.de && {language_code: 'de'})})});
       if (r.status !== 429 && r.status < 500) break;
       await new Promise(ok => setTimeout(ok, 3000 * (i + 1)));
     }

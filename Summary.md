@@ -381,7 +381,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Wiederholungen: `madhouse.heard` merkt sich je Pool die zuletzt gehörten 60 %, auch nach Neustart.
 - Caller: „You require N“ (`req2`–`req50`) für den nächsten Spieler, wenn kein Spruch kam. `rnotin` = noch nicht im Spiel (Double in), beide Stimmen.
 - Namen: Tabelle `player_clips` (Clips als base64, nur über `load_clips` für Handys, die mit dem Spieler spielen dürfen), auf dem Handy im Cache `madhouse-names` (`www/js/names.js`). Nur kurze Anreden (you, win, good, bad, bust), davor oder statt eines normalen Clips.
-- Namen aufnehmen: `tools/names.mjs record`, dann `upload`. Aussprache in `names.local.json` (nicht im Repo, es ist öffentlich). Neue Spieler brauchen einen neuen Lauf. **Nach dem Release von 70 einmal `upload` ausführen** (Tabelle entsteht erst dann). Vorher Backup, weil `supabase/` geändert ist.
+- Namen aufnehmen: `tools/names.mjs record`, dann `upload`. Aussprache in `names.local.json` (nicht im Repo, es ist öffentlich): `de:Name` = deutscher Modus, `/IPA/` = Lautschrift, beides mit englischer Stimme. Neue Spieler brauchen einen neuen Lauf. **Nach dem Release von 70 einmal `upload` ausführen** (Tabelle entsteht erst dann). Vorher Backup, weil `supabase/` geändert ist.
 - Kicker bleibt vorerst stumm (Wunsch), Entwürfe in `tools/lines.next.mjs`.
 
 ## v1.68 / Build 69 (2026-12-25) — mehrere Admins, Nachrichten, neue Mitglieder
