@@ -374,14 +374,14 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
-## v1.69 / Build 70 (noch nicht veröffentlicht) — Ansagen Teil 2
+## v1.69 / Build 70 (veröffentlicht 2026-12-26) — Ansagen Teil 2
 - 115 alte Sprüche ohne „he/man“ neu aufgenommen (beide Stimmen).
 - Neue Momente in `moment.js`: Elimination `rkill`/`rrevenge` (wirft die Person raus, die einen zuletzt rausgeworfen hat), Cricket `rclosed`/`rdealt` (ab 40 Punkten)/`rsilent`, Shanghai, Around the Clock `rstuck`/`rflying`. `rsilent` und `rstuck` alle 3 Aufnahmen ohne Treffer (`ev.nil`).
 - Sprüche mit Bedingung: `@wort` am Zeilenende in `lines.mjs` → `_if` in `index.json` → geprüft mit `facts()` in `moment.js` (z. B. `bnb` = 20-5-1, `nodouble`, `whisker`, `crowd` ab 3 Spielern, `behind`). Passt nichts, bleibt der Sprecher still.
 - Wiederholungen: `madhouse.heard` merkt sich je Pool die zuletzt gehörten 60 %, auch nach Neustart.
 - Caller: „You require N“ (`req2`–`req50`) für den nächsten Spieler, wenn kein Spruch kam. `rnotin` = noch nicht im Spiel (Double in), beide Stimmen.
 - Namen: Tabelle `player_clips` (Clips als base64, nur über `load_clips` für Handys, die mit dem Spieler spielen dürfen), auf dem Handy im Cache `madhouse-names` (`www/js/names.js`). Nur kurze Anreden (you, win, good, bad, bust), davor oder statt eines normalen Clips.
-- Namen aufnehmen: `tools/names.mjs record`, dann `upload`. Aussprache in `names.local.json` (nicht im Repo, es ist öffentlich): `de:Name` = deutscher Modus, `/IPA/` = Lautschrift, beides mit englischer Stimme. Neue Spieler brauchen einen neuen Lauf. **Nach dem Release von 70 einmal `upload` ausführen** (Tabelle entsteht erst dann). Vorher Backup, weil `supabase/` geändert ist.
+- Namen aufnehmen: `tools/names.mjs record`, dann `upload`. Aussprache in `names.local.json` (nicht im Repo, es ist öffentlich): `de:Name` = deutscher Modus, `/IPA/` = Lautschrift, beides mit englischer Stimme. Neue Spieler brauchen einen neuen Lauf. 108 Clips für 12 Spieler sind hochgeladen (2026-12-26).
 - Kicker bleibt vorerst stumm (Wunsch), Entwürfe in `tools/lines.next.mjs`.
 
 ## v1.68 / Build 69 (2026-12-25) — mehrere Admins, Nachrichten, neue Mitglieder
