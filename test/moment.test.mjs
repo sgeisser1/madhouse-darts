@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {replay} from '../www/js/engine.js';
-import {moment} from '../www/js/moment.js';
+import {moment, facts, required} from '../www/js/moment.js';
 
 // play(visits, cfg): "T20 T20 20", players take turns; → the moment of the last visit
 const dart = t => { const [, m, n] = t.match(/^([SDT]?)(\d+)$/); return {n: +n, m: {'': 1, S: 1, D: 2, T: 3}[m]}; };
@@ -26,7 +26,6 @@ test('wins', () => {
 });
 test('other out rules', () => { is(play(['1 0 0'], {start: 3, out: 'straight'}), 'rmissed', true); is(play(['0 0 0'], {start: 60, out: 'master'}), 'rmissed', true); });
 test('other games keep judging by the score', () => assert.equal(moment({mode: 'elimination', cfg: {}, ev: {total: 5}}).pool, undefined));
-test('double in: nothing opened yet', () => is(play(['1 1 1'], {start: 101, in: 'double'}), undefined));
 
 const game = (mode, cfg, visits, players = 2) => moment(replay({mode, cfg, players: Array.from({length: players}, (_, i) => ({id: 'p' + i, name: 'P' + i})), darts: visits.flatMap(v => v.split(' ').map(dart))})).pool;
 const EL = {target: 301, out: 'straight', when: 'dart', puppy: 0, count: 'down'}, CR = {variant: 'cutthroat', hits: 3, fields: [15, 16, 17, 18, 19, 20]}, CL = {seg: 'any', bull: false, skip: true, top: 20};
@@ -49,4 +48,30 @@ test('Shanghai and Around the Clock', () => {
   assert.equal(game('shanghai', {rounds: 7, instant: false}, ['1 D1 T1']), 'rshanghai');
   assert.equal(game('atc', CL, ['1 2 3']), 'rflying');
   assert.equal(game('atc', CL, ['5 5 5', '1 0 0', '5 5 5', '2 0 0', '5 5 5']), 'rstuck');
+});
+
+const at = (visits, cfg = {}, players = 2, mode = 'x01') => replay({mode, cfg: {start: 501, in: 'straight', out: 'double', legs: 1, ...cfg}, players: Array.from({length: players}, (_, i) => ({id: 'p' + i, name: 'P' + i})), darts: visits.flatMap(v => v.split(' ').map(dart))});
+const yes = (s, on, off = '') => { const f = facts(s, new Date(2026, 11, 23, 12)); for (const k of on.split(' ')) assert.equal(!!f[k], true, k); for (const k of off.split(' ').filter(Boolean)) assert.equal(!!f[k], false, 'not ' + k); };
+test('facts: a remark is only said when it is true', () => {
+  yes(at(['20 5 1']), 'pts bnb near one20 notreble many work noon', 'crowd miss ones treble evening over');
+  yes(at(['20 3 3']), 'one20', 'bnb near');
+  yes(at(['0 0 0']), 'miss notreble', 'near ones trio');
+  yes(at(['1 1 5']), 'ones near'); yes(at(['20 20 1']), 't41'); yes(at(['20 20 20']), 'trio');
+  yes(at(['T20 T20 T20'], {}, 3), 'bed three3 trebles crowd', 'onetreble notreble');
+  yes(at(['0 0 0', '20 0 0'], {hits: 3, variant: 'cutthroat', fields: [20]}, 2, 'cricket'), 'notreble', 'pts near one20');
+});
+test('facts: the kinds of bust', () => {
+  yes(at(['20 20'], {start: 40}), 'nodouble', 'over one'); yes(at(['20 19'], {start: 40}), 'one', 'over nodouble');
+  yes(at(['T14'], {start: 40}), 'over whisker', 'miles one'); yes(at(['T20'], {start: 40}), 'over miles', 'whisker');
+  yes(at(['1 0 0']), 'pts', 'over one nodouble whisker miles');
+});
+test('facts: in front or behind', () => {
+  yes(at(['T20 0 0', '1 0 0']), 'behind', 'ahead tight'); yes(at(['1 0 0', 'T20 0 0']), 'ahead', 'behind');
+  yes(at(['1 0 0'], {}, 1), 'pts', 'ahead behind tight many');
+});
+test('double in, and what the next player needs', () => {
+  is(moment(at(['20 20 20'], {in: 'double'}, 1)), 'rnotin');
+  assert.equal(required(at(['20 0 0', '1 0 0'], {start: 60})), 40);
+  assert.equal(required(at(['20 0 0'], {start: 60})), 0);
+  assert.equal(required(at(['20 0 0'], {start: 40, in: 'double'})), 0);
 });

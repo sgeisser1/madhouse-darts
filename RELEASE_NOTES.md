@@ -5,6 +5,9 @@ Newest on top. The release workflow publishes the section of the current build. 
 ## Build 70 · v1.69
 
 - New remarks beyond X01: thrown out and paid back in Elimination, closed numbers and dealt points in Cricket, Shanghai, stuck or flying in Around the Clock
+- Darts caller: "You require 40" for the next player from 50 down, nicknames like "Two little ducks", about 50 new remarks
+- Remarks only come when they are true: no breakfast without 20, 5 and 1, and a bust says what went wrong
+- Less repetition: a line stays away until most of the others were heard
 - 115 older lines have new words, so they fit every player
 
 ## Build 69 · v1.68

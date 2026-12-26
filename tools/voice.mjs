@@ -10,7 +10,7 @@ if (!v) throw new Error('voice: caller or narrator');
 const only = args.filter(a => !a.startsWith('--'));
 const file = (k, i) => i ? `${k}-${i + 1}` : k;
 const jobs = args.includes('--index') ? [] : (only.length ? only : Object.keys(v.lines))
-  .flatMap(k => v.lines[k].map((t, i) => [t, file(k, i)])).filter(([, f]) => !existsSync(`${v.dir}/${f}.mp3`));
+  .flatMap(k => v.lines[k].map((t, i) => [t.replace(/ @\w+$/, ''), file(k, i)])).filter(([, f]) => !existsSync(`${v.dir}/${f}.mp3`));
 if (args.includes('--cost')) { console.log(jobs.length, 'clips,', jobs.reduce((a, [t]) => a + t.length, 0), 'credits'); process.exit(); }
 if (jobs.length && !v.id) throw new Error('set NARRATOR_ID to the voice id from ElevenLabs');
 mkdirSync(v.dir, {recursive: true});
@@ -34,5 +34,8 @@ try { await Promise.all([1, 2, 3, 4].map(worker)); } finally {   // Creator plan
   // _rare: takes the app plays less often (throat clearing, "hmm hmm"), as key → take numbers
   const rare = {};
   for (const k in index) if (!/^r/.test(k)) v.lines[k].slice(0, index[k]).forEach((t, i) => /clears throat|hmm|mm-mm/i.test(t) && (rare[k] ||= []).push(i + 1));
-  writeFileSync(`${v.dir}/index.json`, JSON.stringify({...index, _rare: rare}) + '\n');
+  // _if: takes that are only true in some cases, as key → {take: case}
+  const when = {};
+  for (const k in index) v.lines[k].slice(0, index[k]).forEach((t, i) => { const c = / @(\w+)$/.exec(t)?.[1]; if (c) (when[k] ||= {})[i + 1] = c; });
+  writeFileSync(`${v.dir}/index.json`, JSON.stringify({...index, _rare: rare, _if: when}) + '\n');
 }
