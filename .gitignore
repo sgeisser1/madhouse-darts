@@ -7,3 +7,6 @@ voice-samples/
 # signing key: back it up somewhere safe, never commit it
 android/madhouse.keystore
 android/keystore.properties
+
+# recorded player names: private, they live in the cloud only
+names.local*

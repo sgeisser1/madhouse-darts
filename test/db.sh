@@ -264,6 +264,12 @@ ok 'manager is asked' rpc/play_info "{\"p_key\": \"$KM\", \"p_phone\": null}" '"
 ok 'yes'              rpc/give_answer "{\"p_key\": \"$KM\", \"p_player\": \"$PB\", \"p_ok\": true}" ' 204'
 ok 'old one is out'   rpc/reset_results "{\"p_id\": \"$PB\", \"p_key\": \"$KM\"}" 'Only the account'
 sees 'left with Bob'  "\"p_key\": \"$KM\"" '' CC
+# name clips: only for phones that may play with the player, and only what they do not have yet
+Q -c "set role service_role; insert into player_clips (player_id, voice, key, say, mp3) values ('$PB', 'caller', 'win', 'Bob', 'QUJD')"
+ok 'clips locked'     'player_clips?select=*' '' 'permission denied'
+ok 'clip of my player' rpc/load_clips "{\"p_ids\": [\"$PB\"], \"p_key\": \"$K2\"}" '"mp3":"QUJD"'
+[ "$(curl -s -H 'Content-Type: application/json' -d "{\"p_ids\": [\"$PB\"], \"p_key\": \"$KM\"}" 127.0.0.1:5498/rpc/load_clips)" = '[]' ] || { echo 'FAIL clip for a stranger'; exit 1; }
+[ "$(curl -s -H 'Content-Type: application/json' -d "{\"p_ids\": [\"$PB\"], \"p_key\": \"$K2\", \"p_have\": [\"$(Q -c "select v from player_clips")\"]}" 127.0.0.1:5498/rpc/load_clips)" = '[]' ] || { echo 'FAIL clip sent twice'; exit 1; }
 C=$(get code give_start "{\"p_key\": \"$K2\", \"p_player\": \"$PB\"}"); KN=$(get key register_account "$(sed "s/Boss/Bobby/; s/accounts/$C/" <<<"$A")")
 ok 'invited by it'    rpc/give_claim "{\"p_key\": \"$KN\", \"p_code\": \"$C\"}" ' 204'
 ok 'yes again'        rpc/give_answer "{\"p_key\": \"$K2\", \"p_player\": \"$PB\", \"p_ok\": true}" ' 204'

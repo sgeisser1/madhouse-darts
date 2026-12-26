@@ -185,6 +185,20 @@ alter table guests enable row level security;
 alter table codes enable row level security;
 revoke all on groups, group_players, group_phones, group_admins, group_notes, group_news, guests, codes from anon, authenticated, service_role;
 
+-- Recorded lines with a player's name (tools/names.mjs fills it by hand). Names are private: only phones that may play with the player get them.
+create table if not exists player_clips (
+  player_id uuid not null references players on delete cascade,
+  voice text not null check (voice in ('caller', 'narrator')),
+  key text not null,
+  say text not null,   -- the words
+  mp3 text not null,   -- base64
+  v text generated always as (md5(mp3)) stored,
+  primary key (player_id, voice, key)
+);
+alter table player_clips enable row level security;
+revoke all on player_clips from anon, authenticated, service_role;
+grant select, insert, update, delete on player_clips to service_role;
+
 alter table accounts enable row level security;
 alter table devices enable row level security;
 alter table links enable row level security;
@@ -494,6 +508,16 @@ begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
   ok := array(select x from playable(a, phone_hash(p_phone)) x where x = any(p_ids) union select p.id from players p where p.id = any(p_ids) and p.token::text = p_tokens->>p.id::text);
   return query select r.* from results r where r.game_id in (select game_id from results where player_id = any(ok)) order by r.played_at, r.game_id, r.player_id limit 1000 offset p_off;
+end $$;
+
+-- The name clips of the players on this phone that it does not have yet (p_have: their v), 20 at a time.
+create or replace function load_clips(p_ids uuid[], p_have text[] default '{}', p_tokens jsonb default '{}', p_key text default null, p_phone text default null) returns table (player_id uuid, voice text, key text, mp3 text, v text)
+language plpgsql security definer set search_path = public as $$
+declare a uuid; ok uuid[];
+begin
+  if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  ok := array(select x from playable(a, phone_hash(p_phone)) x where x = any(p_ids) union select p.id from players p where p.id = any(p_ids) and p.token::text = p_tokens->>p.id::text);
+  return query select c.player_id, c.voice, c.key, c.mp3, c.v from player_clips c where c.player_id = any(ok) and c.v <> all(p_have) order by 1, 2, 3 limit 20;
 end $$;
 
 -- Wipes the results of a profile (Players → tap the player → Manage profile → Reset statistics).
@@ -933,6 +957,6 @@ do $$ begin perform elo_rate(false, '-infinity'); perform elo_rate(true, '-infin
 -- The helpers stay inside; everything the app calls is open and checks its key, token or password itself.
 revoke execute on function sha, clean, random_code, deny, use_invite, locked, login_failed, add_device, my_device, check_manager, check_pass, groups_of, groups_by_token, playable, phone_hash, admin_of, owner_of, is_admin, tell_joined, new_code, open_code, elo_ahead, elo_before, elo_rate, elo_changed from public, anon, authenticated, service_role;
 grant execute on function register_account, login_account, recover_account, change_password, new_recovery, delete_account, account_info, remove_device, rename_device, link_start, link_claim, link_answer, create_player, set_player_password,
-  register_player, login_player, save_results, load_results, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_deputy, group_note, group_note_close, group_delete,
+  register_player, login_player, save_results, load_results, load_clips, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_deputy, group_note, group_note_close, group_delete,
   give_start, give_claim, give_answer, guest_start, guest_claim, guest_end, play_info, send_feedback, reply_feedback, my_feedback to anon, authenticated;
 notify pgrst, 'reload schema';

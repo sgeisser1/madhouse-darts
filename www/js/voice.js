@@ -1,6 +1,7 @@
 // The caller: recorded clips of a darts referee, with the device's speech engine as fallback.
 import {db} from './store.js';
 import {moment, facts, required} from './moment.js';
+import {named} from './names.js';
 
 // Inside the Android app the WebView has no speech synthesis, so native plugins are called through the Capacitor bridge.
 export const native = window.Capacitor?.isNativePlatform?.() ? (plugin, method, opts) => window.Capacitor.nativePromise(plugin, method, opts).catch(() => {}) : null;
@@ -30,12 +31,13 @@ const packs = {caller: {dir: '', clips: {}}, narrator: {dir: 'narrator/', clips:
 let audio;
 for (const p of Object.values(packs)) fetch(`voice/${p.dir}index.json`).then(r => r.json()).then(l => p.clips = Array.isArray(l) ? Object.fromEntries(l.map(k => [k, 1])) : l).catch(() => {});
 const pack = k => db.settings.caller === 'narrator' && packs.narrator.clips[k] ? packs.narrator : packs.caller;
-const has = k => k[0] !== '_' && !!pack(k).clips[k];
+const has = k => k.startsWith('blob:') || k[0] !== '_' && !!pack(k).clips[k];
 const own = k => !!(packs[db.settings.caller] || packs.caller).clips[k];   // without borrowing from the other voice
 // What was said lately stays out for a while, also after a restart: no line comes back before most of its pool was heard.
 let fact = {}, heard = {};
 try { heard = JSON.parse(localStorage.getItem('madhouse.heard')) || {}; } catch {}
 function take(k) {   // a random take that is true right now (_if); one that hits the nail on the head counts three times, "rare" ones (throat clearing) only 20 % of the time. Nothing fits: null
+  if (k.startsWith('blob:')) return k;   // a clip with a name
   const p = pack(k), id = p.dir + k, rare = p.clips._rare?.[k] || [], when = p.clips._if?.[k] || {}, was = heard[id] ||= [];
   const fit = Array.from({length: p.clips[k]}, (_, i) => i + 1).filter(i => !when[i] || fact[when[i]]), keep = Math.floor(fit.length * .6) || +(fit.length > 1);
   if (!fit.length) return null;
@@ -50,7 +52,7 @@ function play(files, fallback) {   // one clip, or several back to back
   if (!db.settings.voice) return;
   if (typeof Audio === 'undefined') return fallback?.();
   audio?.pause();
-  const [file, ...rest] = [files].flat(), a = audio = new Audio(`voice/${file}.mp3`);
+  const [file, ...rest] = [files].flat(), a = audio = new Audio(file.startsWith('blob:') ? file : `voice/${file}.mp3`);
   if (rest.length) a.onended = () => audio === a && play(rest);
   a.play().catch(() => fallback?.());
 }
@@ -60,6 +62,7 @@ function play(files, fallback) {   // one clip, or several back to back
 const BANDS = [0, 19, 39, 59, 79, 99, 139, 179, 180], low = {};
 const CHANCE = {rwin: .8, rcomeback: 1, rclose: .9, rthrash: .9, rmadwin: 1, rfish: 1, rfinish: .9, rmad: .8, rstillmad: .4, rbust: .5, rmissed: .35, rdrought: .5, rsetup: .35, rslump: .7, rwake: .9, left4: .7, left32: .4, left40: .4, left50: .4, left170: .8, leftbogey: .5, rnotin: .35, rkill: .8, rrevenge: 1, rclosed: .35, rdealt: .5, rsilent: .8, rshanghai: 1, rstuck: .6, rflying: .4};
 const WIN = ['rcomeback', 'rclose', 'rthrash', 'rmadwin', 'rfish', 'rfinish'];
+const NAMED = {r0: 'bad', r1: 'bad', rslump: 'bad', r6: 'good', r7: 'good', r8: 'good', rbust: 'bust'};   // here the player's name can come before the remark
 let quiet = 0;
 function remark(pool, eq, pi) {   // pool null: this visit needs no comment
   let bad = 0;
@@ -72,10 +75,10 @@ function remark(pool, eq, pi) {   // pool null: this visit needs no comment
   const k = pool || (eq >= 20 && eq < 100 && has('rfun') && Math.random() < .4 ? 'rfun' : 'r' + BANDS.findIndex(m => eq <= m));
   if (!has(k)) return [];
   fact.three = low[pi] === 3;
-  const line = take(k);
+  const line = take(k), who = Math.random() < .4 && named(fact.id, NAMED[k]);
   if (!line) return [];
   quiet = 3; if (low[pi] >= 3) low[pi] = 0;
-  return [line];
+  return who ? [who, line] : [line];
 }
 // "You require 40": the caller tells the next player, unless there was a remark. The same number again only now and then.
 let need = [], told = {};
@@ -83,7 +86,8 @@ function after(said) {
   const [n, id] = need;
   if (said.length || !n || !own('req' + n) || told[id] === n && Math.random() > .35) return said;
   told[id] = n;
-  return [take('req' + n)];
+  const you = Math.random() < .6 && named(id, 'you');   // "Max … you require 40"
+  return [...(you ? [you] : []), take('req' + n)];
 }
 // keys: a clip name, or a list of clip names spoken one after the other; eq: the visit as an X01 score, for the remark
 function call(keys, text, mood, eq, pool, pi) {   // pool: undefined = by the score, null = no remark
@@ -102,8 +106,8 @@ export function announce(s, kill = true) {   // kill: false when the elimination
   const e = s.ev, n = e.total;
   if (e.quiet) return;
   const {pool, calm} = moment(s);
-  fact = facts(s); need = [required(s), s.ps[s.cur].id];
-  if (e.win) return call('gameshot', `Game shot, and the match, ${s.ps[s.winner].name}!`, 1, null, pool);
+  fact = {...facts(s), id: s.ps[e.pi].id}; need = [required(s), s.ps[s.cur].id];
+  if (e.win) return call(Math.random() < .7 && named(s.ps[s.winner].id, 'win') || 'gameshot', `Game shot, and the match, ${s.ps[s.winner].name}!`, 1, null, pool);
   if (e.leg) return call('leg', `Game shot, and the leg, ${e.name}!`, .8, null, pool);
   if (e.co) return call('gameshot', 'Game shot!', 1);
   if (e.bust) return play(['bust', ...after(remark(pool))]);

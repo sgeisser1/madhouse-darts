@@ -138,6 +138,10 @@ export const myFeedback = () => api('rpc/my_feedback', {p_device: dev});
 export const appInfo = () => api('app_config?select=min_build,latest_build,message&limit=1').then(r => r[0]);
 export const login = (name, pass) => api('rpc/login_player', {p_name: name, p_pass: pass});
 
+export const loadClips = have => api('rpc/load_clips', {p_ids: db.players.filter(isCloud).map(p => p.id), p_have: have, p_tokens: tokens(), ...me()});
+
+let synced = () => {};
+export const onSync = f => synced = f;
 export async function sync() {
   if (!cloud()) return;
   const all = db.players.filter(isCloud), known = new Set(all.map(p => p.id)), tk = tokens();
@@ -157,4 +161,5 @@ export async function sync() {
   // The cloud is the truth for everything that came from there: rows deleted in it, or no longer visible to this phone, disappear here too.
   db.results = db.results.filter(r => !r.synced || there.has(id(r)));
   save('results');
+  synced();
 }
