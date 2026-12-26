@@ -374,8 +374,10 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
-## Ansagen Teil 2 (Entwurf, 2026-12-26)
-- `tools/lines.next.mjs`: `REWRITE` = 115 alte Sprüche ohne „he/man“ neu formuliert, `NEXT` = 63 Sprüche für stumme Momente (Elimination raus/Rache, Cricket, Shanghai, Around the Clock, Kicker), beide Stimmen. Liegt auf der Seite „Sprüche streichen“ zur Auswahl, noch nichts aufgenommen oder eingebaut.
+## v1.69 / Build 70 (noch nicht veröffentlicht) — Ansagen Teil 2
+- 115 alte Sprüche ohne „he/man“ neu aufgenommen (beide Stimmen).
+- Neue Momente in `moment.js`: Elimination `rkill`/`rrevenge` (wirft die Person raus, die einen zuletzt rausgeworfen hat), Cricket `rclosed`/`rdealt` (ab 40 Punkten)/`rsilent`, Shanghai, Around the Clock `rstuck`/`rflying`. `rsilent` und `rstuck` alle 3 Aufnahmen ohne Treffer (`ev.nil`).
+- Kicker bleibt vorerst stumm (Wunsch), Entwürfe in `tools/lines.next.mjs`.
 
 ## v1.68 / Build 69 (2026-12-25) — mehrere Admins, Nachrichten, neue Mitglieder
 - `groups.admin_id` = Owner (umbenennen, löschen, übergeben, Admins ernennen). `group_admins` = weitere Admins: einladen, annehmen, rausnehmen (nicht Owner oder andere Admins), Nachrichten beantworten. Gilt nur, solange das Konto einen Spieler in der Gruppe hat; wer geht und zurückkommt, ist wieder normales Mitglied.

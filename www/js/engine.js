@@ -62,20 +62,21 @@ export const MODES = {
     defaults: {variant: 'cutthroat', hits: 3, fields: [15, 16, 17, 18, 19, 20]},
     player: c => ({marks: Object.fromEntries(fields(c).map(n => [n, 0])), score: 0, got: {}}),   // got: {20: points scored (standard) or taken (cut-throat) on it}
     stats: () => ({marks: 0, h1: 0, h2: 0, h3: 0, blank: 0, r5: 0, r7: 0, r9: 0, rounds: 0, best: 0, got: 0, gave: 0, num: {}}),   // num: {20: [marks, darts on it]}; got: points on the own score, gave: points dealt to others (cut-throat)
-    tally(s, p) { const m = s.tm, st = p.st, k = m >= 9 ? 'r9' : m >= 7 ? 'r7' : m >= 5 ? 'r5' : m ? '' : 'blank'; st.rounds++; st.best = Math.max(st.best, m); if (k) st[k]++; return {total: m}; },
+    tally(s, p) { const m = s.tm, st = p.st, k = m >= 9 ? 'r9' : m >= 7 ? 'r7' : m >= 5 ? 'r5' : m ? '' : 'blank'; st.rounds++; st.best = Math.max(st.best, m); if (k) st[k]++; return {total: m, shut: s.shut, dealt: s.dealt}; },
     dart(s, p, d) {
       const v = s.cfg.variant, H = s.cfg.hits || 3, others = s.ps.filter(q => q !== p);
-      if (s.turn.length === 1) s.tm = 0;
+      if (s.turn.length === 1) { s.tm = s.dealt = 0; s.shut = false; }   // shut: closed a number for everybody in this visit, dealt: points given to others
       const rec = d.n in p.marks ? p.st.num[d.n] ||= [0, 0] : null, m0 = s.tm;
       if (rec) { rec[1]++; p.st['h' + d.m]++; }
       if (d.n in p.marks) for (let i = 0; i < d.m; i++) {
         const open = others.filter(q => q.marks[d.n] < H);
         if (p.marks[d.n] < H) p.marks[d.n]++;
-        else if (open.length && v !== 'noscore') (v === 'standard' ? [p] : open).forEach(q => { q.score += d.n; q.st.got += d.n; if (q !== p) p.st.gave += d.n; q.got[d.n] = (q.got[d.n] || 0) + d.n; });
+        else if (open.length && v !== 'noscore') (v === 'standard' ? [p] : open).forEach(q => { q.score += d.n; q.st.got += d.n; if (q !== p) { p.st.gave += d.n; s.dealt += d.n; } q.got[d.n] = (q.got[d.n] || 0) + d.n; });
         else continue;
         s.tm++; p.st.marks++;
       }
       if (rec) rec[0] += s.tm - m0;
+      if (others.length && s.tm > m0 && s.ps.every(q => q.marks[d.n] === H)) s.shut = true;
       const ahead = v === 'noscore' || others.every(q => v === 'standard' ? p.score >= q.score : p.score <= q.score);
       if (fields(s.cfg).every(n => p.marks[n] === H) && ahead) return {win: true, ...this.tally(s, p)};
     },
@@ -129,11 +130,11 @@ export const MODES = {
     player: () => ({score: 0}),
     stats: () => ({pts: 0, kills: 0, deaths: 0, busts: 0, turns: [], board: {}}),
     kill(s, p) {
-      for (const q of s.ps) if (q !== p && q.score > (s.cfg.puppy || 0) && q.score === p.score) { q.score = 0; q.st.deaths++; p.st.kills++; s.kl.push(q.name); }
+      for (const q of s.ps) if (q !== p && q.score > (s.cfg.puppy || 0) && q.score === p.score) { q.score = 0; q.st.deaths++; p.st.kills++; s.kl.push(q.name); if (p.hunter === q.id) { s.paid = true; p.hunter = null; } q.hunter = p.id; }
     },
     dart(s, p, d) {
       const c = s.cfg, ns = p.score + val(d), dbl = c.out === 'double';
-      if (s.turn.length === 1) { s.t0 = p.score; s.kl = []; }
+      if (s.turn.length === 1) { s.t0 = p.score; s.kl = []; s.paid = false; }
       p.st.board[label(d)] = (p.st.board[label(d)] || 0) + 1;
       if (ns > c.target || (dbl && (ns === c.target - 1 || (ns === c.target && d.m !== 2)))) { p.score = s.t0; p.st.busts++; p.st.turns.push(0); return {bust: true, total: 0, killed: s.kl}; }
       p.score = ns;
@@ -144,7 +145,7 @@ export const MODES = {
       const total = p.score - s.t0;
       p.st.pts += total; p.st.turns.push(total);
       if (s.cfg.when !== 'dart') this.kill(s, p);
-      return {total, killed: s.kl};
+      return {total, killed: s.kl, paid: s.paid};   // paid: threw out the player who last threw them out
     },
   },
 };
@@ -163,7 +164,8 @@ export function replay(g) {
     s.ev = null; s.turn.push(d); p.st.darts++;
     const ev = M.dart(s, p, d) || (s.turn.length === 3 && M.end(s, p));
     if (!ev) continue;
-    s.ev = p.last = {pi: s.cur, name: p.name, darts: s.turn, ...ev};
+    p.nil = ev.total ? 0 : (p.nil || 0) + 1;   // visits running without anything
+    s.ev = p.last = {nil: p.nil, pi: s.cur, name: p.name, darts: s.turn, ...ev};
     if (ev.win) { s.over = true; s.winner = ev.winner ?? s.cur; break; }
     s.turns++; s.cur = ev.next ?? (s.cur + 1) % n; s.turn = [];
   }

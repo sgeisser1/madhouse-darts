@@ -27,3 +27,26 @@ test('wins', () => {
 test('other out rules', () => { is(play(['1 0 0'], {start: 3, out: 'straight'}), 'rmissed', true); is(play(['0 0 0'], {start: 60, out: 'master'}), 'rmissed', true); });
 test('other games keep judging by the score', () => assert.equal(moment({mode: 'elimination', cfg: {}, ev: {total: 5}}).pool, undefined));
 test('double in: nothing opened yet', () => is(play(['1 1 1'], {start: 101, in: 'double'}), undefined));
+
+const game = (mode, cfg, visits, players = 2) => moment(replay({mode, cfg, players: Array.from({length: players}, (_, i) => ({id: 'p' + i, name: 'P' + i})), darts: visits.flatMap(v => v.split(' ').map(dart))})).pool;
+const EL = {target: 301, out: 'straight', when: 'dart', puppy: 0, count: 'down'}, CR = {variant: 'cutthroat', hits: 3, fields: [15, 16, 17, 18, 19, 20]}, CL = {seg: 'any', bull: false, skip: true, top: 20};
+test('Elimination: thrown out, then paid back', () => {
+  assert.equal(game('elimination', EL, ['20 0 0', '20 0 0']), 'rkill');
+  assert.equal(game('elimination', EL, ['20 0 0', '20 0 0', '20 0 0']), 'rrevenge');
+  assert.equal(game('elimination', EL, ['20 0 0', '20 0 0', '5 0 0']), undefined);
+  assert.equal(game('elimination', EL, ['20 0 0', '20 0 0', '20 0 0', '1 0 0', '1 0 0']), undefined);
+});
+test('Cricket: closed, dealt, silent', () => {
+  assert.equal(game('cricket', CR, ['T20 0 0', 'T20 0 0']), 'rclosed');
+  assert.equal(game('cricket', CR, ['T20 0 0']), undefined);
+  assert.equal(game('cricket', CR, ['T20 T20 0']), 'rdealt');
+  assert.equal(game('cricket', CR, ['0 0 0', '20 0 0', '0 0 0', '20 0 0', '1 2 3']), 'rsilent');
+  assert.equal(game('cricket', CR, ['0 0 0', '20 0 0', '0 0 0', '20 0 0']), undefined);
+  assert.equal(game('cricket', CR, ['T20 0 0'], 1), undefined);
+});
+test('Shanghai and Around the Clock', () => {
+  assert.equal(game('shanghai', {rounds: 7, instant: true}, ['1 D1 T1']), 'rshanghai');
+  assert.equal(game('shanghai', {rounds: 7, instant: false}, ['1 D1 T1']), 'rshanghai');
+  assert.equal(game('atc', CL, ['1 2 3']), 'rflying');
+  assert.equal(game('atc', CL, ['5 5 5', '1 0 0', '5 5 5', '2 0 0', '5 5 5']), 'rstuck');
+});

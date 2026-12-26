@@ -1,4 +1,4 @@
-// What a visit in X01 was worth: two points can be poor, a clever set-up or the way into the madhouse. The voice picks its remark and its tone by this.
+// What a visit was worth, X01 first: two points can be poor, a clever set-up or the way into the madhouse. The voice picks its remark and its tone by this.
 import {checkout} from './engine.js';
 
 const one = (left, out) => checkout(left, 1, out).length > 0, LEFT = [4, 32, 40, 50, 170];
@@ -7,7 +7,7 @@ const BOGEY = [159, 162, 163, 165, 166, 168, 169];   // no finish in three darts
 // → {pool: remarks for this moment (voice.js knows how likely each is), calm: say the number without disappointment}. {}: judge it by the score alone.
 export function moment(s) {
   const e = s.ev, {start, out, legs} = s.cfg, n = e.total;
-  if (s.mode !== 'x01') return {pool: e.win ? 'rwin' : e.bust ? 'rbust' : undefined};
+  if (s.mode !== 'x01') return {pool: other(s, e)};
   if (e.win || e.leg) {
     const d = e.darts.at(-1);
     if (out !== 'straight' && d.n === 1 && d.m === 2) return {pool: 'rmadwin'};
@@ -25,6 +25,10 @@ export function moment(s) {
   if (one(after, out)) return {pool: n < 60 ? 'rsetup' : null, calm: true};
   return before <= 60 ? {pool: null, calm: true} : {};
 }
+
+const other = (s, e) => e.shanghai ? 'rshanghai' : e.win ? 'rwin' : e.bust ? 'rbust' : e.killed?.length ? e.paid ? 'rrevenge' : 'rkill'
+  : s.mode === 'cricket' ? e.dealt >= 40 ? 'rdealt' : e.shut ? 'rclosed' : e.nil && e.nil % 3 === 0 ? 'rsilent' : undefined
+  : s.mode === 'atc' ? e.total === 3 ? 'rflying' : e.nil && e.nil % 3 === 0 ? 'rstuck' : undefined : undefined;
 
 // How a match over one leg was won: from far behind, just in time, or with nobody near.
 function story(s, start, out) {
