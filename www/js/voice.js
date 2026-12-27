@@ -100,9 +100,16 @@ export const bustSound = () => play('bust');
 const mood = n => n < 10 ? -1 : n < 40 ? -.45 : n < 80 ? .15 : n < 140 ? .7 : 1;
 const words = n => n === 0 ? 'No score' : n === 180 ? 'One hundred and eighty!!!' : n + (n >= 140 ? '!!!' : n >= 80 ? '!' : '.');
 
-export const eliminated = () => (need = [], fact = {}, call('eliminated', 'Eliminated!', 1));
+// Who was thrown out, by name where there is a recording, each time in other words. Players without one share a "Player eliminated!".
+let turn = 0;
+function outs(ps) {
+  const clip = p => { const l = ['out', 'out2', 'out3'].map(k => named(p.id, k)).filter(Boolean); return l[turn++ % l.length]; }, l = ps.map(clip);
+  return [...l.filter(Boolean), ...(l.every(Boolean) ? [] : ['eliminated'])];
+}
+const gone = ps => `${ps.map(p => p.name).join(' and ')} eliminated!`;
+export const eliminated = ps => (need = [], fact = {}, call(outs(ps), gone(ps), 1));
 
-export function announce(s, kill = true) {   // kill: false when the elimination was already called earlier in the visit
+export function announce(s, out = s.ps.filter(p => s.ev.killed?.includes(p.name))) {   // out: who was eliminated just now, without those already called earlier in the visit
   const e = s.ev, n = e.total;
   if (e.quiet) return;
   const {pool, calm} = moment(s);
@@ -113,7 +120,7 @@ export function announce(s, kill = true) {   // kill: false when the elimination
   if (e.bust) return play(['bust', ...after(remark(pool))]);
   if (e.mute) return;
   if (e.shanghai) return call('shanghai', 'Shanghai!', 1, null, pool);
-  if (e.killed?.length && kill) return call([n, 'eliminated'], `${n}. ${e.killed.join(' and ')} eliminated!`, 1, null, pool);
+  if (out.length) return call([n, ...outs(out)], `${n}. ${gone(out)}`, 1, null, pool);
   if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180, pool, e.pi);
   if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n], [0, 30, 70, 120][n] ?? 120, pool, e.pi);
   if (s.mode === 'shanghai') {   // judged by marks in the round, not the raw score: three 1s is a top visit

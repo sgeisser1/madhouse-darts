@@ -5,7 +5,7 @@ const urls = {};   // urls: player/voice/key → blob address
 const store = () => caches.open('madhouse-names'), id = req => new URL(req.url).pathname.replace(/^.*\/name\//, '');
 const show = (k, blob) => { if (urls[k]) URL.revokeObjectURL(urls[k]); urls[k] = URL.createObjectURL(blob); };
 
-// The clip for this moment (you, win, good, bad, bust) in the chosen voice, if there is one
+// The clip for this moment (you, win, good, bad, bust, out) in the chosen voice, if there is one
 export const named = (player, key) => urls[`${player}/${db.settings.caller}/${key}`];
 async function openNames() {
   if (typeof caches === 'undefined') return;

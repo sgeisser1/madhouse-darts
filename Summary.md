@@ -374,6 +374,11 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
+## v1.70 / Build 71 (noch nicht veröffentlicht) — Eliminations mit Namen
+- `out`, `out2`, `out3` je Spieler und Stimme (`tools/names.mjs`), abwechselnd (`outs()` in `voice.js`). Mehrere auf einmal: nacheinander, jeder mit anderem Satz. Spieler ohne Aufnahme: einmal „Player eliminated!“.
+- `throwDarts` übergibt nur die gerade Eliminierten, wer schon früher in der Aufnahme fiel, wird nicht nochmals genannt.
+- Kein Datenbank-Umbau. Nach dem Release `tools/names.mjs upload` ausführen.
+
 ## v1.69 / Build 70 (veröffentlicht 2026-12-26) — Ansagen Teil 2
 - 115 alte Sprüche ohne „he/man“ neu aufgenommen (beide Stimmen).
 - Neue Momente in `moment.js`: Elimination `rkill`/`rrevenge` (wirft die Person raus, die einen zuletzt rausgeworfen hat), Cricket `rclosed`/`rdealt` (ab 40 Punkten)/`rsilent`, Shanghai, Around the Clock `rstuck`/`rflying`. `rsilent` und `rstuck` alle 3 Aufnahmen ohne Treffer (`ev.nil`).

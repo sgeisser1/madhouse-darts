@@ -2,6 +2,10 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 71 · v1.70
+
+- Elimination: both voices say who was thrown out, by name and in different words
+
 ## Build 70 · v1.69
 
 - New remarks beyond X01: thrown out and paid back in Elimination, closed numbers and dealt points in Cricket, Shanghai, stuck or flying in Around the Clock

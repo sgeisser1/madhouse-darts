@@ -516,11 +516,11 @@ const buzz = (b = BUZZ[db.settings.haptic]) => b && (native ? window.Capacitor.n
 function throwDarts(ds) {
   const g = db.game;
   buzz();
-  const deaths = s => s.ps.reduce((a, p) => a + (p.st.deaths || 0), 0);
-  let s = replay(g), kill = false;   // kill: someone was eliminated by one of these darts, so it is called at once
-  for (const d of ds) { const n = deaths(s); g.darts.push(d); s = replay(g); kill ||= deaths(s) > n; if (s.ev) break; }
+  let s = replay(g);
+  const out = [];   // the players eliminated by these darts, called at once
+  for (const d of ds) { const was = s.ps.map(p => p.st.deaths); g.darts.push(d); s = replay(g); s.ps.forEach((p, i) => p.st.deaths > was[i] && out.push(p)); if (s.ev) break; }
   mult = 1; save('game');
-  if (s.ev) { announce(s, kill); eggs(s); } else if (kill) eliminated();
+  if (s.ev) { announce(s, out); eggs(s); } else if (out.length) eliminated(out);
   render();
 }
 

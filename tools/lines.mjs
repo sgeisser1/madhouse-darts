@@ -114,7 +114,7 @@ const narrator = build(narratorScore, {
   gameshot: ['[softly] And there it is… game shot. And the match.', '[in awe] Game shot… and the match.', '[whispering] The hunt… is over. Game shot, and the match.'],
   leg: ['[softly] Game shot… and the leg.', '[warmly] And the leg… is taken.', '[whispering] Game shot. The leg… falls.'],
   shanghai: ['[gasps] Shanghai! A creature so rare… it was thought extinct.', '[in awe] Shanghai…', '[breathless] A Shanghai! Single, double, treble… nature\'s perfect sequence.'],
-  eliminated: ['[softly] And just like that… eliminated.', '[whispering] He has been… removed from the herd.', '[sighs] Eliminated. The circle of life… is cruel.'],
+  eliminated: ['[softly] And just like that… eliminated.', '[whispering] Quietly… removed from the herd.', '[sighs] Eliminated. The circle of life… is cruel.'],
 }, {
   r0: ['Not a single point. In the animal kingdom… this would mean starvation.', 'The darts have landed… somewhere. Science may never know where. @miss',
     'Here we see an attempt to impress the group. It has not worked.', 
