@@ -374,7 +374,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
-## v1.71 / Build 72 (noch nicht veröffentlicht) — Sicherheit
+## v1.71 / Build 72 (veröffentlicht 2026-12-27) — Sicherheit
 - Zahlen aus fremden Resultaten werden als Zahlen gelesen, `index.html` hat eine Content-Security-Policy (neue Hosts dort bei `connect-src` eintragen).
 - `save_results`/`send_feedback`/`reply_feedback` haben Grenzen. Eine vorhandene Partie ergänzt nur, wer mit allen darin spielen darf.
 - Eigene Fehlversuch-Zähler für Anmelden, Wiederherstellen und Bestätigen. Neues Profil-Passwort oder Übergabe → neuer Token.
