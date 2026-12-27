@@ -974,6 +974,3 @@ grant execute on function register_account, login_account, recover_account, chan
   register_player, login_player, save_results, load_results, load_clips, reset_results, delete_player, delete_game, code_info, group_create, group_rename, group_code, group_join, group_accept, group_remove, group_admin, group_deputy, group_note, group_note_close, group_delete,
   give_start, give_claim, give_answer, guest_start, guest_claim, guest_end, play_info, send_feedback, reply_feedback, my_feedback to anon, authenticated;
 notify pgrst, 'reload schema';
-
--- Once, then removed again: profiles of an account no longer need a password of their own.
-update players set pass_hash = '', token = gen_random_uuid() where account_id is not null and pass_hash <> '';

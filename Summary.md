@@ -381,6 +381,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppencodes zählen jede Benutzung (40), Einladungscodes haben 12 Zeichen. Android-Backup ist aus.
 - `public.yml` prüft alle Tabellen aus `schema.sql`, nach der Migration. `test/db.sh` vergleicht die offenen Funktionen mit der Liste.
 - Backup direkt davor, `min_build` = 72: ältere Versionen müssen zuerst updaten.
+- Alle Spieler-Passwörter sind gelöscht und die Tokens erneuert (einmaliger Schritt, wieder aus `schema.sql` entfernt). Spieler kommen über Konto oder Gruppe aufs Handy; ein neues Passwort lässt sich pro Spieler weiterhin setzen.
 - Sicherheitsarbeit nie vor dem Release pushen: das Repo ist öffentlich. Keine Namen und keine offenen Punkte hier eintragen.
 
 ## v1.70 / Build 71 (veröffentlicht 2026-12-27) — Eliminations mit Namen
