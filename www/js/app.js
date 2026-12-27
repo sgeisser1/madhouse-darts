@@ -743,7 +743,7 @@ const ACT = {
   },
   ppass(d) {
     const p = db.players.find(x => x.id === d.id);
-    sheet('ppass', 'Password for other phones', `<p>With this password, phones without your account can load ${esc(p.name)} to play. Phones that have loaded ${esc(p.name)} already are not affected.</p><input type="hidden" name="pid" value="${p.id}">
+    sheet('ppass', 'Password for other phones', `<p>With this password, phones without your account can load ${esc(p.name)} to play. Setting a new one signs out the phones that loaded ${esc(p.name)} with the old one. Phones in a group with ${esc(p.name)} play on.</p><input type="hidden" name="pid" value="${p.id}">
       <input name="pass" type="password" placeholder="New password, 4+ characters" minlength="4" autocomplete="off" required>`, 'Save');
   },
 
