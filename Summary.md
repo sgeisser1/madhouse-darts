@@ -377,7 +377,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## v1.70 / Build 71 (noch nicht veröffentlicht) — Eliminations mit Namen
 - `out`, `out2`, `out3` je Spieler und Stimme (`tools/names.mjs`), abwechselnd (`outs()` in `voice.js`). Mehrere auf einmal: nacheinander, jeder mit anderem Satz. Spieler ohne Aufnahme: einmal „Player eliminated!“.
 - `throwDarts` übergibt nur die gerade Eliminierten, wer schon früher in der Aufnahme fiel, wird nicht nochmals genannt.
-- Kein Datenbank-Umbau. Nach dem Release `tools/names.mjs upload` ausführen.
+- Vier Caller-Clips (Jan `out`/`out3`, Laurin `out`/`out2`) sind von Hand gewählte Varianten, zum Teil zusammengeschnitten: nicht mit `record` neu machen. Am Satzanfang und in Grossbuchstaben spricht die Stimme deutsche Namen englisch aus, ein „Oh,“ davor hilft.
+- Kein Datenbank-Umbau. Clips werden nach dem Release mit `tools/names.mjs upload` hochgeladen.
 
 ## v1.69 / Build 70 (veröffentlicht 2026-12-26) — Ansagen Teil 2
 - 115 alte Sprüche ohne „he/man“ neu aufgenommen (beide Stimmen).
