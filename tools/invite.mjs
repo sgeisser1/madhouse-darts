@@ -12,11 +12,11 @@ const api = async (path, method = 'GET', body) => {
   if (!r.ok) throw Error(`${r.status} ${await r.text()}`);
   return r.json();
 };
-const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', show = c => `${c.slice(0, 4)}-${c.slice(4)}`;   // no I, L, O, 0, 1
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', show = c => c.match(/.{1,4}/g).join('-');   // no I, L, O, 0, 1
 
 const [cmd = 'list', arg, uses = 1, days = 30] = process.argv.slice(2);
 if (cmd === 'new' && arg) {
-  const code = Array.from({length: 8}, () => ABC[randomInt(ABC.length)]).join('');
+  const code = Array.from({length: 12}, () => ABC[randomInt(ABC.length)]).join('');
   await api('invites', 'POST', {code, note: arg, uses: +uses, expires_at: new Date(Date.now() + days * 864e5).toISOString()});
   console.log(`${show(code)}  ${uses} use(s), ${days} days`);
 } else if (cmd === 'revoke' && arg) {

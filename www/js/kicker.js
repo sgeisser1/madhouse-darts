@@ -18,7 +18,7 @@ export const kcfg = () => db.setup.kicker ||= {slots: [null, null, null, null], 
 export function matches(results) {
   const seen = new Map(), elo = {};   // elo: game → player → rating and change as the cloud worked them out
   for (const r of results) if (r.mode === 'kicker' && r.elo != null) (elo[r.game_id] ||= {})[r.player_id] = [r.elo, r.elo_d];
-  for (const r of results) if (r.mode === 'kicker' && r.stats?.teams && !seen.has(r.game_id)) { const {team, pos, color, rating, ...m} = r.stats; seen.set(r.game_id, {id: r.game_id, at: r.played_at, elo: elo[r.game_id], ...m}); }
+  for (const r of results) if (r.mode === 'kicker' && r.stats?.teams && !seen.has(r.game_id)) { const {team, pos, color, rating, ...m} = r.stats; seen.set(r.game_id, {...m, id: r.game_id, at: r.played_at, elo: elo[r.game_id], goals: [0, 1].map(i => Number(m.goals?.[i]) || 0)}); }   // goals come from other phones: numbers only
   return [...seen.values()].sort((a, b) => a.at < b.at ? -1 : 1);
 }
 // One match seen by one player.

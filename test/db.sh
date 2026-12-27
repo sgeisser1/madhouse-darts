@@ -57,7 +57,10 @@ ok 'no password, no login'  rpc/login_player "$(log New '')" 'Wrong name or pass
 ok 'info'                   rpc/account_info "{\"p_key\": \"$K\"}" '"password" : false'
 T=$(get token login_player "$(log Old pass1)")
 ok 'save by token, old app' rpc/save_results "{\"p_rows\": [$(row $G $O $T)]}" ' 204'
-ok 'save by key'            rpc/save_results "{\"p_rows\": [$(row $G $N), $(row "${G/%a/b}" $O)], \"p_key\": \"$K\"}" ' 204'
+ok 'match of others'        rpc/save_results "{\"p_rows\": [$(row $G $N)], \"p_key\": \"$K\"}" ' 204'
+count 'stays as it was'     "select count(*) from results" 1
+ok 'date out of range'      rpc/save_results "{\"p_rows\": [$(row ${G/%a/c} $N | sed 's/2026-12-23/1999-01-01/')], \"p_key\": \"$K\"}" 'cannot be saved'
+ok 'save by key'            rpc/save_results "{\"p_rows\": [$(row $G $O $T), $(row $G $N), $(row "${G/%a/b}" $O)], \"p_key\": \"$K\"}" ' 204'
 count 'only own rows'       "select count(*) from results" 2
 ok 'reset not managed'      rpc/reset_results "{\"p_id\": \"$O\", \"p_key\": \"$K\"}" 'Not your profile'
 Q -c "set role service_role; update players set account_id = (select id from accounts where name = 'Boss') where name = 'Old'"
@@ -284,6 +287,25 @@ ok 'old app reads'    'results?select=game_id&limit=1' '' '"game_id"'
 Q -c "set role service_role; update app_config set min_build = 65"
 ok 'old app must update' 'results?select=game_id&limit=1' '' 'Please update the app'
 ok 'for one player too' "results?select=*&player_id=in.($PC)&order=played_at,game_id" '' 'Please update the app'
+want=$(tr '\n' ' ' < supabase/schema.sql | grep -oP 'grant execute on function \K.*?(?= to anon)' | tr -d ' ' | tr ',' '\n' | sort)
+have=$(Q -c "select distinct proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute') and proname <> 'old_app_may_read'" | sort)
+[ "$want" = "$have" ] || { echo 'FAIL open functions differ from the list:'; diff <(echo "$want") <(echo "$have"); exit 1; }
+# limits, separate counters, new tokens
+D1=$(cat /proc/sys/kernel/random/uuid); fb() { echo "{\"p_device\": \"$D1\", \"p_player\": null, \"p_kind\": \"idea\", \"p_text\": \"hello\", \"p_context\": $1}"; }
+ok 'feedback'         rpc/send_feedback "$(fb '{"view": "game"}')" ' 200'
+Q -c "insert into feedback (device, kind, text) select '$D1', 'idea', 'x' from generate_series(1, 29)"
+ok 'feedback limit'   rpc/send_feedback "$(fb '{}')" 'Too many messages'
+Q -c "insert into invites (code, uses, expires_at) values ('LENACODE', 1, now() + interval '1 day')"
+R=$(curl -s -H 'Content-Type: application/json' -d "$(sed "s/Boss/Lena/; s/accounts/LENACODE/" <<<"$A")" 127.0.0.1:5498/rpc/register_account); RC=$(grep -oP '"recovery" ?: ?"\K[^"]+' <<<"$R"); RK=$(grep -oP '"key" ?: ?"\K[^"]+' <<<"$R")
+Q -c "insert into login_fails (name) select 'account lena' from generate_series(1, 10)"
+ok 'login waits'      rpc/login_account '{"p_name": "Lena", "p_pass": "longsecret", "p_device": "x"}' 'Too many tries'
+ok 'own phone goes on' rpc/new_recovery "{\"p_key\": \"$RK\", \"p_pass\": \"wrongwrong\"}" 'Wrong password'
+ok 'recovery goes on' rpc/recover_account "{\"p_name\": \"Lena\", \"p_recovery\": \"$RC\", \"p_pass\": \"longsecret2\", \"p_device\": \"x\"}" '"key"'
+RK=$(Q -c "delete from login_fails" -c "select 1" >/dev/null; get key login_account '{"p_name": "Lena", "p_pass": "longsecret2", "p_device": "x"}'); LP=$(cat /proc/sys/kernel/random/uuid)
+ok 'profile of Lena'  rpc/create_player "{\"p_key\": \"$RK\", \"p_id\": \"$LP\", \"p_name\": \"Lenchen\"}" 'Lenchen'
+T1=$(Q -c "select token from players where id = '$LP'")
+ok 'new password'     rpc/set_player_password "{\"p_key\": \"$RK\", \"p_id\": \"$LP\", \"p_pass\": \"other\"}" ' 204'
+count 'new token'     "select count(*) from players where id = '$LP' and token <> '$T1'" 1
 ok 'rating is ours'  rpc/elo_rate '{"p_kicker": true, "p_from": "2026-01-01"}' 'permission denied'
 [ -n "${SPEED:-}" ] && Q -c '\timing on' -c "insert into players (id, name, pass_hash) select ('00000000-0000-4000-9000-00000000010' || i)::uuid, 'speed' || i, 'x' from generate_series(1, 4) i" -c "insert into results (game_id, player_id, mode, played_at, won, stats) select md5(g::text)::uuid, ('00000000-0000-4000-9000-00000000010' || i)::uuid, 'x01', now() - g * interval '1 hour', i = 1, jsonb_build_object('left', g * i % 400, 'co', 0, 'cfg', '{\"out\": \"double\", \"start\": 501}'::jsonb) from generate_series(1, 5000) g, generate_series(1, 4) i" -c "insert into results (game_id, player_id, mode, played_at, won, stats) select md5('new')::uuid, ('00000000-0000-4000-9000-00000000010' || i)::uuid, 'x01', now(), i = 1, '{}' from generate_series(1, 4) i"
 node --no-warnings test/elo.db.mjs "psql -h 127.0.0.1 -p 5499 -U postgres -qAt -v ON_ERROR_STOP=1" ${REAL:-}   # REAL=<file>: compare with these results instead

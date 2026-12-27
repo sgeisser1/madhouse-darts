@@ -2,6 +2,14 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 72 · v1.71
+
+**Important** security update, please install it soon
+
+- Better protection of accounts, results and groups
+- A new password for a player signs out the phones that loaded it with the old one
+- The keys of this phone are no longer part of Android backups
+
 ## Build 71 · v1.70
 
 - Elimination: both voices say who was thrown out, by name and in different words

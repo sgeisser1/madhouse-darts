@@ -312,11 +312,12 @@ end $$;
 
 create or replace function login_account(p_name text, p_pass text, p_device text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
-declare a accounts; n text := 'account ' || left(lower(trim(p_name)), 60);
+declare a accounts; n text := 'account ' || left(lower(trim(p_name)), 60); h text;
 begin
   if locked(n) then return deny('Too many tries. Please wait 15 minutes'); end if;
-  select * into a from accounts where lower(name) = lower(trim(p_name)) and pass_hash = crypt(p_pass, pass_hash);
-  if not found then perform login_failed(n); return deny('Wrong name or password'); end if;
+  select * into a from accounts where lower(name) = lower(trim(p_name));
+  h := crypt(p_pass, coalesce(a.pass_hash, gen_salt('bf')));   -- also for a name nobody has: the answer takes the same time
+  if a.pass_hash is distinct from h then perform login_failed(n); return deny('Wrong name or password'); end if;
   delete from login_fails where name = n;
   return json_build_object('name', a.name, 'key', (add_device(a.id, p_device, false)).key);
 end $$;
@@ -324,10 +325,10 @@ end $$;
 -- Password forgotten: the recovery code sets a new one, signs out every phone and is replaced by a new code.
 create or replace function recover_account(p_name text, p_recovery text, p_pass text, p_device text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
-declare a accounts; n text := 'account ' || left(lower(trim(p_name)), 60); rec text := random_code(16);
+declare a accounts; n text := 'recover ' || left(lower(trim(p_name)), 60); rec text := random_code(16);
 begin
   if length(p_pass) < 8 then raise exception 'Password needs 8+ characters'; end if;
-  if locked(n) then return deny('Too many tries. Please wait 15 minutes'); end if;
+  if locked(n) then return deny('Too many tries. Please wait 15 minutes'); end if;   -- counted apart from the logins
   update accounts set pass_hash = crypt(p_pass, gen_salt('bf')), recovery_hash = sha(rec) where lower(name) = lower(trim(p_name)) and recovery_hash = sha(clean(p_recovery)) returning * into a;
   if not found then perform login_failed(n); return deny('Wrong name or recovery code'); end if;
   delete from login_fails where name = n;
@@ -341,7 +342,7 @@ create or replace function check_pass(p_account uuid, p_pass text) returns json 
 declare a accounts; n text;
 begin
   select * into a from accounts where id = p_account;
-  n := 'account ' || left(lower(a.name), 60);
+  n := 'reauth ' || left(lower(a.name), 60);   -- counted apart from the logins
   if locked(n) then return deny('Too many tries. Please wait 15 minutes'); end if;
   if a.pass_hash <> crypt(p_pass, a.pass_hash) then perform login_failed(n); return deny('Wrong password'); end if;
   return null;
@@ -451,7 +452,7 @@ language plpgsql security definer set search_path = public, extensions as $$
 begin
   if length(p_pass) < 4 then raise exception 'Password needs 4+ characters'; end if;
   perform check_manager(p_id, null, p_key);
-  update players set pass_hash = crypt(p_pass, gen_salt('bf')) where id = p_id;
+  update players set pass_hash = crypt(p_pass, gen_salt('bf')), token = gen_random_uuid() where id = p_id;   -- phones with the old password have to load the profile again
 end $$;
 
 -- Until build 62: a profile with its own password and an invite code, without an account.
@@ -471,11 +472,12 @@ end $$;
 
 create or replace function login_player(p_name text, p_pass text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
-declare r players; n text := left(lower(trim(p_name)), 60);
+declare r players; n text := left(lower(trim(p_name)), 60); h text;
 begin
   if locked(n) then return deny('Too many tries. Please wait 15 minutes'); end if;
   select * into r from players where lower(name) = n;
-  if r.id is null or r.pass_hash = '' or r.pass_hash is distinct from crypt(p_pass, coalesce(nullif(r.pass_hash, ''), gen_salt('bf'))) then
+  h := crypt(p_pass, coalesce(nullif(r.pass_hash, ''), gen_salt('bf')));
+  if r.pass_hash is distinct from h then
     perform login_failed(n);
     return deny('Wrong name or password');
   end if;
@@ -491,12 +493,18 @@ language plpgsql security definer set search_path = public as $$
 declare a uuid; ph text := phone_hash(p_phone); ok uuid[];
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
+  if jsonb_array_length(p_rows) > 5000 then raise exception 'Too many results at once'; end if;
+  if exists (select 1 from jsonb_array_elements(p_rows) r where pg_column_size(r) > 30000 or (r->>'played_at')::timestamptz not between '2020-01-01' and now() + interval '2 days') then raise exception 'This result cannot be saved'; end if;
   ok := array(select playable(a, ph));
   insert into results (game_id, player_id, mode, played_at, won, stats)
   select (r->>'game_id')::uuid, p.id, r->>'mode', (r->>'played_at')::timestamptz, (r->>'won')::boolean, r->'stats'
   from jsonb_array_elements(p_rows) r
   join players p on p.id = (r->>'player_id')::uuid and (p.token = (r->>'token')::uuid or p.id = any(ok)
     or exists (select 1 from guests g where g.player_id = p.id and g.key_hash = ph and g.until >= (r->>'played_at')::timestamptz and g.until > now() - interval '7 days'))
+  -- a match that is there already: only from somebody who may play with everyone in it
+  where not exists (select 1 from results o join players q on q.id = o.player_id where o.game_id = (r->>'game_id')::uuid and q.id <> all(ok)
+    and not exists (select 1 from jsonb_array_elements(p_rows) x where (x->>'player_id')::uuid = q.id and (x->>'token')::uuid = q.token)
+    and not exists (select 1 from guests g where g.player_id = q.id and g.key_hash = ph and g.until > now() - interval '7 days'))
   on conflict do nothing;
 end $$;
 
@@ -603,7 +611,7 @@ language plpgsql security definer set search_path = public as $$
 declare a uuid := admin_of(p_key, p_group); c text;
 begin
   if not p_new then select plain into c from codes where group_id = p_group and expires_at > now() + interval '1 day' and uses > 0; end if;
-  return json_build_object('code', coalesce(c, new_code('group', p_group, null, 20, interval '7 days')));
+  return json_build_object('code', coalesce(c, new_code('group', p_group, null, 40, interval '7 days')));
 end $$;
 
 -- Phones that loaded players with a password before there were groups: groups with such a player offer to let them in without a code.
@@ -618,7 +626,10 @@ language plpgsql security definer set search_path = public as $$
 declare a uuid; g groups; boss boolean; ph text := phone_hash(p_phone); dn text := coalesce(nullif(left(trim(p_device), 30), ''), 'Phone'); nt text := nullif(left(trim(p_note), 120), '');
 begin
   if p_key is not null then a := (my_device(p_key)).account_id; end if;
-  if p_code is not null then p_group := (open_code(p_code, 'group')).group_id;
+  if p_code is not null then
+    p_group := (open_code(p_code, 'group')).group_id;
+    update codes set uses = uses - 1 where code_hash = sha(clean(p_code)) and uses > 0;
+    if not found then raise exception 'This code is used up or too old. Ask for a new one'; end if;
   elsif p_group is null or p_group not in (select groups_of(a, ph) union select group_id from groups_by_token(p_tokens)) then raise exception 'You are not in this group'; end if;
   select * into g from groups where id = p_group;
   boss := is_admin(p_group, a);
@@ -747,7 +758,7 @@ begin
   delete from codes where kind = 'give' and player_id = p_player and claimed_by is not null and expires_at > now() returning claimed_by into n;
   if not found then raise exception 'This request is gone'; end if;
   if p_ok then
-    update players set account_id = n where id = p_player;
+    update players set account_id = n, token = gen_random_uuid() where id = p_player;
     delete from codes where player_id = p_player;
   end if;
 end $$;
@@ -839,6 +850,8 @@ language plpgsql security definer set search_path = public as $$
 declare i uuid;
 begin
   if length(trim(p_text)) < 2 then raise exception 'Please write a few words'; end if;
+  if pg_column_size(p_context) > 8000 then p_context := null; end if;
+  if (select count(*) from feedback where created_at > now() - interval '1 day' and device = p_device) >= 30 or (select count(*) from feedback where created_at > now() - interval '1 day') >= 300 then raise exception 'Too many messages. Please try later'; end if;
   insert into feedback (device, player, kind, text, context) values (p_device, left(p_player, 40), left(p_kind, 20), left(trim(p_text), 4000), p_context) returning id into i;
   return i;
 end $$;
@@ -848,6 +861,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not exists (select 1 from feedback where id = p_id and device = p_device) then raise exception 'Not your feedback'; end if;
   if length(trim(p_text)) < 1 then raise exception 'Write something first'; end if;
+  if (select count(*) from feedback_messages where feedback_id = p_id) >= 100 then raise exception 'This thread is full. Please start a new one'; end if;
   insert into feedback_messages (feedback_id, author, text) values (p_id, 'user', left(trim(p_text), 4000));
 end $$;
 

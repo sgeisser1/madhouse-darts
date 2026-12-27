@@ -22,7 +22,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Stats: mehrere Spieler wählbar → Vergleichstabelle + Radar (X01).
 - Nach dem Spiel: Rematch / Game stats / Back to menu.
 - Supabase-Felder in Settings unter *Advanced* eingeklappt.
-- Zwei APKs: `Madhouse.apk` (leer) und `Madhouse-Team.apk` (`CONFIG.seed` mit 11 Cloud-Profilen, Passwort = Name + „!“, werden beim ersten Start mit Internet geladen). Team-Build: seed in `www/js/config.js` füllen, bauen, wieder leeren.
+- Zwei APKs: `Madhouse.apk` (leer) und `Madhouse-Team.apk` (`CONFIG.seed`, inzwischen entfernt). Team-Build: seed in `www/js/config.js` füllen, bauen, wieder leeren.
 
 ### v1.5 (2026-12-08)
 - Kein Scrollen mehr: `#app` ist fix so hoch wie der Bildschirm, nur `main` (lange Listen/Stats) und im Notfall `.board` scrollen; Tasten etwas kleiner.
@@ -297,16 +297,16 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 
 ## Release build 56 (2026-12-19) + Wartung
 - Build 56 veröffentlicht. Schema: `service_role` (Secret-Key) darf `players` und `results` lesen und löschen (für Wartung wie Testdaten entfernen); per Database-Workflow vom Branch aus eingespielt, kommt mit dem nächsten Release auch auf main.
-- Test-Kicker-Matches von Jan, Simon, Elias, Philipp: in der Datenbank gab es keine Kicker-Zeilen (nur Darts) — die Matches lagen nur lokal auf dem Handy; Löschen dort in der App.
+- Test-Kicker-Matches von Spieler B, Spieler D, Spieler A, Spieler C: in der Datenbank gab es keine Kicker-Zeilen (nur Darts) — die Matches lagen nur lokal auf dem Handy; Löschen dort in der App.
 
 ## v1.56 / Build 57 (2026-12-19) — Kicker-Spielerauswahl
 - Im Auswahl-Dialog eines Platzes stehen jetzt immer gleich: eine Zeile über die ganze Breite mit *Empty* (dieser Platz) und *Empty all* (alle vier Plätze), darunter *Cancel*. Ist nichts zu leeren, sind die Knöpfe ausgegraut statt weg. `modal()` kennt dafür `[null]` als Zeilenumbruch und die Klassen `half`, `wide`, `off` (= disabled).
 
-## v1.57 / Build 58 (2026-12-22) — Vibration (Feedback von geistx)
+## v1.57 / Build 58 (2026-12-22) — Vibration (Feedback von der Owner)
 - Erstes App-Feedback umgesetzt (auf Stephans Auftrag): Settings → Darts → *Vibration* (Off/Light/Medium/Strong, Standard Off), kurzer Buzz bei jeder Dart-Eingabe (`throwDarts`), beim Umstellen einmal zur Probe.
 - In der App über das neue Plugin `@capacitor/haptics` (9.0.0, `impact` LIGHT/MEDIUM/HEAVY; bringt die VIBRATE-Berechtigung mit), im Browser `navigator.vibrate` (15/30/50 ms). `npx cap sync android` hat die generierten Gradle-Dateien aktualisiert.
 
-## v1.58 / Build 59 (2026-12-22) — 3 Feedbacks von geistx
+## v1.58 / Build 59 (2026-12-22) — 3 Feedbacks von der Owner
 - **Level 1–10 (FACEIT-Stil)** in `elo.js` (`level`, `badge`, `ups`): 50er-Stufen, 1000 = Level 4, ab 1300 = Level 10; Farben grau/grün/gelb/orange/rot. Badge im Darts-Setup, Ergebnis-Rating, House table, Kicker-Slots und Kicker-Tabelle. Popup `levelUp()` nach gewertetem Darts-Spiel (finish) und Kicker-Log, wenn jemand ein neues Level erreicht (nur aufwärts).
 - **Zurück/Swipe:** neues Plugin `@capacitor/app` (9.0.3) → Android-Zurück-Geste löst `backbutton` aus: schließt erst Popup/Feedback, dann Header-Zurück, sonst Home, im Menü App beenden. Im Browser Swipe vom linken Rand (<30 px, >80 px nach rechts) schließt Popups.
 - **Fixes Vibration:** Probe-Buzz doppelt in gewählter Stärke; Fallback `navigator.vibrate`, falls das Plugin fehlschlägt. `render()` behält die Scrollposition, wenn dieselbe Ansicht neu gezeichnet wird (Settings sprang nach oben).
@@ -346,7 +346,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Profil-Passwort bleibt bis Etappe 3 der Weg, ein Profil auf ein fremdes Handy zu laden (*Password for other phones*).
 - `test/account.e2e.sh` spielt alles mit zwei Browsern gegen eine lokale Datenbank durch. `database.yml` führt das Schema neu in einer Transaktion aus.
 - `www/js/qr.js`: qrcode-generator 2.0.4 (MIT), wird erst beim Anzeigen geladen.
-- **23.12.2026:** Build 63 veröffentlicht, Backup direkt davor. Alle 19 Profile sind dem Konto `geistx` (Stephan) zugewiesen.
+- **23.12.2026:** Build 63 veröffentlicht, Backup direkt davor. Alle 19 Profile sind dem Konto `der Owner` (Stephan) zugewiesen.
 
 ## v1.63 / Build 64 (2026-12-24)
 - Neues Konto-Passwort wird zweimal eingegeben (erstellen, ändern, Notfallcode).
@@ -362,10 +362,10 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Rating eines Gasts auf dem fremden Handy zählt nur die dort sichtbaren Spiele: das globale Elo kommt in Etappe 4.
 - Hilfe mit Bildern: Settings → How it works.
 - Tests: `test/db.sh` (179), `test/account.e2e.sh` und `test/account.e2e.sh group` (fünf Handys).
-- **Release-Reihenfolge:** Backup → Push auf `main` (Datenbank + APK) → `node tools/accounts.mjs founder geistx on` → erst wenn alle Kollegen aktualisiert haben (Stephan sagt Bescheid) `node tools/accounts.mjs minbuild 65`. Grund: Builds bis 61 zeigen bei der Sperre nur „Open Play Store“, dort gibt es die App nicht.
+- **Release-Reihenfolge:** Backup → Push auf `main` (Datenbank + APK) → `node tools/accounts.mjs founder der Owner on` → erst wenn alle Kollegen aktualisiert haben (Stephan sagt Bescheid) `node tools/accounts.mjs minbuild 65`. Grund: Builds bis 61 zeigen bei der Sperre nur „Open Play Store“, dort gibt es die App nicht.
 - Gruppen kann der Admin umbenennen. Name der ersten Gruppe: „Rohrbertos Erben“. Update von Build 61 mit geladenen Spielern geprüft: Spieler und offene Resultate bleiben.
 - Handys mit per Passwort/Import geladenen Spielern bekommen die Gruppe von selbst angeboten (`play_info.offers`, Beweis = Tokens): ein Tipp, Admin bestätigt, danach löscht die App die Tokens (Gruppe ersetzt Passwort).
-- **24.12.2026:** Build 65 veröffentlicht, Backup direkt davor, `geistx` darf Gruppen gründen. `min_build` steht noch auf 0: Sperre der alten Versionen offen.
+- **24.12.2026:** Build 65 veröffentlicht, Backup direkt davor, `der Owner` darf Gruppen gründen. `min_build` steht noch auf 0: Sperre der alten Versionen offen.
 
 ## v1.65 / Build 66 (2026-12-24)
 - **Etappe 4 (Elo):** Die Datenbank rechnet (`elo_rate` in `schema.sql`, Trigger auf `results`), Ergebnis in `results.elo` (Stand nach dem Spiel) und `elo_d` (Änderung). Bei neuem oder gelöschtem Spiel wird ab dessen Zeitpunkt neu gerechnet. 5000 Spiele: 1,6 s, ein neues: 6 ms.
@@ -374,10 +374,18 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
+## v1.71 / Build 72 (noch nicht veröffentlicht) — Sicherheit
+- Zahlen aus fremden Resultaten werden als Zahlen gelesen, `index.html` hat eine Content-Security-Policy (neue Hosts dort bei `connect-src` eintragen).
+- `save_results`/`send_feedback`/`reply_feedback` haben Grenzen. Eine vorhandene Partie ergänzt nur, wer mit allen darin spielen darf.
+- Eigene Fehlversuch-Zähler für Anmelden, Wiederherstellen und Bestätigen. Neues Profil-Passwort oder Übergabe → neuer Token.
+- Gruppencodes zählen jede Benutzung (40), Einladungscodes haben 12 Zeichen. Android-Backup ist aus.
+- `public.yml` prüft alle Tabellen aus `schema.sql`, nach der Migration. `test/db.sh` vergleicht die offenen Funktionen mit der Liste.
+- Sicherheitsarbeit nie vor dem Release pushen: das Repo ist öffentlich. Keine Namen und keine offenen Punkte hier eintragen.
+
 ## v1.70 / Build 71 (veröffentlicht 2026-12-27) — Eliminations mit Namen
 - `out`, `out2`, `out3` je Spieler und Stimme (`tools/names.mjs`), abwechselnd (`outs()` in `voice.js`). Mehrere auf einmal: nacheinander, jeder mit anderem Satz. Spieler ohne Aufnahme: einmal „Player eliminated!“.
 - `throwDarts` übergibt nur die gerade Eliminierten, wer schon früher in der Aufnahme fiel, wird nicht nochmals genannt.
-- Vier Caller-Clips (Jan `out`/`out3`, Laurin `out`/`out2`) sind von Hand gewählte Varianten, zum Teil zusammengeschnitten: nicht mit `record` neu machen. Am Satzanfang und in Grossbuchstaben spricht die Stimme deutsche Namen englisch aus, ein „Oh,“ davor hilft.
+- Vier Caller-Clips (Spieler 1 `out`/`out3`, Spieler 2 `out`/`out2`) sind von Hand gewählte Varianten, zum Teil zusammengeschnitten: nicht mit `record` neu machen. Am Satzanfang und in Grossbuchstaben spricht die Stimme deutsche Namen englisch aus, ein „Oh,“ davor hilft.
 - Kein Datenbank-Umbau. Clips werden nach dem Release mit `tools/names.mjs upload` hochgeladen.
 
 ## v1.69 / Build 70 (veröffentlicht 2026-12-26) — Ansagen Teil 2
