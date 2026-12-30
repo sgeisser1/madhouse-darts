@@ -383,7 +383,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Mehrere Clips hintereinander laufen über `www/js/splice.js` (Web Audio): Stille am Rand weg, Pausen in den Teilen auf 0,16 s gekürzt (nicht in Sprüchen), leise Teile angehoben, lückenlos. Klappt das nicht, laufen sie wie früher einzeln.
 - Möglichst wenige Schnitte pro Satz (Stephans Kritik: langsam, verschiedene Takes hörbar). Regel: ein oder zwei Betroffene mit Namen, alle anderen zusammen → „Everyone“, sonst keine Namen; nur der grösste Betrag. „All closed“ nur, wenn der Abstand neu ist.
 - Form (von Stephan gewählt): „Max, plus seventeen!“ = Namens-Clip `name` + `plus<n>` (ein Take, Ton nach Höhe: erfreut, ab 60 begeistert, ab 160 ausrasten); alle anderen: `each` („Everyone,“). Gemischte Beträge ohne `plus<n>` (z. B. 37) nehmen den Zahlen-Clip.
-- **Offen:** `plus<n>` für die 53 Beträge einer einzelnen Zahl (3261 Credits, `voice.mjs --cost`) und `name` für 11 Spieler (478, `names.mjs record caller/name narrator/name`), danach `upload caller/name narrator/name`.
+- `plus<n>` für die 53 Beträge einer einzelnen Zahl und `name` für 12 Spieler sind aufgenommen (3739 Credits), die Namen hochgeladen.
 - Alles aufgenommen (59 Clips, 1824 Credits), Namens-Clip `you` für den Erzähler hochgeladen (12 Spieler, 195 Credits): `tools/names.mjs record|upload narrator/you` nimmt nur diese Art. `names.local.json` fehlt in Cloud-Sessions, lässt sich aus der Spalte `say` in `player_clips` herleiten (ob mit `de:` steht dort nicht).
 
 ## v1.72 / Build 73 (veröffentlicht 2026-12-30) — Shanghai: dritter Dart, Stechen
