@@ -2,6 +2,12 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 73 · v1.72
+
+- Shanghai: the third dart shows again and the next player is up at once (broken since build 70)
+- Shanghai: level at the top after the last round? A play-off on the next number decides, not the throwing order
+- New option under Advanced: only the leaders play on (default), or everyone
+
 ## Build 72 · v1.71
 
 **Important** security update, please install it soon
