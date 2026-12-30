@@ -1,6 +1,6 @@
 // Records the lines with a player's name and puts them into the cloud table player_clips. Names never go into this repository: it is public.
 // names.local.json (ignored by git): {"<player id>": "<name, the way it is spoken>"}. "de:Jan" = read it as German, "/ˈjan/" = IPA. Both keep the English voice. Different per voice: {"caller": …, "narrator": …}
-// Usage (repo root): NODE_USE_ENV_PROXY=1 node tools/names.mjs <record|upload> [--cost]   · record keeps existing files in names.local/, delete one to redo it
+// Usage (repo root): NODE_USE_ENV_PROXY=1 node tools/names.mjs <record|upload> [voice/key …] [--cost]   (voice/key, like narrator/you: only these) · record keeps existing files in names.local/, delete one to redo it
 // upload needs the secret key: SUPABASE_SECRET=… (or a proxy that adds it)
 import {readFileSync, writeFileSync, existsSync, mkdirSync} from 'node:fs';
 import {VOICES} from './lines.mjs';
@@ -17,7 +17,8 @@ const LINES = {
     out: n => `And we say goodbye… to ${n}.`, out2: n => `[sighs] Poor ${n}. Eliminated.`, out3: n => `${n}… starts again. From nothing.`},
 };
 const names = JSON.parse(readFileSync('names.local.json')), file = (id, v, k) => `names.local/${id}/${v}-${k}.mp3`;
-const all = Object.entries(names).flatMap(([id, name]) => Object.entries(LINES).flatMap(([v, l], _, __, n = name[v] || name) => Object.entries(l).map(([k, f]) => ({id, v, k, de: n.startsWith('de:'), say: f(n.replace(/^de:/, '')), path: file(id, v, k)}))));
+const only = process.argv.slice(3).filter(a => !a.startsWith('--'));
+const all = Object.entries(names).flatMap(([id, name]) => Object.entries(LINES).flatMap(([v, l], _, __, n = name[v] || name) => Object.entries(l).map(([k, f]) => ({id, v, k, de: n.startsWith('de:'), say: f(n.replace(/^de:/, '')), path: file(id, v, k)})))).filter(j => !only.length || only.includes(`${j.v}/${j.k}`));
 if (process.argv[2] === 'record') {
   const jobs = all.filter(j => !existsSync(j.path));
   console.log(jobs.length, 'clips,', jobs.reduce((a, j) => a + j.say.length, 0), 'credits');

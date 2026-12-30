@@ -60,7 +60,8 @@ function play(files, fallback) {   // one clip, or several back to back
 // band of the score. Kept short and rare: likely where it is deserved, otherwise now and then an anecdote (rfun). After a remark the
 // next three calls stay plain, except for the rare moments (chance from .8). The narrator talks a bit more than the caller.
 const BANDS = [0, 19, 39, 59, 79, 99, 139, 179, 180], low = {};
-const CHANCE = {rwin: .8, rcomeback: 1, rclose: .9, rthrash: .9, rmadwin: 1, rfish: 1, rfinish: .9, rmad: .8, rstillmad: .4, rbust: .5, rmissed: .35, rdrought: .5, rsetup: .35, rslump: .7, rwake: .9, left4: .7, left32: .4, left40: .4, left50: .4, left170: .8, leftbogey: .5, rnotin: .35, rkill: .8, rrevenge: 1, rclosed: .35, rdealt: .5, rflood: 1, rdenied: 1, rsilent: .8, rshanghai: 1, rstuck: .6, rflying: .4};
+// 1.25: always, also for the caller (see the .8 in remark())
+const CHANCE = {rwin: .8, rcomeback: 1, rclose: .9, rthrash: .9, rmadwin: 1, rfish: 1, rfinish: .9, rmad: .8, rstillmad: .4, rbust: .5, rmissed: .35, rdrought: .5, rsetup: .35, rslump: .7, rwake: .9, left4: .7, left32: .4, left40: .4, left50: .4, left170: .8, leftbogey: .5, rnotin: .35, rkill: .8, rrevenge: 1, rclosed: .35, rdealt: .5, rflood: 1.25, rdenied: 1.25, rsilent: .8, rshanghai: 1, rstuck: .6, rflying: .4};
 const WIN = ['rcomeback', 'rclose', 'rthrash', 'rmadwin', 'rfish', 'rfinish'];
 const NAMED = {r0: 'bad', r1: 'bad', rslump: 'bad', r6: 'good', r7: 'good', r8: 'good', rbust: 'bust'};   // here the player's name can come before the remark
 let quiet = 0;
