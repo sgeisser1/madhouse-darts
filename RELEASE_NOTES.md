@@ -4,6 +4,8 @@ Newest on top. The release workflow publishes the section of the current build. 
 
 ## Build 73 · v1.72
 
+**Important** fixes Shanghai, please update
+
 - Shanghai: the third dart shows again and the next player is up at once (broken since build 70)
 - Shanghai: level at the top after the last round? A play-off on the next number decides, not the throwing order
 - New option under Advanced: only the leaders play on (default), or everyone
