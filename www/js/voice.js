@@ -1,6 +1,6 @@
 // The caller: recorded clips of a darts referee, with the device's speech engine as fallback.
 import {db} from './store.js';
-import {moment, facts, required, sting} from './moment.js';
+import {moment, facts, required, sting, standing} from './moment.js';
 import {named} from './names.js';
 
 // Inside the Android app the WebView has no speech synthesis, so native plugins are called through the Capacitor bridge.
@@ -60,7 +60,7 @@ function play(files, fallback) {   // one clip, or several back to back
 // band of the score. Kept short and rare: likely where it is deserved, otherwise now and then an anecdote (rfun). After a remark the
 // next three calls stay plain, except for the rare moments (chance from .8). The narrator talks a bit more than the caller.
 const BANDS = [0, 19, 39, 59, 79, 99, 139, 179, 180], low = {};
-const CHANCE = {rwin: .8, rcomeback: 1, rclose: .9, rthrash: .9, rmadwin: 1, rfish: 1, rfinish: .9, rmad: .8, rstillmad: .4, rbust: .5, rmissed: .35, rdrought: .5, rsetup: .35, rslump: .7, rwake: .9, left4: .7, left32: .4, left40: .4, left50: .4, left170: .8, leftbogey: .5, rnotin: .35, rkill: .8, rrevenge: 1, rclosed: .35, rdealt: .5, rflood: 1, rdenied: .8, rsilent: .8, rshanghai: 1, rstuck: .6, rflying: .4};
+const CHANCE = {rwin: .8, rcomeback: 1, rclose: .9, rthrash: .9, rmadwin: 1, rfish: 1, rfinish: .9, rmad: .8, rstillmad: .4, rbust: .5, rmissed: .35, rdrought: .5, rsetup: .35, rslump: .7, rwake: .9, left4: .7, left32: .4, left40: .4, left50: .4, left170: .8, leftbogey: .5, rnotin: .35, rkill: .8, rrevenge: 1, rclosed: .35, rdealt: .5, rflood: 1, rdenied: 1, rsilent: .8, rshanghai: 1, rstuck: .6, rflying: .4};
 const WIN = ['rcomeback', 'rclose', 'rthrash', 'rmadwin', 'rfish', 'rfinish'];
 const NAMED = {r0: 'bad', r1: 'bad', rslump: 'bad', r6: 'good', r7: 'good', r8: 'good', rbust: 'bust'};   // here the player's name can come before the remark
 let quiet = 0;
@@ -95,17 +95,26 @@ function call(keys, text, mood, eq, pool, pi) {   // pool: undefined = by the sc
   keys = [keys].flat().map(String);
   keys.every(has) ? play([...keys.map(take), ...after(eq != null || pool ? remark(pool, eq, pi) : [])], () => say(text, mood)) : say(text, mood);
 }
-// Cricket, cut-throat: who got how many points in this visit, what hurts most first: "Max … one hundred and twenty!!!". The tone follows sting(); from 60 up the number clips get wilder by themselves.
+// Cricket, cut-throat: who got how many points in this visit, what hurts most first: "Max … one hundred and twenty!!!". Pleased, or plain where it changes little (sting()); from 60 up the number clips get wilder by themselves.
 function dealt(s) {
   const by = {}, all = s.ps.length - 1, hurt = sting(s), level = {};
   for (const [i, n] of Object.entries(s.ev.to || {})) { (by[n] ||= []).push(s.ps[i]); level[n] = Math.max(level[n] || 0, hurt[i]); }
   const l = Object.entries(by).sort((a, b) => level[b[0]] - level[a[0]] || b[0] - a[0]).map(([n, ps]) => {
-    const each = all > 1 && ps.length === all, who = each && own('each') ? ['each'] : ps.map(p => named(p.id, 'to') || named(p.id, 'you'));
-    const num = [n < 100 && level[n] === 2 && 'hype' + n, n < 60 && level[n] && 'up' + n, String(n)].find(k => k && has(k)) || n;
+    const each = all > 1 && ps.length === all, who = each && own('each') ? ['each'] : ps.map(p => named(p.id, 'you'));
+    const num = n < 60 && level[n] && has('up' + n) ? 'up' + n : n;
     return {n, text: `${n} for ${each ? 'everyone' : ps.map(p => p.name).join(' and ')}`, clips: who.every(Boolean) ? [...who, num] : all === 1 ? [num] : null};   // a name without a recording: say it only when it is clear who is meant
   });
   return {clips: l.flatMap(x => x.clips || []), text: l.map(x => ` ${x.text}.`).join('')};
 }
+// "Only twenty left." or "All closed, but … Max … forty … points ahead."
+function stands(s, n) {
+  const {last, ahead, by} = standing(s), at = last === 25 ? 'the bull' : last;
+  if (last) return n ? {clips: [has('last' + last) ? 'last' + last : 'on' + last], text: ` Only ${at} left.`} : {clips: [0, 'still' + last], text: ` No score. Still on ${at}.`};
+  const who = ahead && named(ahead.id, 'you');
+  if (!ahead || !['shut', 'ahead', 'front'].every(own) || !who && s.ps.length > 2) return {clips: [], text: ''};
+  return {clips: ['shut', ...(who ? [who] : []), ...(has(String(by)) ? [by, 'ahead'] : ['front'])], text: ` All closed, but ${ahead.name} is ${by} points ahead.`};
+}
+const marks = n => n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', tone = n => n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, eq = n => [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180;
 export const bustSound = () => play('bust');
 
 // Just the score, the way a caller does it; only the tone changes: crushed, unimpressed, warming up, fired up, losing it.
@@ -133,9 +142,11 @@ export function announce(s, out = s.ps.filter(p => s.ev.killed?.includes(p.name)
   if (e.mute) return;
   if (e.shanghai) return call('shanghai', 'Shanghai!', 1, null, pool);
   if (out.length) return call([n, ...outs(out)], `${n}. ${gone(out)}`, 1, null, pool);
-  // hot: the points are the news, so no sighing "just one mark" before them
-  const to = dealt(s), most = Math.max(0, ...Object.values(e.to || {})), hot = most >= 100 || pool === 'rdenied';
-  if (s.mode === 'cricket' || s.mode === 'target') return call(hot && to.clips.length ? to.clips : [n ? 'marks' + n : 0, ...to.clips], (n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score') + (to.text && '.' + to.text), n >= 7 || hot ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180, pool, e.pi);
+  if (s.mode === 'target') return call(n ? 'marks' + n : 0, marks(n), tone(n), eq(n), pool, e.pi);
+  if (s.mode === 'cricket') {   // the marks, unless there is better news: who got points when it hurts, or where the thrower stands
+    const to = dealt(s), at = stands(s, n), plain = !at.clips.length && !(pool === 'rdenied' && to.clips.length);
+    return call([...(plain ? [n ? 'marks' + n : 0] : []), ...to.clips, ...at.clips], (plain ? marks(n) + '.' : '') + to.text + at.text, Math.max(tone(n), pool === 'rflood' ? 1 : pool === 'rdenied' ? .7 : -1), eq(n), at.clips.length ? pool || null : pool, e.pi);
+  }
   if (s.mode === 'atc') {   // how far it went and the number to hit next: "Three. Now on four."
     const u = e.up, at = e.now === 25 ? 'the bull' : e.now, k = !u ? 'still' : e.last && has('last' + e.now) ? 'last' : 'on';
     return call([u ? 'go' + u : 0, k + e.now], `${u ? words(u, u * 20) : 'No score.'} ${{still: 'Still on', on: 'Now on', last: 'Only'}[k]} ${at}${k === 'last' ? ' left' : ''}.`, u ? Math.min(1, u * .2 - .3) : -1, [0, 30, 45, 60, 70, 85][u] ?? 120, pool, e.pi);

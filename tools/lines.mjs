@@ -591,13 +591,15 @@ more(narrator, {
   rflood: ['[gasps] A massacre… Look away, children!', '[in awe] The predator… shows no mercy!', '[breathless] In all my years… I have never seen such cruelty!', '[trembling with awe] The herd… will not recover from this.', '[in disbelief] Nature… can be so very… brutal!'],
   rdenied: ['[gasps] So close to the waterhole… and then… the crocodile.', '[whispering] Victory was near. Was.', '[in awe] A small bite… in exactly the right place!', '[amused] The leader… has just remembered… what fear is.'],
 });
-// The points on the usual numbers that Shanghai has not covered: pleased (up<n>) and thrilled (hype<n>)
-for (const [v, score] of [[caller, callerScore], [narrator, narratorScore]]) for (const n of [15, 16, 17, 18, 19, 20, 25].flatMap(f => [f, f * 2, f * 3]))
-  for (const [k, like, max] of [['up', 60, 59], ['hype', 120, 99]]) if (n <= max && !v[k + n]) v[k + n] = [swap(score(like)[0], cap(word(n)))];
+// Cricket: the points on the usual numbers that Shanghai has not covered (pleased), and where the thrower stands: "All closed, but … Max … forty … points ahead."
+for (const [v, score] of [[caller, callerScore], [narrator, narratorScore]]) for (const n of [15, 16, 17, 18, 19, 20, 25].flatMap(f => [f, f * 2, f * 3])) if (n < 60 && !v['up' + n]) v['up' + n] = [swap(score(60)[0], cap(word(n)))];
+more(caller, {shut: ['[confident] All closed! But...', '[teasing] Everything closed. But...'], ahead: ['[matter-of-fact] points ahead.'], front: ['[matter-of-fact] is still ahead.']});
+more(narrator, {shut: ['[calmly] Everything is closed. And yet…'], ahead: ['[softly] points ahead.'], front: ['[softly] is still ahead.']});
 // Around the Clock, after the numbers moved on: the number the player is on now (25: the bull).
 for (const n of [...Array.from({length: 20}, (_, i) => i + 1), 25]) {
   const w = n === 25 ? 'the bull' : word(n);
   if (n > 1) { caller['on' + n] = [`[confident] Now on ${w}.`]; narrator['on' + n] = [`[calmly] Now… on ${w}.`]; }
   caller['still' + n] = [`[deadpan] Still on ${w}.`]; narrator['still' + n] = [`[softly] Still… on ${w}.`];
-  if (n >= 20) { caller['last' + n] = [`[excited] Only ${w} left!`, `[confident] Just ${w} to go!`]; narrator['last' + n] = [`[hushed, tense] Only ${w}… is left.`, `[whispering] Just ${w}… to go.`]; }
+  if (n >= 15) { caller['last' + n] = [`[excited] Only ${w} left!`, `[confident] Just ${w} to go!`]; narrator['last' + n] = [`[hushed, tense] Only ${w}… is left.`, `[whispering] Just ${w}… to go.`]; }
+  if (n < 20) for (const v of [caller, narrator]) v['last' + n]?.splice(1);   // one take is enough here
 }

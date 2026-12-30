@@ -38,8 +38,17 @@ export function sting(s) {
   }));
 }
 
+// Cricket: where the thrower stands. {last: the only number still open} or {ahead: the player in front, by: points} with everything closed. Otherwise {}.
+export function standing(s) {
+  const p = s.ps[s.ev.pi], H = s.cfg.hits || 3, open = Object.keys(p.marks).filter(n => p.marks[n] < H), sign = s.cfg.variant === 'standard' ? 1 : -1;
+  if (open.length > 1 || s.over) return {};
+  if (open.length) return {last: +open[0]};
+  const ahead = s.ps.filter(q => q !== p).reduce((a, q) => !a || sign * q.score > sign * a.score ? q : a, null);
+  return {ahead, by: Math.abs(ahead.score - p.score)};
+}
+
 const other = (s, e) => e.shanghai ? 'rshanghai' : e.win ? 'rwin' : e.bust ? 'rbust' : e.killed?.length ? e.paid ? 'rrevenge' : 'rkill'
-  : s.mode === 'cricket' ? Math.max(0, ...Object.values(e.to || {})) >= 100 ? 'rflood' : Object.values(sting(s)).includes(2) ? 'rdenied' : e.dealt >= 40 ? 'rdealt' : e.shut ? 'rclosed' : e.nil && e.nil % 3 === 0 ? 'rsilent' : undefined
+  : s.mode === 'cricket' ? Math.max(0, ...Object.values(e.to || {})) >= 160 ? 'rflood' : Object.values(sting(s)).includes(2) ? 'rdenied' : e.dealt >= 40 ? 'rdealt' : e.shut ? 'rclosed' : e.nil && e.nil % 3 === 0 ? 'rsilent' : undefined
   : s.mode === 'atc' ? e.total === 3 ? 'rflying' : e.nil && e.nil % 3 === 0 ? 'rstuck' : undefined : undefined;
 
 // How a match over one leg was won: from far behind, just in time, or with nobody near.
