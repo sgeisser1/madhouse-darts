@@ -103,28 +103,28 @@ function call(keys, text, mood, eq, pool, pi) {   // pool: undefined = by the sc
   keys = [keys].flat().map(String);
   keys.every(has) ? play([...keys.map(take), ...after(eq != null || pool ? remark(pool, eq, pi) : [])], () => say(text, mood), keys.length) : say(text, mood);
 }
-// Cricket, cut-throat: who got the most points in this visit, in as few pieces as possible. One or two players by name ("Max … seventeen!"), everybody else as
-// "Max gives everyone … seventeen!" (gives: the thrower's name), otherwise nobody. Pleased, or plain where it changes little (sting()); from 60 up the clips get wilder.
+// Cricket, cut-throat: who got the most points in this visit: "Max, plus seventeen!", two names, or "Everyone, plus seventeen!". Three or more, but not all: nobody is named.
+// plus<n> is one take with its own mood; an amount without one uses the number clips: pleased, or plain where it changes little (sting()).
+const call1 = p => named(p.id, 'name') || named(p.id, 'you');   // just the name, short
 function dealt(s) {
-  const by = {}, others = s.ps.length - 1, hurt = sting(s), level = {}, me = s.ps[s.ev.pi];
+  const by = {}, others = s.ps.length - 1, hurt = sting(s), level = {};
   for (const [i, n] of Object.entries(s.ev.to || {})) { (by[n] ||= []).push(s.ps[i]); level[n] = Math.max(level[n] || 0, hurt[i]); }
   const [n, ps] = Object.entries(by).sort((a, b) => level[b[0]] - level[a[0]] || b[0] - a[0])[0] || [];
   if (!n) return {clips: [], text: ''};
-  const num = n < 60 && level[n] && has('up' + n) ? 'up' + n : n, all = others > 1 && ps.length === others;
-  const who = all ? [named(me.id, 'gives') || own('each') && 'each'] : ps.length > 2 ? [null] : ps.length === 1 && named(ps[0].id, 'takes') ? [named(ps[0].id, 'takes')] : ps.map(p => named(p.id, 'you'));
-  return {clips: who.every(Boolean) ? [...who, num] : others === 1 ? [num] : [], text: all ? ` ${me.name} gives everyone ${n}.` : ps.length > 2 ? '' : ` ${n} for ${ps.map(p => p.name).join(' and ')}.`};
+  const num = own('plus' + n) ? 'plus' + n : n < 60 && level[n] && has('up' + n) ? 'up' + n : n, all = others > 1 && ps.length === others;
+  const who = all ? [own('each') && 'each'] : ps.length > 2 ? [null] : ps.map(p => call1(p));
+  return {clips: who.every(Boolean) ? [...who, num] : others === 1 ? [num] : [], text: ps.length > 2 && !all ? '' : ` ${all ? 'Everyone' : ps.map(p => p.name).join(' and ')}, plus ${n}.`};
 }
-// "Only twenty left." or "All closed, but Max leads by … forty." The latter only when the gap is new, otherwise it would come with every visit.
+// "Only twenty left." or "All closed! But … Max … is still ahead." The latter only when the gap is new, otherwise it would come with every visit.
 let gap = '';
 function stands(s, n) {
   const {last, ahead, by} = standing(s), at = last === 25 ? 'the bull' : last, none = {clips: [], text: ''};
   if (last) return n ? {clips: [has('last' + last) ? 'last' + last : 'on' + last], text: ` Only ${at} left.`} : {clips: [0, 'still' + last], text: ` No score. Still on ${at}.`};
-  const key = ahead && `${s.ps[s.ev.pi].id} ${ahead.id} ${by}`, who = ahead && named(ahead.id, 'leads'), num = by < 40 && own('calm' + by) ? 'calm' + by : by;
+  const key = ahead && `${s.ps[s.ev.pi].id} ${ahead.id} ${by}`;
   if (!ahead || !by || key === gap) return none;
   gap = key;
   const text = ` All closed, but ${ahead.name} leads by ${by}.`;
-  if (who && by < 100) return {clips: [who, num], text};
-  const you = named(ahead.id, 'you');
+  const you = call1(ahead);
   return you && own('shut') && own('front') ? {clips: ['shut', you, 'front'], text} : none;
 }
 const marks = n => n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', tone = n => n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, eq = n => [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180;

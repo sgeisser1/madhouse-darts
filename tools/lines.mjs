@@ -582,12 +582,12 @@ more(caller, {
 for (let n = 2; n <= 50; n++) caller['req' + n] = [`[confident] You require ${word(n)}.`];
 // Cricket, cut-throat: points for everybody else (before the number), and 100 or more for one player in a visit
 more(caller, {
-  each: ['[excited] And everybody gets...', '[laughs] For each and every one of you...'],
+  each: ['[quick, amused] Everyone!'],
   rflood: ['[screaming] OH, THAT IS BRUTAL!!!', '[laughing maniacally] Somebody call an ambulance!!', '[roaring] ABSOLUTE CARNAGE!!!', '[hysterical] Is that even legal?!', '[shouting] NO MERCY! NONE!!!'],
   rdenied: ['[shouting] NOT TODAY!!!', '[laughing] So close! And now... not so close!', '[excited] Right where it hurts!', '[gleeful] Put the champagne back in the fridge!'],
 });
 more(narrator, {
-  each: ['And everyone… receives…', '[whispering] For each of them…'],
+  each: ['[amused] Everyone,'],
   rflood: ['[gasps] A massacre… Look away, children!', '[in awe] The predator… shows no mercy!', '[breathless] In all my years… I have never seen such cruelty!', '[trembling with awe] The herd… will not recover from this.', '[in disbelief] Nature… can be so very… brutal!'],
   rdenied: ['[gasps] So close to the waterhole… and then… the crocodile.', '[whispering] Victory was near. Was.', '[in awe] A small bite… in exactly the right place!', '[amused] The leader… has just remembered… what fear is.'],
 });
@@ -595,6 +595,12 @@ more(narrator, {
 for (const [v, score] of [[caller, callerScore], [narrator, narratorScore]]) for (const n of [15, 16, 17, 18, 19, 20, 25].flatMap(f => [f, f * 2, f * 3])) if (n < 60 && !v['up' + n]) v['up' + n] = [swap(score(60)[0], cap(word(n)))];
 more(caller, {shut: ['[confident] All closed! But...', '[teasing] Everything closed. But...'], ahead: ['[matter-of-fact] points ahead.'], front: ['[matter-of-fact] is still ahead.']});
 more(narrator, {shut: ['[calmly] Everything is closed. And yet…'], ahead: ['[softly] points ahead.'], front: ['[softly] is still ahead.']});
+// "Max, plus seventeen!": the points one number can bring in a visit; other amounts use the number clips
+for (const n of new Set([15, 16, 17, 18, 19, 20, 25].flatMap(f => Array.from({length: f === 25 ? 6 : 9}, (_, i) => f * (i + 1))))) {
+  const w = word(n);
+  caller['plus' + n] = [n < 60 ? `[pleased] Plus ${w}!` : n < 160 ? `[excited] Plus ${w}!` : `[screaming] PLUS ${w.toUpperCase()}!!!`];
+  narrator['plus' + n] = [n < 60 ? `[pleased] plus ${w}.` : n < 160 ? `[excited] plus ${w}!` : `[gasps] plus… ${w}!!`];
+}
 // Around the Clock, after the numbers moved on: the number the player is on now (25: the bull).
 for (const n of [...Array.from({length: 20}, (_, i) => i + 1), 25]) {
   const w = n === 25 ? 'the bull' : word(n);
