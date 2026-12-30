@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {replay} from '../www/js/engine.js';
-import {moment, facts, required} from '../www/js/moment.js';
+import {moment, facts, required, sting} from '../www/js/moment.js';
 
 // play(visits, cfg): "T20 T20 20", players take turns; → the moment of the last visit
 const dart = t => { const [, m, n] = t.match(/^([SDT]?)(\d+)$/); return {n: +n, m: {'': 1, S: 1, D: 2, T: 3}[m]}; };
@@ -44,6 +44,13 @@ test('Cricket: closed, dealt, silent', () => {
   assert.equal(game('cricket', CR, ['0 0 0', '20 0 0', '0 0 0', '20 0 0', '1 2 3']), 'rsilent');
   assert.equal(game('cricket', CR, ['0 0 0', '20 0 0', '0 0 0', '20 0 0']), undefined);
   assert.equal(game('cricket', CR, ['T20 0 0'], 1), undefined);
+});
+test('Cricket: points hurt by the situation', () => {
+  const C2 = {...CR, fields: [19, 20]}, st = (v, n = 2, cfg = C2) => sting(replay({mode: 'cricket', cfg, players: Array.from({length: n}, (_, i) => ({id: 'p' + i, name: 'P' + i})), darts: v.flatMap(x => x.split(' ').map(dart))}));
+  assert.deepEqual(st(['T20 20 0'], 2, CR), {1: 1});                                        // early on: nothing special
+  assert.deepEqual(st(['T20 0 0', 'T19 T25 0', '20 0 0']), {1: 2});                         // only the 20 is open, level on points: one 20 stops the win
+  assert.equal(game('cricket', C2, ['T20 0 0', 'T19 T25 0', '20 0 0']), 'rdenied');
+  assert.deepEqual(st(['T20 0 0', '0 0 0', 'T20 0 0', 'T20 T20 0', '0 0 0', '0 0 0', 'T20 0 0'], 3, CR), {1: 0});   // 120 behind already
 });
 test('Shanghai and Around the Clock', () => {
   assert.equal(game('shanghai', {rounds: 7, instant: true}, ['1 D1 T1']), 'rshanghai');

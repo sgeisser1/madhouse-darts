@@ -27,8 +27,19 @@ export function moment(s) {
   return before <= 60 ? {pool: null, calm: true} : {};
 }
 
+// Cricket, cut-throat: how much the points of this visit hurt each player who got some. → {player index: 2 = the player was about to win or lost the lead late in the game,
+// 0 = far behind already, it changes little, 1 = everything else}. Judged by the scores before the visit; a low score is good.
+export function sting(s) {
+  const to = s.ev.to || {}, was = s.ps.map((q, i) => q.score - (to[i] || 0)), me = s.ev.pi, best = Math.min(...was), now = Math.min(...s.ps.map(q => q.score));
+  return Object.fromEntries(Object.keys(to).map(i => {
+    const q = s.ps[i], open = Object.values(q.marks).filter(m => m < (s.cfg.hits || 3)).length, led = was[i] === best;
+    if (led && (open <= 1 || open <= 3 && was[i] < was[me] && s.ps[me].score === now && q.score > now)) return [i, 2];
+    return [i, was[i] - Math.max(...was.filter((_, j) => j !== +i)) >= 100 ? 0 : 1];
+  }));
+}
+
 const other = (s, e) => e.shanghai ? 'rshanghai' : e.win ? 'rwin' : e.bust ? 'rbust' : e.killed?.length ? e.paid ? 'rrevenge' : 'rkill'
-  : s.mode === 'cricket' ? Math.max(0, ...Object.values(e.to || {})) >= 100 ? 'rflood' : e.dealt >= 40 ? 'rdealt' : e.shut ? 'rclosed' : e.nil && e.nil % 3 === 0 ? 'rsilent' : undefined
+  : s.mode === 'cricket' ? Math.max(0, ...Object.values(e.to || {})) >= 100 ? 'rflood' : Object.values(sting(s)).includes(2) ? 'rdenied' : e.dealt >= 40 ? 'rdealt' : e.shut ? 'rclosed' : e.nil && e.nil % 3 === 0 ? 'rsilent' : undefined
   : s.mode === 'atc' ? e.total === 3 ? 'rflying' : e.nil && e.nil % 3 === 0 ? 'rstuck' : undefined : undefined;
 
 // How a match over one leg was won: from far behind, just in time, or with nobody near.

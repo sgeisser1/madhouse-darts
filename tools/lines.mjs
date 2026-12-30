@@ -584,11 +584,16 @@ for (let n = 2; n <= 50; n++) caller['req' + n] = [`[confident] You require ${wo
 more(caller, {
   each: ['[excited] And everybody gets...', '[laughs] For each and every one of you...'],
   rflood: ['[screaming] OH, THAT IS BRUTAL!!!', '[laughing maniacally] Somebody call an ambulance!!', '[roaring] ABSOLUTE CARNAGE!!!', '[hysterical] Is that even legal?!', '[shouting] NO MERCY! NONE!!!'],
+  rdenied: ['[shouting] NOT TODAY!!!', '[laughing] So close! And now... not so close!', '[excited] Right where it hurts!', '[gleeful] Put the champagne back in the fridge!'],
 });
 more(narrator, {
   each: ['And everyone… receives…', '[whispering] For each of them…'],
   rflood: ['[gasps] A massacre… Look away, children!', '[in awe] The predator… shows no mercy!', '[breathless] In all my years… I have never seen such cruelty!', '[trembling with awe] The herd… will not recover from this.', '[in disbelief] Nature… can be so very… brutal!'],
+  rdenied: ['[gasps] So close to the waterhole… and then… the crocodile.', '[whispering] Victory was near. Was.', '[in awe] A small bite… in exactly the right place!', '[amused] The leader… has just remembered… what fear is.'],
 });
+// The points on the usual numbers that Shanghai has not covered: pleased (up<n>) and thrilled (hype<n>)
+for (const [v, score] of [[caller, callerScore], [narrator, narratorScore]]) for (const n of [15, 16, 17, 18, 19, 20, 25].flatMap(f => [f, f * 2, f * 3]))
+  for (const [k, like, max] of [['up', 60, 59], ['hype', 120, 99]]) if (n <= max && !v[k + n]) v[k + n] = [swap(score(like)[0], cap(word(n)))];
 // Around the Clock, after the numbers moved on: the number the player is on now (25: the bull).
 for (const n of [...Array.from({length: 20}, (_, i) => i + 1), 25]) {
   const w = n === 25 ? 'the bull' : word(n);
