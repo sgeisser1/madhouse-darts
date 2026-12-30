@@ -2,6 +2,14 @@
 
 Newest on top. The release workflow publishes the section of the current build. A line `**Important**` makes the app show the build as a banner at once.
 
+## Build 74 · v1.73
+
+- Around the Clock: the voice says how far you moved and what comes next: "Three. Now on four."
+- Cricket: hear who got the points: "Max, plus seventeen!", "Everyone, plus twenty!"
+- Cricket: the mood fits the game, stopping a leader counts, 160 and more is madness
+- Cricket: "Only twenty left" and "All closed! But Max is still ahead"
+- Both voices: no more long gaps inside a call, even volume
+
 ## Build 73 · v1.72
 
 **Important** fixes Shanghai, please update
