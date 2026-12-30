@@ -58,6 +58,14 @@ for (const [m, ds] of [['cricket', [20, 20, 19, 18, 25, 0, 20]], ['elimination',
   if (m === 'elimination') has('1 kill', 'elimination kill');
   act('go', {v: 'home'}); act('go', {v: 'game'}); act('abort'); closeDlg(1);
 }
+// Shanghai: a visit with 0 or 1 marks is shown at once and hands over to the next player
+act('setup', {mode: 'shanghai'}); act('start');
+const row = () => app.innerHTML.match(/class="(?:rowp|card) on[^>]*>.*?<span>([^<]*)/)[1], first = row();
+for (let i = 0; i < 3; i++) act('dart', {n: '0'});
+if (row() === first) throw Error('shanghai: three misses do not hand over');
+for (const n of [1, 0, 0]) act('dart', {n: String(n), m: '1'});
+if (row() !== first) throw Error('shanghai: one mark does not hand over'); has('Round <b>2</b>', 'shanghai round 2');
+act('abort'); closeDlg(1);
 // solo around the clock to the end
 act('setup', {mode: 'atc'}); act('pick', {id: P[1]}); act('start');
 for (let n = 1; n <= 20; n++) act('dart', {n: String(n)});

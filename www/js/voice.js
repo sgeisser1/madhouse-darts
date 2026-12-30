@@ -124,7 +124,7 @@ export function announce(s, out = s.ps.filter(p => s.ev.killed?.includes(p.name)
   if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180, pool, e.pi);
   if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n], [0, 30, 70, 120][n] ?? 120, pool, e.pi);
   if (s.mode === 'shanghai') {   // judged by marks in the round, not the raw score: three 1s is a top visit
-    const m = e.marks ?? e.hits, k = m >= 4 ? 'hype' + n : m >= 2 ? 'up' + n : n;
+    const m = e.marks ?? e.hits, k = m >= 4 ? 'hype' + n : m >= 2 ? 'up' + n : String(n);
     return call(has(k) ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1, m >= 4 ? 120 : m >= 2 ? 60 : m ? 10 : 0, pool, e.pi);
   }
   call(calm && n && own('calm' + n) ? 'calm' + n : n, words(n), calm ? Math.max(.15, mood(n)) : mood(n), n, pool, e.pi);

@@ -520,8 +520,8 @@ function throwDarts(ds) {
   const out = [];   // the players eliminated by these darts, called at once
   for (const d of ds) { const was = s.ps.map(p => p.st.deaths); g.darts.push(d); s = replay(g); s.ps.forEach((p, i) => p.st.deaths > was[i] && out.push(p)); if (s.ev) break; }
   mult = 1; save('game');
+  render();   // first, so the board is right whatever the voice does
   if (s.ev) { announce(s, out); eggs(s); } else if (out.length) eliminated(out);
-  render();
 }
 
 function eggs(s) {
