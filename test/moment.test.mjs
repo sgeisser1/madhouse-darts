@@ -39,6 +39,8 @@ test('Cricket: closed, dealt, silent', () => {
   assert.equal(game('cricket', CR, ['T20 0 0', 'T20 0 0']), 'rclosed');
   assert.equal(game('cricket', CR, ['T20 0 0']), undefined);
   assert.equal(game('cricket', CR, ['T20 T20 0']), 'rdealt');
+  assert.equal(game('cricket', CR, ['T20 T20 T20']), 'rflood');       // 120 for one player
+  assert.equal(game('cricket', CR, ['T20 T20 0'], 4), 'rdealt');      // 60 each
   assert.equal(game('cricket', CR, ['0 0 0', '20 0 0', '0 0 0', '20 0 0', '1 2 3']), 'rsilent');
   assert.equal(game('cricket', CR, ['0 0 0', '20 0 0', '0 0 0', '20 0 0']), undefined);
   assert.equal(game('cricket', CR, ['T20 0 0'], 1), undefined);

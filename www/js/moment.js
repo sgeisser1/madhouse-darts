@@ -28,7 +28,7 @@ export function moment(s) {
 }
 
 const other = (s, e) => e.shanghai ? 'rshanghai' : e.win ? 'rwin' : e.bust ? 'rbust' : e.killed?.length ? e.paid ? 'rrevenge' : 'rkill'
-  : s.mode === 'cricket' ? e.dealt >= 40 ? 'rdealt' : e.shut ? 'rclosed' : e.nil && e.nil % 3 === 0 ? 'rsilent' : undefined
+  : s.mode === 'cricket' ? Math.max(0, ...Object.values(e.to || {})) >= 100 ? 'rflood' : e.dealt >= 40 ? 'rdealt' : e.shut ? 'rclosed' : e.nil && e.nil % 3 === 0 ? 'rsilent' : undefined
   : s.mode === 'atc' ? e.total === 3 ? 'rflying' : e.nil && e.nil % 3 === 0 ? 'rstuck' : undefined : undefined;
 
 // How a match over one leg was won: from far behind, just in time, or with nobody near.

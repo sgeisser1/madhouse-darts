@@ -8,12 +8,12 @@ import {CONFIG} from '../www/js/config.js';
 
 const up = n => n[0] === '/' ? n : n.toUpperCase();   // capitals would break the IPA
 
-// Only short openings: the app plays them in front of a normal remark, so the variety stays. you = before "You require 40", good = 100+, bad = under 20,
+// Only short openings: the app plays them in front of a normal remark, so the variety stays. you = before "You require 40", good = 100+, bad = under 20, to = before the points given in Cricket (the caller uses "you"),
 // out, out2, out3 = thrown out in Elimination (back to zero, still in the game).
 const LINES = {
   caller: {you: n => `[confident] ${n}...`, win: n => `[screaming] GAME SHOT, ${up(n)}!!!`, good: n => `[shouting] OH, ${up(n)}!!!`, bad: n => `[groans] Oh, ${n}...`, bust: n => `[sighs] No, ${n}. No.`,
     out: n => `[shouting] ${up(n)}! ELIMINATED!`, out2: n => `[laughs] Bye bye, ${n}!`, out3: n => `[dramatic] ${n}! Back to zero!`},
-  narrator: {win: n => `And the winner… is ${n}.`, good: n => `[in awe] And this… is ${n}!`, bad: n => `And this… is ${n}.`, bust: n => `[sighs] Oh… ${n}.`,
+  narrator: {to: n => `And ${n}… receives…`, win: n => `And the winner… is ${n}.`, good: n => `[in awe] And this… is ${n}!`, bad: n => `And this… is ${n}.`, bust: n => `[sighs] Oh… ${n}.`,
     out: n => `And we say goodbye… to ${n}.`, out2: n => `[sighs] Poor ${n}. Eliminated.`, out3: n => `${n}… starts again. From nothing.`},
 };
 const names = JSON.parse(readFileSync('names.local.json')), file = (id, v, k) => `names.local/${id}/${v}-${k}.mp3`;

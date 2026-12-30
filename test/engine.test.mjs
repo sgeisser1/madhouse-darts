@@ -68,6 +68,13 @@ test('shanghai: play-off when level at the top', () => {
   s = g('1 M M ' + X + '1 M M 2 M M T2 M M ' + X); assert.equal(s.over, true); assert.equal(s.winner, 1);
 });
 
+test('cricket: who got how many points in the visit', () => {
+  const to = (n, d, cfg) => game('cricket', cfg, n, d).ev.to;
+  assert.deepEqual(to(3, 'T20 T20 20'), {1: 80, 2: 80});
+  assert.deepEqual(to(3, 'T19 M M T20 M M M M M T20 T20 T19'), {1: 57, 2: 117});   // P1 has closed the 20: only P2 pays for it
+  assert.deepEqual(to(2, 'T20 M M'), {}); assert.deepEqual(to(2, 'T20 T20 M', {variant: 'standard'}), {});
+});
+
 test('around the clock: order, segments, skip', () => {
   assert.equal(game('atc', {}, 1, '1 2 4').ps[0].target, 3);
   assert.equal(game('atc', {seg: 'double'}, 1, '1 D1 D2').ps[0].target, 3);

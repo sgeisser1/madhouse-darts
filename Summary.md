@@ -377,6 +377,8 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## Nach Build 73 (2026-12-30, noch nicht veröffentlicht) — Ansagen Around the Clock und Cricket
 - Around the Clock: statt Treffer sagt die Stimme die gewonnenen Felder und die nächste Zahl: `go<n>` (1–9, Stimmung steigt) + `on<n>` / `still<n>` / `last20`, `last25` (25 = Bull). `hits1–3` entfernt. 126 Clips, beide Stimmen, 2956 Credits.
 - Unter dem Namen steht weiter die Zahl der Treffer (Statistik).
+- Cricket (Cut-throat): nach den Marks wird gesagt, wer wie viele Punkte bekommt (`ev.to`, `dealt()` in `voice.js`): Name + Zahlen-Clip, die Zahl steigert die Stimmung selbst. Ab 100 für eine Person immer ein Spruch (`rflood`, bis zur Aufnahme `rdealt`).
+- **Noch nicht aufgenommen:** `each`, `rflood` (beide Stimmen, 541 Credits) und Namens-Clip `to` für den Erzähler (`tools/names.mjs`). Bis dahin nennt der Erzähler nur zu zweit die Punkte.
 
 ## v1.72 / Build 73 (veröffentlicht 2026-12-30) — Shanghai: dritter Dart, Stechen
 - Dritter Dart fehlte seit Build 70: `has()` in `voice.js` erwartet Text, Shanghai gab bei 0–1 Marks eine Zahl → Fehler vor `render()`, der dritte Dart fehlte auf dem Bildschirm (gezählt war er).

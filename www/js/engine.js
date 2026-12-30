@@ -63,16 +63,16 @@ export const MODES = {
     defaults: {variant: 'cutthroat', hits: 3, fields: [15, 16, 17, 18, 19, 20]},
     player: c => ({marks: Object.fromEntries(fields(c).map(n => [n, 0])), score: 0, got: {}}),   // got: {20: points scored (standard) or taken (cut-throat) on it}
     stats: () => ({marks: 0, h1: 0, h2: 0, h3: 0, blank: 0, r5: 0, r7: 0, r9: 0, rounds: 0, best: 0, got: 0, gave: 0, num: {}}),   // num: {20: [marks, darts on it]}; got: points on the own score, gave: points dealt to others (cut-throat)
-    tally(s, p) { const m = s.tm, st = p.st, k = m >= 9 ? 'r9' : m >= 7 ? 'r7' : m >= 5 ? 'r5' : m ? '' : 'blank'; st.rounds++; st.best = Math.max(st.best, m); if (k) st[k]++; return {total: m, shut: s.shut, dealt: s.dealt}; },
+    tally(s, p) { const m = s.tm, st = p.st, k = m >= 9 ? 'r9' : m >= 7 ? 'r7' : m >= 5 ? 'r5' : m ? '' : 'blank'; st.rounds++; st.best = Math.max(st.best, m); if (k) st[k]++; return {total: m, shut: s.shut, dealt: s.dealt, to: s.to}; },
     dart(s, p, d) {
       const v = s.cfg.variant, H = s.cfg.hits || 3, others = s.ps.filter(q => q !== p);
-      if (s.turn.length === 1) { s.tm = s.dealt = 0; s.shut = false; }   // shut: closed a number for everybody in this visit, dealt: points given to others
+      if (s.turn.length === 1) { s.tm = s.dealt = 0; s.shut = false; s.to = {}; }   // shut: closed a number for everybody in this visit, dealt: points given to others, to: {player index: points}
       const rec = d.n in p.marks ? p.st.num[d.n] ||= [0, 0] : null, m0 = s.tm;
       if (rec) { rec[1]++; p.st['h' + d.m]++; }
       if (d.n in p.marks) for (let i = 0; i < d.m; i++) {
         const open = others.filter(q => q.marks[d.n] < H);
         if (p.marks[d.n] < H) p.marks[d.n]++;
-        else if (open.length && v !== 'noscore') (v === 'standard' ? [p] : open).forEach(q => { q.score += d.n; q.st.got += d.n; if (q !== p) { p.st.gave += d.n; s.dealt += d.n; } q.got[d.n] = (q.got[d.n] || 0) + d.n; });
+        else if (open.length && v !== 'noscore') (v === 'standard' ? [p] : open).forEach(q => { q.score += d.n; q.st.got += d.n; if (q !== p) { p.st.gave += d.n; s.dealt += d.n; const i = s.ps.indexOf(q); s.to[i] = (s.to[i] || 0) + d.n; } q.got[d.n] = (q.got[d.n] || 0) + d.n; });
         else continue;
         s.tm++; p.st.marks++;
       }
