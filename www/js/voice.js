@@ -2,6 +2,7 @@
 import {db} from './store.js';
 import {moment, facts, required, sting, standing} from './moment.js';
 import {named} from './names.js';
+import {splice, hush} from './splice.js';
 
 // Inside the Android app the WebView has no speech synthesis, so native plugins are called through the Capacitor bridge.
 export const native = window.Capacitor?.isNativePlatform?.() ? (plugin, method, opts) => window.Capacitor.nativePromise(plugin, method, opts).catch(() => {}) : null;
@@ -48,12 +49,18 @@ function take(k) {   // a random take that is true right now (_if); one that hit
   try { localStorage.setItem('madhouse.heard', JSON.stringify(heard)); } catch {}
   return p.dir + (i > 1 ? `${k}-${i}` : k);
 }
-function play(files, fallback) {   // one clip, or several back to back
+const src = f => f.startsWith('blob:') ? f : `voice/${f}.mp3`;
+function play(files, fallback, remark) {   // one clip, or several as one sentence (splice.js); remark: index of the first remark
   if (!db.settings.voice) return;
   if (typeof Audio === 'undefined') return fallback?.();
-  audio?.pause();
-  const [file, ...rest] = [files].flat(), a = audio = new Audio(file.startsWith('blob:') ? file : `voice/${file}.mp3`);
-  if (rest.length) a.onended = () => audio === a && play(rest);
+  audio?.pause(); hush();
+  files = [files].flat();
+  if (files.length > 1 && typeof AudioContext !== 'undefined') return void splice(files.map(src), remark).catch(() => queue(files, fallback));
+  queue(files, fallback);
+}
+function queue([file, ...rest], fallback) {   // the plain way, one after the other
+  const a = audio = new Audio(src(file));
+  if (rest.length) a.onended = () => audio === a && queue(rest);
   a.play().catch(() => fallback?.());
 }
 // Remarks: a line without numbers after the score. The moment in the game comes first (moment.js: set up, missed, madhouse …), then the
@@ -94,26 +101,31 @@ function after(said) {
 // keys: a clip name, or a list of clip names spoken one after the other; eq: the visit as an X01 score, for the remark
 function call(keys, text, mood, eq, pool, pi) {   // pool: undefined = by the score, null = no remark
   keys = [keys].flat().map(String);
-  keys.every(has) ? play([...keys.map(take), ...after(eq != null || pool ? remark(pool, eq, pi) : [])], () => say(text, mood)) : say(text, mood);
+  keys.every(has) ? play([...keys.map(take), ...after(eq != null || pool ? remark(pool, eq, pi) : [])], () => say(text, mood), keys.length) : say(text, mood);
 }
-// Cricket, cut-throat: who got how many points in this visit, what hurts most first: "Max … one hundred and twenty!!!". Pleased, or plain where it changes little (sting()); from 60 up the number clips get wilder by themselves.
+// Cricket, cut-throat: who got the most points in this visit, in as few pieces as possible. One or two players by name ("Max … seventeen!"), everybody else as
+// "Max gives everyone … seventeen!" (gives: the thrower's name), otherwise nobody. Pleased, or plain where it changes little (sting()); from 60 up the clips get wilder.
 function dealt(s) {
-  const by = {}, all = s.ps.length - 1, hurt = sting(s), level = {};
+  const by = {}, others = s.ps.length - 1, hurt = sting(s), level = {}, me = s.ps[s.ev.pi];
   for (const [i, n] of Object.entries(s.ev.to || {})) { (by[n] ||= []).push(s.ps[i]); level[n] = Math.max(level[n] || 0, hurt[i]); }
-  const l = Object.entries(by).sort((a, b) => level[b[0]] - level[a[0]] || b[0] - a[0]).map(([n, ps]) => {
-    const each = all > 1 && ps.length === all, who = each && own('each') ? ['each'] : ps.map(p => named(p.id, 'you'));
-    const num = n < 60 && level[n] && has('up' + n) ? 'up' + n : n;
-    return {n, text: `${n} for ${each ? 'everyone' : ps.map(p => p.name).join(' and ')}`, clips: who.every(Boolean) ? [...who, num] : all === 1 ? [num] : null};   // a name without a recording: say it only when it is clear who is meant
-  });
-  return {clips: l.flatMap(x => x.clips || []), text: l.map(x => ` ${x.text}.`).join('')};
+  const [n, ps] = Object.entries(by).sort((a, b) => level[b[0]] - level[a[0]] || b[0] - a[0])[0] || [];
+  if (!n) return {clips: [], text: ''};
+  const num = n < 60 && level[n] && has('up' + n) ? 'up' + n : n, all = others > 1 && ps.length === others;
+  const who = all ? [named(me.id, 'gives') || own('each') && 'each'] : ps.length > 2 ? [null] : ps.length === 1 && named(ps[0].id, 'takes') ? [named(ps[0].id, 'takes')] : ps.map(p => named(p.id, 'you'));
+  return {clips: who.every(Boolean) ? [...who, num] : others === 1 ? [num] : [], text: all ? ` ${me.name} gives everyone ${n}.` : ps.length > 2 ? '' : ` ${n} for ${ps.map(p => p.name).join(' and ')}.`};
 }
-// "Only twenty left." or "All closed, but … Max … forty … points ahead."
+// "Only twenty left." or "All closed, but Max leads by … forty." The latter only when the gap is new, otherwise it would come with every visit.
+let gap = '';
 function stands(s, n) {
-  const {last, ahead, by} = standing(s), at = last === 25 ? 'the bull' : last;
+  const {last, ahead, by} = standing(s), at = last === 25 ? 'the bull' : last, none = {clips: [], text: ''};
   if (last) return n ? {clips: [has('last' + last) ? 'last' + last : 'on' + last], text: ` Only ${at} left.`} : {clips: [0, 'still' + last], text: ` No score. Still on ${at}.`};
-  const who = ahead && named(ahead.id, 'you');
-  if (!ahead || !['shut', 'ahead', 'front'].every(own) || !who && s.ps.length > 2) return {clips: [], text: ''};
-  return {clips: ['shut', ...(who ? [who] : []), ...(has(String(by)) ? [by, 'ahead'] : ['front'])], text: ` All closed, but ${ahead.name} is ${by} points ahead.`};
+  const key = ahead && `${s.ps[s.ev.pi].id} ${ahead.id} ${by}`, who = ahead && named(ahead.id, 'leads'), num = by < 40 && own('calm' + by) ? 'calm' + by : by;
+  if (!ahead || !by || key === gap) return none;
+  gap = key;
+  const text = ` All closed, but ${ahead.name} leads by ${by}.`;
+  if (who && by < 100) return {clips: [who, num], text};
+  const you = named(ahead.id, 'you');
+  return you && own('shut') && own('front') ? {clips: ['shut', you, 'front'], text} : none;
 }
 const marks = n => n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', tone = n => n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, eq = n => [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180;
 export const bustSound = () => play('bust');
@@ -139,7 +151,7 @@ export function announce(s, out = s.ps.filter(p => s.ev.killed?.includes(p.name)
   if (e.win) return call(Math.random() < .7 && named(s.ps[s.winner].id, 'win') || 'gameshot', `Game shot, and the match, ${s.ps[s.winner].name}!`, 1, null, pool);
   if (e.leg) return call('leg', `Game shot, and the leg, ${e.name}!`, .8, null, pool);
   if (e.co) return call('gameshot', 'Game shot!', 1);
-  if (e.bust) return play(['bust', ...after(remark(pool))]);
+  if (e.bust) return play(['bust', ...after(remark(pool))], null, 1);
   if (e.mute) return;
   if (e.shanghai) return call('shanghai', 'Shanghai!', 1, null, pool);
   if (out.length) return call([n, ...outs(out)], `${n}. ${gone(out)}`, 1, null, pool);
