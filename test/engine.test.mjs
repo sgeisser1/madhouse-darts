@@ -72,6 +72,10 @@ test('around the clock: order, segments, skip', () => {
   assert.equal(game('atc', {}, 1, '1 2 4').ps[0].target, 3);
   assert.equal(game('atc', {seg: 'double'}, 1, '1 D1 D2').ps[0].target, 3);
   assert.equal(game('atc', {skip: true}, 1, 'T1 D4 6').ps[0].target, 7);
+  const say = (cfg, d) => { const {up, now, last} = game('atc', cfg, 1, d).ev; return [up, now, last]; };   // what the voice calls
+  assert.deepEqual(say({}, 'T1 M M'), [3, 4, false]); assert.deepEqual(say({}, 'T1 T4 T7'), [9, 10, false]); assert.deepEqual(say({}, 'M M M'), [0, 1, false]);
+  assert.deepEqual(say({skip: false}, 'T1 M M'), [1, 2, false]);
+  assert.deepEqual(say({top: 4}, 'T1 M M'), [3, 4, true]); assert.deepEqual(say({top: 3, bull: true}, 'T1 M M'), [3, 25, true]);
 });
 
 test('elimination: kill on equal score, bust over target', () => {

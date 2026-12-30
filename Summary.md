@@ -374,6 +374,10 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
+## Nach Build 73 (2026-12-30, noch nicht veröffentlicht) — Ansagen Around the Clock und Cricket
+- Around the Clock: statt Treffer sagt die Stimme die gewonnenen Felder und die nächste Zahl: `go<n>` (1–9, Stimmung steigt) + `on<n>` / `still<n>` / `last20`, `last25` (25 = Bull). `hits1–3` entfernt. 126 Clips, beide Stimmen, 2956 Credits.
+- Unter dem Namen steht weiter die Zahl der Treffer (Statistik).
+
 ## v1.72 / Build 73 (veröffentlicht 2026-12-30) — Shanghai: dritter Dart, Stechen
 - Dritter Dart fehlte seit Build 70: `has()` in `voice.js` erwartet Text, Shanghai gab bei 0–1 Marks eine Zahl → Fehler vor `render()`, der dritte Dart fehlte auf dem Bildschirm (gezählt war er).
 - `throwDarts` zeichnet jetzt zuerst und spricht danach: ein Fehler der Stimme kann das Spiel nicht mehr blockieren. Regressionstest in `test/smoke.mjs`.

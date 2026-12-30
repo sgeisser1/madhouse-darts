@@ -119,14 +119,14 @@ export const MODES = {
     dart(s, p, d) {
       const c = s.cfg, top = c.top || 20, last = c.bull ? top + 1 : top, tn = p.target > top ? 25 : p.target, need = {any: 0, double: 2, triple: 3}[c.seg];
       const rec = p.st.num[tn] ||= [0, 0];
-      if (s.turn.length === 1) s.th = 0;
+      if (s.turn.length === 1) { s.th = 0; s.t0 = p.target; }
       rec[1]++;
       if (d.n !== tn || (need && d.m !== need && !(tn === 25 && need === 3))) return;
       s.th++; p.st.hits++; rec[0]++;
       if (p.target === last) { p.target++; return {win: true, total: s.th}; }
       p.target = Math.min(last, p.target + (c.skip && c.seg === 'any' ? d.m : 1));
     },
-    end: s => ({total: s.th}),
+    end(s, p) { const c = s.cfg, top = c.top || 20; return {total: s.th, up: p.target - s.t0, now: p.target > top ? 25 : p.target, last: p.target === top + !!c.bull}; },   // up: numbers moved on, now: the one to hit next
   },
 
   elimination: {

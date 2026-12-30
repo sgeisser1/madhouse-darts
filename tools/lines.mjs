@@ -14,12 +14,12 @@ function swap(t, w) {   // keep the tag and the punctuation of a score take, swa
   return tag + (loud ? w.toUpperCase() : w) + (end || (loud ? '!!!' : '.'));
 }
 
-// Number keys, cricket marks, ATC hits and the Shanghai extras (up<n> = 2–3 marks, hype<n> = 4+), all from one score function.
+// Number keys, cricket marks, numbers moved on in Around the Clock (go<n>) and the Shanghai extras (up<n> = 2–3 marks, hype<n> = 4+), all from one score function.
 function build(score, special, remarks, shanghaiTakes) {
   const all = {...special};
   for (let n = 0; n <= 180; n++) all[n] = score(n);
   for (let n = 1; n <= 9; n++) all['marks' + n] = score([0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n]).map(t => swap(t, many(n, 'mark', 'marks')));
-  for (let n = 1; n <= 3; n++) all['hits' + n] = score([0, 30, 70, 120][n]).map(t => swap(t, many(n, 'hit', 'hits')));
+  for (let n = 1; n <= 9; n++) all['go' + n] = score([0, 30, 45, 60, 70, 85, 110, 120, 139, 140][n]).slice(0, 2).map(t => swap(t, cap(two(n))));
   for (let r = 1; r <= 20; r++) for (let m = 2; m <= 9; m++) {
     const n = m * r, [k, like] = m < 4 ? ['up' + n, 60] : ['hype' + n, 120];
     if (n < (m < 4 ? 40 : 100)) all[k] = score(like).slice(0, shanghaiTakes).map(t => swap(t, cap(word(n))));
@@ -580,3 +580,10 @@ more(caller, {
   11: ['[upbeat] Legs eleven!'], 22: ['[amused] Two little ducks, twenty-two!'], 66: ['[upbeat] Clickety-click, sixty-six!'], 111: ['[excited] Nelson! One hundred and eleven!'], 140: ['[shouting] A TON FORTY!'],
 });
 for (let n = 2; n <= 50; n++) caller['req' + n] = [`[confident] You require ${word(n)}.`];
+// Around the Clock, after the numbers moved on: the number the player is on now (25: the bull).
+for (const n of [...Array.from({length: 20}, (_, i) => i + 1), 25]) {
+  const w = n === 25 ? 'the bull' : word(n);
+  if (n > 1) { caller['on' + n] = [`[confident] Now on ${w}.`]; narrator['on' + n] = [`[calmly] Now… on ${w}.`]; }
+  caller['still' + n] = [`[deadpan] Still on ${w}.`]; narrator['still' + n] = [`[softly] Still… on ${w}.`];
+  if (n >= 20) { caller['last' + n] = [`[excited] Only ${w} left!`, `[confident] Just ${w} to go!`]; narrator['last' + n] = [`[hushed, tense] Only ${w}… is left.`, `[whispering] Just ${w}… to go.`]; }
+}

@@ -98,7 +98,7 @@ export const bustSound = () => play('bust');
 
 // Just the score, the way a caller does it; only the tone changes: crushed, unimpressed, warming up, fired up, losing it.
 const mood = n => n < 10 ? -1 : n < 40 ? -.45 : n < 80 ? .15 : n < 140 ? .7 : 1;
-const words = n => n === 0 ? 'No score' : n === 180 ? 'One hundred and eighty!!!' : n + (n >= 140 ? '!!!' : n >= 80 ? '!' : '.');
+const words = (n, like = n) => n === 0 ? 'No score' : n === 180 ? 'One hundred and eighty!!!' : n + (like >= 140 ? '!!!' : like >= 80 ? '!' : '.');
 
 // Who was thrown out, by name where there is a recording, each time in other words. Players without one share a "Player eliminated!".
 let turn = 0;
@@ -122,7 +122,10 @@ export function announce(s, out = s.ps.filter(p => s.ev.killed?.includes(p.name)
   if (e.shanghai) return call('shanghai', 'Shanghai!', 1, null, pool);
   if (out.length) return call([n, ...outs(out)], `${n}. ${gone(out)}`, 1, null, pool);
   if (s.mode === 'cricket' || s.mode === 'target') return call(n ? 'marks' + n : 0, n ? `${n} mark${n === 1 ? '' : 's'}` : 'No score', n >= 7 ? 1 : n >= 5 ? .7 : n >= 3 ? .15 : n ? -.45 : -1, [0, 15, 30, 45, 60, 70, 85, 120, 140, 180][n] ?? 180, pool, e.pi);
-  if (s.mode === 'atc') return call(n ? 'hits' + n : 0, n ? `${n} hit${n === 1 ? '' : 's'}` : 'No score', [-1, -.45, .15, .8][n], [0, 30, 70, 120][n] ?? 120, pool, e.pi);
+  if (s.mode === 'atc') {   // how far it went and the number to hit next: "Three. Now on four."
+    const u = e.up, at = e.now === 25 ? 'the bull' : e.now, k = !u ? 'still' : e.last && has('last' + e.now) ? 'last' : 'on';
+    return call([u ? 'go' + u : 0, k + e.now], `${u ? words(u, u * 20) : 'No score.'} ${{still: 'Still on', on: 'Now on', last: 'Only'}[k]} ${at}${k === 'last' ? ' left' : ''}.`, u ? Math.min(1, u * .2 - .3) : -1, [0, 30, 45, 60, 70, 85][u] ?? 120, pool, e.pi);
+  }
   if (s.mode === 'shanghai') {   // judged by marks in the round, not the raw score: three 1s is a top visit
     const m = e.marks ?? e.hits, k = m >= 4 ? 'hype' + n : m >= 2 ? 'up' + n : String(n);
     return call(has(k) ? k : n, words(n), [-1, -.45, .15, .15, .8, .8][m] ?? 1, m >= 4 ? 120 : m >= 2 ? 60 : m ? 10 : 0, pool, e.pi);
