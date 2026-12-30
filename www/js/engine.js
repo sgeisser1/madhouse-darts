@@ -86,7 +86,7 @@ export const MODES = {
 
   shanghai: {
     name: 'Shanghai', desc: 'One number per round · single, double and triple wins',
-    defaults: {rounds: 7, instant: true},
+    defaults: {rounds: 7, instant: true, everyone: false},
     player: () => ({score: 0}),
     stats: () => ({score: 0, shanghais: 0, hits: 0, h1: 0, h2: 0, h3: 0, num: {}}),   // num: {7: [hits, darts]}
     dart(s, p, d) {
@@ -106,8 +106,8 @@ export const MODES = {
       if (round(s) < s.cfg.rounds) return ev;
       const best = Math.max(...on.map(i => s.ps[i].score)), top = on.filter(i => s.ps[i].score === best);
       if (top.length === 1) return {...ev, win: true, winner: top[0]};
-      s.po = {on: top, round: round(s) + 1};   // level at the top: only they go on, on the next number, until one is ahead
-      return {...ev, next: top[0], tie: true};
+      s.po = {on: s.cfg.everyone ? on : top, round: round(s) + 1};   // level at the top: they go on (everyone: with all the others), on the next number, until one is ahead
+      return {...ev, next: s.po.on[0], tie: true};
     },
   },
 

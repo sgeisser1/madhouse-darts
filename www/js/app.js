@@ -15,13 +15,13 @@ const uuid = () => crypto.randomUUID();
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const VAL = {true: 'On', false: 'Off', cutthroat: 'Cut-throat', noscore: 'No score', any: 'Any segment', double: 'Double', triple: 'Triple', visit: 'After 3 darts', dart: 'Every dart', 0: 'Off', down: 'Count down to 0', up: 'Count up'};
 const KV = {tries: {0: 'Until hit'}, order: {up: 'In order', random: 'Random'}, set: {key: 'Key five', all: 'All 21', custom: 'My set'}, range: {out: '2–40', low: '41–80', mid: '81–120', high: '121–170'}, field: {25: 'Bull'}, ring: {any: 'Marks', triple: 'Trebles', double: 'Doubles', mix: 'Both'}, ask: {val: 'D12 → 24', seg: '24 → D12', mix: 'Both ways'}, hard: {true: 'Out at zero', false: 'Play all 21'},
-  show: {true: 'Shown', false: 'Hidden'}, max: {3: '3 darts', 6: '6 darts', 9: '9 darts', 12: '12 darts'}};   // labels that depend on the option
+  show: {true: 'Shown', false: 'Hidden'}, everyone: {false: 'Leaders only', true: 'Everyone'}, max: {3: '3 darts', 6: '6 darts', 9: '9 darts', 12: '12 darts'}};   // labels that depend on the option
 const vlabel = (v, k) => KV[k]?.[v] ?? VAL[v] ?? (typeof v === 'string' ? cap(v) : v);
 // [key, label, values, advanced?] — the setup screen shows the essentials and tucks the rest under "Advanced".
 const OPTS = {
   x01: [['start', 'Start score', [101, 170, 201, 301, 501, 701, 1001]], ['out', 'Out', ['straight', 'double', 'master']], ['in', 'In', ['straight', 'double'], 1], ['legs', 'Legs to win', [1, 2, 3, 5], 1]],
   cricket: [['variant', 'Scoring', ['standard', 'cutthroat', 'noscore']], ['hits', 'Hits to close', [1, 2, 3]]],
-  shanghai: [['rounds', 'Rounds', [7, 9, 20]], ['instant', 'Shanghai wins instantly', [true, false], 1]],
+  shanghai: [['rounds', 'Rounds', [7, 9, 20]], ['instant', 'Shanghai wins instantly', [true, false], 1], ['everyone', 'Play-off when level at the top', [false, true], 1]],
   atc: [['seg', 'Target segment', ['any', 'double', 'triple']], ['bull', 'Finish on bull', [false, true], 1], ['skip', 'Doubles and triples skip ahead', [true, false], 1]],
   doubles: [['set', 'Doubles', ['key', 'all', 'custom']], ['order', 'Order', ['up', 'random']], ['tries', 'Darts per double', [0, 3, 6, 9]]],
   bull50: [['rounds', 'Attempts', [5, 10, 20]], ['max', 'Darts per attempt', [3, 6, 9]], ['show', 'Remaining score', [false, true]]],

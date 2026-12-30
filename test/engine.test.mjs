@@ -63,6 +63,9 @@ test('shanghai: play-off when level at the top', () => {
   s = g(2, 20, X.repeat(42) + X + '25 M M'); assert.equal(s.winner, 1);
   s = g(2, 1, '1 M M ' + X); assert.equal(s.winner, 0); // no tie, no play-off
   s = g(1, 1, X); assert.equal(s.over, true);           // alone
+  g = d => game('shanghai', {rounds: 1, everyone: true}, 3, d.trim());   // the others stay in and can still win
+  s = g('1 M M ' + X + '1 M M 2 M M'); assert.equal(s.cur, 1);
+  s = g('1 M M ' + X + '1 M M 2 M M T2 M M ' + X); assert.equal(s.over, true); assert.equal(s.winner, 1);
 });
 
 test('around the clock: order, segments, skip', () => {

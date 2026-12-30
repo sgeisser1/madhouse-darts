@@ -377,7 +377,7 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 ## Nach Build 72 (2026-12-30, noch nicht veröffentlicht) — Shanghai: dritter Dart, Stechen
 - Dritter Dart fehlte seit Build 70: `has()` in `voice.js` erwartet Text, Shanghai gab bei 0–1 Marks eine Zahl → Fehler vor `render()`, der dritte Dart fehlte auf dem Bildschirm (gezählt war er).
 - `throwDarts` zeichnet jetzt zuerst und spricht danach: ein Fehler der Stimme kann das Spiel nicht mehr blockieren. Regressionstest in `test/smoke.mjs`.
-- Gleichstand an der Spitze (Feedback 25.12.): Stechen statt Sieg des ersten Spielers. Nur die Gleichauf-Führenden werfen weiter, auf die nächste Zahl (8, 9 …, nach 20 immer Bull), bis einer vorne ist (`s.po` in `engine.js`). Gespeichert wird der Score ohne Stechen, Elo unverändert.
+- Gleichstand an der Spitze (Feedback 25.12.): Stechen statt Sieg des ersten Spielers. Nur die Gleichauf-Führenden werfen weiter, auf die nächste Zahl (8, 9 …, nach 20 immer Bull), bis einer vorne ist (`s.po` in `engine.js`). Advanced-Option *Play-off when level at the top*: *Leaders only* (Standard) oder *Everyone* (alle werfen weiter und können noch gewinnen; `cfg.everyone`). Gespeichert wird der Score ohne Stechen, Elo unverändert.
 
 ## v1.71 / Build 72 (veröffentlicht 2026-12-27) — Sicherheit
 - Zahlen aus fremden Resultaten werden als Zahlen gelesen, `index.html` hat eine Content-Security-Policy (neue Hosts dort bei `connect-src` eintragen).
