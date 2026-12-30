@@ -47,6 +47,24 @@ test('shanghai: round targets, instant win, final winner', () => {
   assert.equal(s.ps[1].score, 1); assert.equal(s.round, 2);
 });
 
+test('shanghai: play-off when level at the top', () => {
+  const X = 'M M M ';
+  let g = (n, rounds, d) => game('shanghai', {rounds}, n, d.trim());
+  let s = g(3, 1, '1 M M ' + X + '1 M M');              // 1 and 3 are level, 2 is out
+  assert.equal(s.over, false); assert.equal(s.ev.tie, true); assert.equal(s.cur, 0); assert.equal(s.aim, 2);
+  s = g(3, 1, '1 M M ' + X + '1 M M 2 M M');
+  assert.equal(s.cur, 2);
+  s = g(3, 1, '1 M M ' + X + '1 M M 2 M M 2 M M');      // still level: next number
+  assert.equal(s.over, false); assert.equal(s.cur, 0); assert.equal(s.aim, 3);
+  s = g(3, 1, '1 M M ' + X + '1 M M 2 M M 2 M M ' + X + '3 M M');
+  assert.equal(s.over, true); assert.equal(s.winner, 2); assert.equal(s.ps[2].st.score, 1);
+  s = g(2, 20, X.repeat(40));                           // after 20 the bull, as often as needed
+  assert.equal(s.aim, 25); s = g(2, 20, X.repeat(42)); assert.equal(s.aim, 25); assert.equal(s.over, false);
+  s = g(2, 20, X.repeat(42) + X + '25 M M'); assert.equal(s.winner, 1);
+  s = g(2, 1, '1 M M ' + X); assert.equal(s.winner, 0); // no tie, no play-off
+  s = g(1, 1, X); assert.equal(s.over, true);           // alone
+});
+
 test('around the clock: order, segments, skip', () => {
   assert.equal(game('atc', {}, 1, '1 2 4').ps[0].target, 3);
   assert.equal(game('atc', {seg: 'double'}, 1, '1 D1 D2').ps[0].target, 3);

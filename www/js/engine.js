@@ -2,7 +2,8 @@
 import {TRAINING} from './training.js';
 export const val = d => d.n * d.m;
 export const label = d => d.n === 0 ? 'Miss' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : ['', 'D', 'T'][d.m - 1] + d.n;
-const round = s => Math.floor(s.turns / s.ps.length) + 1;
+const round = s => s.po?.round ?? Math.floor(s.turns / s.ps.length) + 1;
+const aim = s => round(s) > 20 ? 25 : round(s);   // shanghai: the number of the round; a play-off after round 20 goes for the bull
 export const fields = c => [...(c.fields || [15, 16, 17, 18, 19, 20]), 25];   // cricket: six numbers of your choice plus the bull
 
 function randInt(n) { // unbiased, from the OS entropy pool
@@ -89,20 +90,24 @@ export const MODES = {
     player: () => ({score: 0}),
     stats: () => ({score: 0, shanghais: 0, hits: 0, h1: 0, h2: 0, h3: 0, num: {}}),   // num: {7: [hits, darts]}
     dart(s, p, d) {
-      const rec = p.st.num[round(s)] ||= [0, 0];
+      const rec = p.st.num[aim(s)] ||= [0, 0];
       if (s.turn.length === 1) s.t0 = p.score;
       rec[1]++;
-      if (d.n === round(s)) { p.score += val(d); rec[0]++; p.st.hits++; p.st['h' + d.m]++; }
+      if (d.n === aim(s)) { p.score += val(d); rec[0]++; p.st.hits++; p.st['h' + d.m]++; }
     },
     end(s, p) {
-      const hit = s.turn.filter(d => d.n === round(s)), shanghai = new Set(hit.map(d => d.m)).size === 3;
+      const hit = s.turn.filter(d => d.n === aim(s)), shanghai = new Set(hit.map(d => d.m)).size === 3;
       const ev = {total: p.score - s.t0, hits: hit.length, marks: hit.reduce((a, d) => a + d.m, 0), shanghai};
-      p.st.score = p.score;
+      if (!s.po) p.st.score = p.score;   // records compare full games, without the play-off
       if (shanghai) p.st.shanghais++;
       if (shanghai && s.cfg.instant) return {...ev, win: true};
-      if (s.turns + 1 < s.cfg.rounds * s.ps.length) return ev;
-      const best = Math.max(...s.ps.map(q => q.score));
-      return {...ev, win: true, winner: s.ps.findIndex(q => q.score === best)};
+      const on = s.po?.on || s.ps.map((_, i) => i), at = on.indexOf(s.cur);   // on: who still plays
+      if (at < on.length - 1) return {...ev, next: on[at + 1]};
+      if (round(s) < s.cfg.rounds) return ev;
+      const best = Math.max(...on.map(i => s.ps[i].score)), top = on.filter(i => s.ps[i].score === best);
+      if (top.length === 1) return {...ev, win: true, winner: top[0]};
+      s.po = {on: top, round: round(s) + 1};   // level at the top: only they go on, on the next number, until one is ahead
+      return {...ev, next: top[0], tie: true};
     },
   },
 
@@ -169,7 +174,7 @@ export function replay(g) {
     if (ev.win) { s.over = true; s.winner = ev.winner ?? s.cur; break; }
     s.turns++; s.cur = ev.next ?? (s.cur + 1) % n; s.turn = [];
   }
-  s.round = round(s);
+  s.round = round(s); s.aim = aim(s);
   return s;
 }
 

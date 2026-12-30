@@ -374,9 +374,10 @@ und Statistiken geräteübergreifend über Supabase. Einfach, übersichtlich, da
 - Gruppenfilter in Stats und Records (`only`, Standard `settings.group` unter General). Ratings zählen immer alle Spiele.
 - Build 66 veröffentlicht, Backup direkt davor, Ratings live geprüft (identisch). `min_build` = 65: ältere Versionen sind gesperrt, Resultate nur noch über `load_results` lesbar.
 
-## Fix nach Build 72 (2026-12-30, noch nicht veröffentlicht) — Shanghai blieb nach dem dritten Dart stehen
-- Seit Build 70: `has()` in `voice.js` erwartet Text, Shanghai gab bei 0–1 Marks eine Zahl → Fehler vor `render()`, der dritte Dart fehlte auf dem Bildschirm (gezählt war er).
+## Nach Build 72 (2026-12-30, noch nicht veröffentlicht) — Shanghai: dritter Dart, Stechen
+- Dritter Dart fehlte seit Build 70: `has()` in `voice.js` erwartet Text, Shanghai gab bei 0–1 Marks eine Zahl → Fehler vor `render()`, der dritte Dart fehlte auf dem Bildschirm (gezählt war er).
 - `throwDarts` zeichnet jetzt zuerst und spricht danach: ein Fehler der Stimme kann das Spiel nicht mehr blockieren. Regressionstest in `test/smoke.mjs`.
+- Gleichstand an der Spitze (Feedback 25.12.): Stechen statt Sieg des ersten Spielers. Nur die Gleichauf-Führenden werfen weiter, auf die nächste Zahl (8, 9 …, nach 20 immer Bull), bis einer vorne ist (`s.po` in `engine.js`). Gespeichert wird der Score ohne Stechen, Elo unverändert.
 
 ## v1.71 / Build 72 (veröffentlicht 2026-12-27) — Sicherheit
 - Zahlen aus fremden Resultaten werden als Zahlen gelesen, `index.html` hat eine Content-Security-Policy (neue Hosts dort bei `connect-src` eintragen).

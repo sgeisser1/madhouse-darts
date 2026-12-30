@@ -137,7 +137,7 @@ const avg = p => p.st.darts ? (p.st.pts / p.st.darts * 3).toFixed(1) : '–';
 const MARK = ['', '<i class="m1"></i>', '<i class="m2"></i>', '<i class="m3"></i>'];
 const BOARD = {
   x01: s => cards(s, p => [p.left, `${avg(p)} avg · ${thrownN(p.st.legDarts)}${s.cfg.legs > 1 ? ` · ${p.legs} leg${p.legs === 1 ? '' : 's'}` : ''}${p.open ? '' : ' · not in'}`, 1 - p.left / s.cfg.start]),
-  shanghai: s => cards(s, p => [p.score, `${p.st.shanghais ? 'Shanghai!' : 'points'} · ${thrownN(p.st.darts)}`]),
+  shanghai: s => cards(s, p => [p.score, `${s.po && !s.po.on.includes(s.ps.indexOf(p)) ? 'out' : p.st.shanghais ? 'Shanghai!' : 'points'} · ${thrownN(p.st.darts)}`]),
   atc: (s, top = s.cfg.top || 20, n = top + !!s.cfg.bull) => cards(s, p => [p.target > n ? 'Done' : p.target > top ? 'Bull' : p.target, `${p.st.hits} hit · ${thrownN(p.st.darts)}`, (p.target - 1) / n]),
   doubles: s => cards(s, p => [p.i < s.cfg.targets.length ? label({n: s.cfg.targets[p.i], m: 2}) : 'Done', `${p.st.hits} hit · ${p.i} of ${s.cfg.targets.length}`, p.i / s.cfg.targets.length]),
   bull50: s => cards(s, p => [p.st.co, `out · attempt ${Math.min(p.done + 1, s.cfg.rounds)} of ${s.cfg.rounds}${p.res == null ? '' : ` · last ${p.res ? p.res + ' darts' : 'missed'}`}`, p.done / s.cfg.rounds]),
@@ -180,7 +180,7 @@ const HINT = {
   numbers: (s, p) => HINT.quiz(s, p),
   quiz: (s, p) => `Question <b>${p.q + 1}</b> of ${s.cfg.rounds}`,
   cricket: s => vlabel(s.cfg.variant),
-  shanghai: s => `Round <b>${s.round}</b> of ${s.cfg.rounds}`,
+  shanghai: s => s.po ? `Play-off on <b>${s.aim === 25 ? 'Bull' : s.aim}</b>` : `Round <b>${s.round}</b> of ${s.cfg.rounds}`,
   atc: (s, p) => s.cfg.seg === 'any' ? '' : `${cap(s.cfg.seg)}s only`,
   elimination(s, p) {
     const left = s.cfg.target - p.score, seen = new Set(), co = checkout(left, 3 - s.turn.length, s.cfg.out).filter(c => (k => !seen.has(k) && seen.add(k))([...c].sort().join()));   // straight out: T19 D12 and D12 T19 are one route
@@ -206,7 +206,7 @@ function pad(s, p) {
   }
   if (['shanghai', 'atc', 'doubles', 'bobs27', 'target'].includes(s.mode)) {
     const dbl = s.mode === 'doubles' || s.mode === 'bobs27';
-    const n = {shanghai: s.round, doubles: s.cfg.targets?.[p.i], bobs27: SETS.all[p.i], target: s.cfg.field}[s.mode] ?? (p.target > (s.cfg.top || 20) ? 25 : p.target), need = dbl ? 2 : s.mode === 'atc' ? {any: 0, double: 2, triple: 3}[s.cfg.seg] : 0;
+    const n = {shanghai: s.aim, doubles: s.cfg.targets?.[p.i], bobs27: SETS.all[p.i], target: s.cfg.field}[s.mode] ?? (p.target > (s.cfg.top || 20) ? 25 : p.target), need = dbl ? 2 : s.mode === 'atc' ? {any: 0, double: 2, triple: 3}[s.cfg.seg] : 0;
     const hit = (m, name) => `<button class="hit m${m} ${n === 25 ? 'w3' : ''}" data-act="dart" data-n="${n}" data-m="${m}" ${!need || m === need || (n === 25 && need === 3) ? '' : 'disabled'}><small>${name}</small>${label({n, m})}</button>`;
     return `${turn}<div class="pad target">${hit(1, 'Single')}${hit(2, 'Double')}${n === 25 ? '' : hit(3, 'Triple')}${miss('w4', 'Miss')}${undo('', 'Undo')}</div>`;
   }
@@ -528,6 +528,7 @@ function eggs(s) {
   const e = s.ev, p = s.ps[e.pi], t = p.st.turns || [];
   if (e.total === 180) flash('180');
   if (e.shanghai) flash('Shanghai', 'long');
+  else if (e.tie) flash('Play-off', 'long');
   if (s.mode !== 'x01' || s.over) return;
   if (t.length >= 3 && t.slice(-3).every(x => x === 26)) toast(`${p.name}: three breakfasts in a row. Full English.`);
   if (p.left === 2 && s.cfg.out === 'double' && !e.bust) toast(`${p.name} needs double 1. Welcome to the madhouse.`);
