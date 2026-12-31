@@ -5,36 +5,37 @@
 <title>Madhouse Darts – Privacy policy</title>
 <link rel="stylesheet" href="style.css">
 <h1>Privacy policy</h1>
-<p class="mute">Madhouse Darts · last updated 27 December 2026</p>
+<p class="mute">Madhouse Darts · last updated 31 December 2026</p>
 
 <h2>Who is responsible</h2>
 <p>Stephan Geisser, sgeisser.apps@gmail.com</p>
 
 <h2>What the app stores</h2>
-<p><b>On your device:</b> player names, game results, statistics and settings. Players marked "This device only" never
-  leave the device.</p>
+<p><b>On your device:</b> player names, game results, statistics and settings. Players marked "This device only" have
+  no online profile. If one plays in a game with a cloud profile, their name is stored online with that game, as the name of an opponent.</p>
 <p><b>Account (optional, by invitation):</b> if you create an account, the app stores online: the account name, your
   password and recovery code in hashed form (they cannot be read back), and for each phone you sign in on its name (such
   as the model, you can change it when you move to a new phone by QR code), when it was added and when it was last used.</p>
 <p><b>Cloud profiles (optional):</b> an account manages one or more player profiles, also for people without the app: ask
   them first. For each profile the app stores online: the player name, a password in hashed form if one was set, and the results and statistics of your games (game type,
-  date and time, scores, names of the other players in that game).</p>
-<p><b>Groups (optional):</b> for each group the app stores online: its name, its admin, its players and when they joined,
+  date and time, scores, names of the other players in that game), and the rating worked out from them.</p>
+<p><b>Groups (optional):</b> for each group the app stores online: its name, its admins, its players and when they joined, for about 14 days a notice of who joined and who let them in,
   and for phones that only play in it their name (the model) and a random key in hashed form. If you play on someone
   else's phone as a guest, the app stores for how long that phone may use your player.</p>
 <p><b>Messages in groups (optional):</b> a note when you ask to join and messages to the admins of a group are stored online until
-  they are answered or put away, at most 60 days.</p>
+  they are answered or put away. Older ones are deleted after 60 days, the next time somebody writes in that group.</p>
 <p><b>Spoken names (optional):</b> for some cloud profiles the developer has the player name spoken by a computer voice. For this the
   name is sent to ElevenLabs (elevenlabs.io). The recordings are stored online and only reach phones that may play with that
-  player. Write to us if you do not want this.</p>
+  player, which keep a copy. They are deleted together with the profile. Write to us if you do not want this.</p>
 <p><b>Feedback (optional):</b> if you switch on Feedback mode and send feedback, the app stores online: your text, the
   type (bug, idea, other), the player name you picked (or none), where in the app you pressed, the app version and screen
-  size, and a random number that identifies this installation so you can read the replies. Feedback is only readable by
-  the developer and is used to improve the app.</p>
+  size, and a random number that identifies this installation so you can read the replies. Feedback is read by
+  the developer, with the help of the AI assistant Claude (see below), and is used to improve the app. It is not tied to an account, so it is not deleted
+  with one: write to us to have it removed.</p>
 <p><b>Failed logins:</b> to stop password guessing, the name used in a failed login and its time are stored. They are
   deleted after a successful login, or otherwise with the next failed login once they are a day old.</p>
 <p><b>Update check:</b> the version from GitHub asks github.com for the latest release every few hours and when you open the inbox. GitHub sees your IP
-  address, as with any website. No player data is sent. The Play Store version does not do this.</p>
+  address, as with any website. No player data is sent. The Play Store version does not do this. These web pages are hosted by GitHub, too.</p>
 <p>The app collects nothing else: no email address, no location, no contacts, no advertising ID, no analytics, no ads.
 </p>
 
@@ -46,10 +47,17 @@
 
 <h2>Where it is kept</h2>
 <p>Cloud profiles and feedback are stored in a database hosted by Supabase (supabase.com), which processes the data on our behalf.
-  Data is sent over an encrypted connection (HTTPS). It is not sold and, apart from the spoken names above, not shared with anyone else.</p>
+  Data is sent over an encrypted connection (HTTPS). It is not sold. Apart from Supabase, these services handle data for us:</p>
+<ul>
+  <li>GitHub (github.com) keeps the private backups of the database;</li>
+  <li>ElevenLabs (elevenlabs.io) speaks player names, see above;</li>
+  <li>Anthropic (anthropic.com): the developer uses its AI assistant Claude to maintain the app and to read and answer feedback. While doing so it can see
+    feedback, player names and game results.</li>
+</ul>
 
 <h2>How long, and how to delete it</h2>
-<p>Data is kept until you delete it. Private backups of the database are kept for 30 days, then deleted. You can at any time:</p>
+<p>Data is kept until you delete it. Private backups of the database are kept for 30 days, then deleted. When a profile is
+  deleted, its name can remain in the games of the people it played with, as the name of an opponent: write to us if you want it removed there, too. You can at any time:</p>
 <ul>
   <li>reset your statistics: Players → tap your name → Manage profile → Reset statistics;</li>
   <li>if someone else manages your profile, ask that person, or write to us;</li>
